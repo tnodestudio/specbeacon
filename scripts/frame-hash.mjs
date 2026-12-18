@@ -1,7 +1,8 @@
 // Content hashes of a project's frames, written into the build's index (spec/index.json, frames[].hash) so that a
 // host can tell which frames a new build changed. A frame's hash covers what the canvas draws for it:
 //   - its markup: render() prerendered in Node (react-dom/static, so lazy parts load), with every imported file
-//     (images, fonts, import.meta.glob, new URL(..., import.meta.url)) standing for its bytes' hash
+//     (images, fonts, import.meta.glob, new URL(..., import.meta.url)) standing for its bytes' hash (a stylesheet
+//     imported ?url or ?inline: for its rules and the files they load)
 //   - its artboard: width, height, bare
 //   - the rules of the project's stylesheets (in the order the canvas loads them) that can apply to it: those whose
 //     selectors name only classes its markup or the canvas around it has, or no class at all, with their @media,
@@ -17,7 +18,6 @@
 // code builds a glob pattern or new URL path at run time. A host must treat no hash as changed.
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { runProject } from './load-frames.mjs'
 import { MODULES } from './project.mjs'
@@ -90,7 +90,10 @@ export async function frameHashes(dir, { timeout = 10000 } = {}) {
     if (!fileHash.has(p)) fileHash.set(p, existsSync(p) ? sha(readFileSync(p)) : 'missing')
     return fileHash.get(p)
   }
-  const asset = (p) => `asset:${bytes(p)}`
+  // a stylesheet as Vite gives it as a file (?inline, ?url) has its @imports inlined and its url()s pointing at
+  // hashed files: it stands for its rules and the bytes of the files they load
+  const sheet = (p) => sha(JSON.stringify(parseSheets([p], dir).flatMap((b) => [b, ...(b.sets ?? [])]).map((b) => [b.text, b.files.map((f) => [fileKey(f, dir), bytes(f)])])))
+  const asset = (p) => `asset:${/\.css$/i.test(p) ? sheet(p) : bytes(p)}`
   let graph
   const frames = await runProject(dir, entry(timeout), {
     asset,
@@ -184,7 +187,13 @@ function stylesheetsInOrder(meta) {
 function rewriteSource(text, file, dir, asset) {
   const here = dirname(file)
   const where = relative(dir, file).split(sep).join('/')
-  let out = replaceInCode(text, /new URL\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*,\s*import\.meta\.url\s*\)/g, (_, q, p) => `new URL(${JSON.stringify(asset(join(here, p)))})`)
+  // like Vite (whose root is the studio): a path from this file, ./ or not, that names a file stands for its bytes, with
+  // its ?query or #hash kept; a remote or data: URL, a /path, a folder or a missing file is left for the browser
+  let out = replaceInCode(text, /new URL\(\s*(['"])([^'"]+)\1\s*,\s*import\.meta\.url\s*\)/g, (call, q, p) => {
+    const [, path, postfix] = p.match(/^([^?#]*)(.*)$/)
+    const target = join(here, path)
+    return /^([a-z][a-z0-9+.-]*:|\/)/i.test(p) || !isFile(target) ? call : `new URL(${JSON.stringify(asset(target) + postfix)})`
+  })
   const code = codeOnly(out)
   for (const m of code.matchAll(/\bnew URL\(/g)) {
     const args = callArgs(out, m.index + m[0].length)
@@ -308,6 +317,8 @@ function globValue(args, file, asset, imports) {
   return `({ ${entries.join(', ')} })`
 }
 
+const isFile = (p) => existsSync(p) && statSync(p).isFile()
+
 // like Vite, globs do not look in node_modules
 const listFiles = (d) => (existsSync(d) && statSync(d).isDirectory() ? readdirSync(d).flatMap((f) => (f === 'node_modules' ? [] : statSync(join(d, f)).isDirectory() ? listFiles(join(d, f)) : [join(d, f)])) : [])
 
@@ -385,16 +396,68 @@ function parseSheets(files, dir) {
   return out
 }
 
-/** The file an @import names: relative, from the project's root, or a package's. Throws when there is none. */
+/**
+ * The file an @import names, found as Vite's CSS resolver finds it: from the project's root, next to the sheet (a bare
+ * name too), or a package's stylesheet (packageSheet). Throws when there is none, or it is not a stylesheet.
+ */
 function importPath(spec, file, dir) {
-  const p = spec.startsWith('/') ? join(dir, spec) : /^\.{1,2}\//.test(spec) ? join(dirname(file), spec) : null
-  if (p && existsSync(p)) return p
-  if (!p)
-    try {
-      return createRequire(file).resolve(spec, { paths: [dirname(file), MODULES] })
-    } catch {}
-  throw new Error(`${relative(dir, file)}: @import "${spec}" names no file`)
+  const fail = (why = 'names no file') => {
+    throw new Error(`${relative(dir, file)}: @import "${spec}" ${why}`)
+  }
+  if (spec.startsWith('/')) return existsSync(join(dir, spec)) ? join(dir, spec) : fail()
+  if (isFile(join(dirname(file), spec))) return join(dirname(file), spec)
+  if (/^\.{1,2}\//.test(spec)) fail()
+  const p = packageSheet(spec, dirname(file)) ?? fail()
+  return /\.css$/i.test(p) ? p : fail(`names ${fileKey(p, dir)}, which is not a stylesheet`)
 }
+
+// the conditions Vite's CSS resolver matches a package's exports with in a build (resolve.exports adds default)
+const STYLE_CONDITIONS = ['style', 'production', 'import', 'default']
+
+/**
+ * The file a package import in CSS names, as Vite finds it: the package's exports under STYLE_CONDITIONS, else (no
+ * exports) its style field, then its main, or the file under the package. The package is looked for from `from` up,
+ * then in the studio's node_modules (where a workspace's design/ folder gets its packages).
+ */
+function packageSheet(spec, from) {
+  const [, name, sub] = spec.match(/^((?:@[^/]+\/)?[^/]+)(.*)$/) ?? []
+  if (!name) return undefined
+  let at
+  for (let d = from; !at; d = dirname(d)) {
+    if (existsSync(join(d, 'node_modules', name, 'package.json'))) at = join(d, 'node_modules', name)
+    else if (dirname(d) === d) break
+  }
+  at ??= existsSync(join(MODULES, name, 'package.json')) ? join(MODULES, name) : undefined
+  if (!at) return undefined
+  const pkg = JSON.parse(readFileSync(join(at, 'package.json'), 'utf8'))
+  const entry = pkg.exports ? exportsTarget(pkg.exports, `.${sub}`, STYLE_CONDITIONS) : sub ? `.${sub}` : typeof pkg.style === 'string' ? pkg.style : (pkg.main ?? 'index.js')
+  if (entry === undefined) return undefined
+  // like Vite, a file named without its .css is found
+  const p = join(at, entry)
+  return !isFile(p) && isFile(`${p}.css`) ? `${p}.css` : p
+}
+
+/** The target a package's `exports` gives `key` ('.' or './sub') under `conditions`, matched as resolve.exports (Vite's) does. */
+function exportsTarget(exports, key, conditions) {
+  const map = typeof exports === 'string' || Array.isArray(exports) || !Object.keys(exports)[0]?.startsWith('.') ? { '.': exports } : exports
+  let found = map[key] === undefined ? undefined : key
+  let rest
+  // else the longest key that ends in / and starts the key, or has a * the key fills in
+  if (found === undefined)
+    for (const k of Object.keys(map)) {
+      if (found !== undefined && k.length < found.length) continue
+      const star = k.indexOf('*', 1)
+      const m = k.endsWith('/') && key.startsWith(k) ? [k, key.slice(k.length)] : star > 0 ? key.match(new RegExp(`^${escapeRegex(k.slice(0, star))}(.*)${escapeRegex(k.slice(star + 1))}$`)) : null
+      if (m?.[1]) [found, rest] = [k, m[1]]
+    }
+  if (found === undefined) return undefined
+  // a string; the first of an array that gives one; or the value of the object's first condition that is matched
+  const pick = (t) => (typeof t === 'string' ? t : Array.isArray(t) ? t.map(pick).find(Boolean) : t && typeof t === 'object' ? pick(t[Object.keys(t).find((c) => conditions.includes(c))]) : undefined)
+  const target = pick(map[found])
+  return target === undefined || rest === undefined ? target : target.includes('*') ? target.replaceAll('*', rest) : target.endsWith('/') ? target + rest : target
+}
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
  * Classes a selector needs on the frame's elements (or the canvas around them). The arguments of :is(), :not(),

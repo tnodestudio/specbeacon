@@ -268,6 +268,43 @@ test('import.meta.url and new URL(..., import.meta.url) in a string stay text; i
   await assert.rejects(frameHashes(dir), /frames\.tsx: new URL\(.*names its file at run time/)
 })
 
+test('new URL counts a file named from its folder without ./, or with a ?query or #hash, as Vite does', async () => {
+  frames(
+    '',
+    ['bare', "<img src={new URL('assets/logo.png', import.meta.url).href} />"],
+    ['query', "<img src={new URL('./assets/logo.png?v=1#top', import.meta.url).href} />"],
+    // Vite's root is the studio, so /assets/... is not the project's file; a folder is no file either
+    ['root', "<img src={new URL('/assets/logo.png', import.meta.url).href} />"],
+    ['folder', "<p>{new URL('assets/', import.meta.url).href}</p>"],
+  )
+  assert.deepEqual(await changedBy(() => write('assets/logo.png', 'second picture')), ['app/bare', 'app/query'])
+})
+
+test('a stylesheet imported ?inline counts the sheets it @imports and the files its url()s load; ?raw is its text only', async () => {
+  write('s.css', "@import './t.css';\n.x { background: url(./assets/logo.png) }\n")
+  write('t.css', '.t { color: red }\n')
+  frames("import inline from './s.css?inline'\nimport raw from './s.css?raw'", ['inline', '<style>{inline}</style>'], ['raw', '<style>{raw}</style>'])
+  assert.deepEqual(await changedBy(() => write('assets/logo.png', 'second picture')), ['app/inline'])
+  assert.deepEqual(await changedBy(() => write('t.css', '.t { color: blue }\n')), ['app/inline'])
+})
+
+test("a package's stylesheet is found as Vite finds it: exports under the style condition, else the style field", async () => {
+  const pkg = (name, json, files) => {
+    write(`node_modules/${name}/package.json`, JSON.stringify({ name, ...json }))
+    for (const [f, text] of Object.entries(files)) write(`node_modules/${name}/${f}`, text)
+  }
+  pkg('fieldcss', { main: 'index.js', style: 'dist/style.css' }, { 'index.js': 'module.exports = 1\n', 'dist/style.css': '.card { color: red }\n' })
+  pkg('condcss', { exports: { '.': { style: './dist/c.css', require: './index.js', default: './index.js' }, './theme.css': './dist/theme.css' } }, { 'index.js': 'module.exports = 1\n', 'dist/c.css': '.badge { color: red }\n', 'dist/theme.css': '.card { margin: 0 }\n' })
+  pkg('jsonly', { main: 'index.js' }, { 'index.js': 'module.exports = 1\n' })
+  write('style.css', "@import 'fieldcss';\n@import 'condcss';\n@import 'condcss/theme.css';\n")
+  frames("import './style.css'", ['card', '<p className="card">c</p>'], ['badge', '<p className="badge">b</p>'], ['plain', '<p>plain</p>'])
+  assert.deepEqual(await changedBy(() => write('node_modules/fieldcss/dist/style.css', '.card { color: blue }\n')), ['app/card'])
+  assert.deepEqual(await changedBy(() => write('node_modules/condcss/dist/c.css', '.badge { color: blue }\n')), ['app/badge'])
+  assert.deepEqual(await changedBy(() => write('node_modules/condcss/dist/theme.css', '.card { margin: 1px }\n')), ['app/card'])
+  write('style.css', "@import 'jsonly';\n")
+  await assert.rejects(frameHashes(dir), /style\.css: @import "jsonly" names node_modules\/jsonly\/index\.js, which is not a stylesheet/)
+})
+
 test('hashes and messages are the same when the project folder is reached through a symlink', async () => {
   frames('', ['meta', '<p>{import.meta.url}</p>'], ['url', "<img src={new URL('./assets/logo.png', import.meta.url).href} />"])
   const a = await frameHashes(dir)
