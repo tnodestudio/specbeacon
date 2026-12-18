@@ -27,6 +27,8 @@ AI-first Design Studio (`@tnodestudio/specbeacon`, CLI `design-studio`) is a Fig
 | `npm test` | `node --test`: unit tests in `test/` |
 | `npm run build` | Tokens, typecheck, then static site in `dist/` |
 | `npm run tokens` | Regenerate the active project's `generated/` |
+| `npm run mcp` | Studio MCP server (stdio) in local mode on the active project; remote mode needs `design-studio mcp --url <site>` |
+| `npm run deploy` | Preflight (wrangler login, Pages project, password secret), build, then upload to Cloudflare Pages. Only when the user asks (Common Pitfalls 7) |
 
 ### Checks CI runs (run all three before pushing)
 | Command | Description |
