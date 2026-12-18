@@ -45,8 +45,16 @@ export default async function frames() {
 }
 `
 
-/** Vite-only syntax made harmless for Node: ?raw / ?url imports, import.meta.glob, import.meta.env. */
-const viteShims = (dir) => ({
+// files an import can name besides code, styles, JSON and markdown (Vite gives their URL)
+const ASSET = /\.(png|jpe?g|gif|webp|avif|svg|ico|bmp|tiff?|woff2?|ttf|otf|eot|mp4|webm|mov|mp3|wav|ogg|m4a|pdf)$/
+
+/**
+ * Vite-only syntax made harmless for Node: ?raw / ?url imports, import.meta.glob, import.meta.env. Optional hooks:
+ * `asset(path)` is what an imported file (?url, an image, a font) stands for, else an empty string; `css(path)` is
+ * called for each imported stylesheet and returns the JS that stands for it; `source(text, path)` rewrites a project
+ * source file first.
+ */
+const viteShims = (dir, { asset, css, source } = {}) => ({
   name: 'vite-shims',
   setup(build) {
     build.onResolve({ filter: /\?(raw|url|inline)$/ }, (a) => {
@@ -55,11 +63,15 @@ const viteShims = (dir) => ({
       return { path: base, namespace: q === 'raw' ? 'raw' : 'url' }
     })
     build.onLoad({ filter: /.*/, namespace: 'raw' }, (a) => ({ contents: readFileSync(a.path, 'utf8'), loader: 'text' }))
-    build.onLoad({ filter: /.*/, namespace: 'url' }, () => ({ contents: 'export default ""', loader: 'js' }))
+    const url = (a) => ({ contents: `export default ${JSON.stringify(asset?.(a.path) ?? '')}`, loader: 'js' })
+    build.onLoad({ filter: /.*/, namespace: 'url' }, url)
+    if (asset) build.onLoad({ filter: ASSET }, url)
+    if (css) build.onLoad({ filter: /\.css$/ }, (a) => ({ contents: css(a.path) ?? '', loader: 'js' }))
     build.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, (a) => {
       if (a.path.includes('node_modules')) return undefined
-      const src = readFileSync(a.path, 'utf8')
-      if (!src.includes('import.meta.glob') && !src.includes('import.meta.env')) return undefined
+      const text = readFileSync(a.path, 'utf8')
+      const src = source ? source(text, a.path) : text
+      if (src === text && !src.includes('import.meta.glob') && !src.includes('import.meta.env')) return undefined
       return {
         contents: src.replace(/import\.meta\.glob(?:<[^>]*>)?\(/g, '((..._a) => ({}))(').replace(/import\.meta\.env/g, '({ DEV: false, PROD: true, MODE: "production", BASE_URL: "/" })'),
         loader: a.path.endsWith('x') ? (a.path.endsWith('.jsx') ? 'jsx' : 'tsx') : 'ts',
@@ -87,22 +99,32 @@ function withBrowserGlobals(fn) {
 }
 
 /** { name, files, frames } of the project in `dir`, or throws (callers fall back). */
-export async function loadProjectFrames(dir) {
+export const loadProjectFrames = (dir) => runProject(dir, ENTRY)
+
+/**
+ * Bundles `entry` (TSX that imports '@project/project') with the project and returns what its default export
+ * resolves to. `opts` takes viteShims' hooks, and `metafile(meta)` receives esbuild's metafile (the import graph).
+ */
+export async function runProject(dir, entry, opts) {
   const { build } = await import(pathToFileURL(join(MODULES, 'esbuild', 'lib', 'main.js')).href).then((m) => m.default ?? m)
   const out = await build({
-    stdin: { contents: ENTRY, resolveDir: dir, loader: 'tsx' },
+    stdin: { contents: entry, resolveDir: dir, loader: 'tsx' },
     bundle: true,
     write: false,
     format: 'esm',
     platform: 'node',
+    // bundled CommonJS (react-dom/server) may require Node's own modules
+    banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
     jsx: 'automatic',
     logLevel: 'silent',
     alias: { '@studio': join(ROOT, 'src'), '@project': dir },
     nodePaths: [MODULES],
-    plugins: [viteShims(dir)],
+    plugins: [viteShims(dir, opts)],
     loader: { '.md': 'text', '.css': 'empty', '.png': 'empty', '.jpg': 'empty', '.jpeg': 'empty', '.gif': 'empty', '.webp': 'empty', '.svg': 'empty', '.woff': 'empty', '.woff2': 'empty', '.json': 'json' },
     define: { 'process.env.NODE_ENV': '"production"' },
+    metafile: !!opts?.metafile,
   })
+  opts?.metafile?.(out.metafile)
   const tmp = join(tmpdir(), `design-studio-frames-${process.pid}-${Date.now()}.mjs`)
   writeFileSync(tmp, out.outputFiles[0].text)
   try {

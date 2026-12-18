@@ -1,6 +1,7 @@
 // The machine-readable index of a design project, shared by the MCP server (local mode) and the build, which
 // publishes it on the deployed studio (behind its password) for the MCP server's remote mode:
-//   /spec/index.json        project (title, targets), files, frames (with links, page, group), flows, token files
+//   /spec/index.json        project (title, targets), files, frames (with links, page, group and content hash:
+//                           scripts/frame-hash.mjs), flows, token files
 //   /spec/components.json   components with their props
 //   /spec/tokens.json       every token: CSS variable, value, TS / React Native, Tailwind, Flutter names
 //   /spec/tokens/<file>     tokens.css, tailwind.css, tokens.ts, tokens.native.ts, tokens.dart, tokens.swift, tokens.email.json
@@ -11,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assetNames, writeAssets } from './assets.mjs'
+import { frameHashes } from './frame-hash.mjs'
 import { createSpecs, fileIdFor, tokenFiles } from './frame-spec.mjs'
 import { loadProjectFrames } from './load-frames.mjs'
 import { readStack } from './stack.mjs'
@@ -197,12 +199,23 @@ export async function buildIndex({ project, origin = '' }) {
   }
 }
 
-/** Writes the index next to a built site (dist/spec/...), with relative links. */
+/** Writes the index next to a built site (dist/spec/...), with relative links and each frame's content hash. */
 export async function writeSpecIndex(dist, { project }) {
   const dir = projectDir(project)
   const out = join(dist, 'spec')
   mkdirSync(join(out, 'tokens'), { recursive: true })
   const index = await buildIndex({ project })
+  const hashes = await frameHashes(dir).catch((e) => {
+    // esbuild puts the reason on the line after "Build failed with 1 error:"
+    const lines = String(e.message).split('\n')
+    const why = (lines.find((l) => l.includes('ERROR:')) ?? lines[0]).replace(/^.*?ERROR:\s*(\[plugin:? [^\]]*\]\s*)?/, '')
+    console.warn(`spec index: frames could not be hashed in Node (${why}); the index has no frame hashes`)
+    return new Map()
+  })
+  for (const f of index.frames) {
+    const hash = hashes.get(`${f.file}/${f.id}`)
+    if (hash) f.hash = hash
+  }
   writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 1))
   writeFileSync(join(out, 'components.json'), JSON.stringify(componentRows(dir), null, 1))
   writeFileSync(join(out, 'tokens.json'), readFileSync(join(dir, 'generated', 'tokens.index.json')))

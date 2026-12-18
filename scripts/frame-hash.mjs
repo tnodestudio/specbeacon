@@ -1,0 +1,449 @@
+// Content hashes of a project's frames, written into the build's index (spec/index.json, frames[].hash) so that a
+// host can tell which frames a new build changed. A frame's hash covers what the canvas draws for it:
+//   - its markup: render() prerendered in Node (react-dom/static, so lazy parts load), with every imported file
+//     (images, fonts, import.meta.glob, new URL(..., import.meta.url)) standing for its bytes' hash
+//   - its artboard: width, height, bare
+//   - the rules of the project's stylesheets (in the order the canvas loads them) that can apply to it: those whose
+//     selectors name only classes its markup or the canvas around it has, or no class at all, with their @media,
+//     @supports, @layer and @import conditions; the @font-face, @keyframes and @property blocks it refers to; the
+//     bytes of the files those load
+//   - every rule that sets a CSS variable it uses, token files included (generated/tokens.css), followed through
+//     variables that use variables
+// So a change to a rule, token, image or font changes the hash of the frames that use it, and of no other frame.
+// Left out: the studio's own styles, and whatever only the browser draws (effects, state set after mount).
+// A frame gets no hash when any part of its render() throws or does not finish in Node (10 s; once three frames have
+// run out of time, a tenth of that, so a project of hanging frames still builds), when two renders differ
+// (time or randomness in render), or when another frame of its file has its id; no frame gets one when the project's
+// code builds a glob pattern or new URL path at run time. A host must treat no hash as changed.
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join, relative, resolve, sep } from 'node:path'
+import { runProject } from './load-frames.mjs'
+import { MODULES } from './project.mjs'
+
+const entry = (limit) => `import project from '@project/project'
+import { prerender } from 'react-dom/static'
+
+const read = async (stream) => {
+  let text = ''
+  const decoder = new TextDecoder()
+  for await (const chunk of stream) text += decoder.decode(chunk, { stream: true })
+  return text
+}
+// the frame's HTML once everything it loads has loaded; none when any part of it throws or it is not done in time
+const render = async (fr, ms) => {
+  const ac = new AbortController()
+  const timer = setTimeout(() => ac.abort(), ms)
+  let failed = false
+  try {
+    const { prelude } = await prerender(fr.render(), { signal: ac.signal, onError: () => (failed = true) })
+    const html = await read(prelude)
+    return { html: failed || ac.signal.aborted ? undefined : html, late: ac.signal.aborted }
+  } catch {
+    return { late: ac.signal.aborted }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+export default async function frames() {
+  const out = []
+  const { error, warn } = console
+  console.error = console.warn = () => {}
+  // a frame that never finishes is waited for ${limit} ms; once three have been, the others get a tenth of that
+  let late = 0
+  try {
+    for (const f of project.files) {
+      const list = f.load ? await f.load() : f.frames
+      for (const fr of list) {
+        if (fr.linkedFrom) continue
+        const ms = late < 3 ? ${limit} : ${Math.ceil(limit / 10)}
+        const a = await render(fr, ms)
+        const b = a.html === undefined ? a : await render(fr, ms)
+        if (a.late || b.late) late++
+        out.push({ file: f.id, id: fr.id, width: fr.width, height: fr.height, bare: fr.bare, markup: a.html === b.html ? a.html : undefined })
+      }
+    }
+  } finally {
+    Object.assign(console, { error, warn })
+  }
+  return out
+}
+`
+
+// the studio draws each frame inside these (src/App.tsx, src/studio/Canvas.tsx), so rules may name them as ancestors
+const CANVAS = ['studio', 'canvas', 'world', 'frame', 'frame-body']
+
+const sha = (data) => createHash('sha256').update(data).digest('hex')
+const squash = (s) => s.replace(/\s+/g, ' ').trim()
+
+/**
+ * Map of `<file>/<id>` to the frame's hash (16 hex digits). Throws when the project cannot run in Node, or uses an
+ * import Node cannot follow (a computed glob or new URL). `timeout`: ms a frame's render may take.
+ */
+export async function frameHashes(dir, { timeout = 10000 } = {}) {
+  if (!(Number.isFinite(timeout) && timeout > 0)) throw new TypeError(`frame hashes: timeout must be a positive number of ms, not ${timeout}`)
+  const fileHash = new Map()
+  const bytes = (p) => {
+    if (!fileHash.has(p)) fileHash.set(p, existsSync(p) ? sha(readFileSync(p)) : 'missing')
+    return fileHash.get(p)
+  }
+  const asset = (p) => `asset:${bytes(p)}`
+  let graph
+  const frames = await runProject(dir, entry(timeout), {
+    asset,
+    css: (p) => (/\.module\.css$/.test(p) ? cssModule(p) : ''),
+    source: (text, p) => rewriteSource(text, p, dir, asset),
+    metafile: (m) => (graph = m),
+  })
+  // the studio loads the token file first; then the project's stylesheets in the order its modules import them
+  const tokens = join(dir, 'generated', 'tokens.css')
+  const blocks = parseSheets([...(existsSync(tokens) ? [tokens] : []), ...stylesheetsInOrder(graph)], dir)
+  // each declaration of a CSS variable, with the selector and conditions it is set under
+  const sets = blocks.flatMap((b) => b.sets ?? [])
+
+  const seen = new Map()
+  for (const f of frames) seen.set(`${f.file}/${f.id}`, (seen.get(`${f.file}/${f.id}`) ?? 0) + 1)
+  const shared = [...seen].filter(([, n]) => n > 1).map(([k]) => k)
+  if (shared.length) console.warn(`frame hashes: more than one frame has the id ${shared.join(', ')}: they get no hash`)
+
+  const out = new Map()
+  for (const f of frames) {
+    const key = `${f.file}/${f.id}`
+    if (f.markup === undefined || seen.get(key) > 1) continue
+    const classes = new Set([...CANVAS, ...(f.bare ? ['is-bare'] : []), ...[...f.markup.matchAll(/\sclass=(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)].flatMap((m) => (m[1] ?? m[2] ?? m[3]).split(/\s+/))])
+    const rules = blocks.filter((b) => b.kind === 'rule' && b.selectors.some((s) => s.every((c) => classes.has(c))))
+    // variables and the @font-face / @keyframes / @property blocks named so far, until nothing new turns up
+    let refs = []
+    let vars = []
+    for (let n = -1; n !== refs.length + vars.length; ) {
+      n = refs.length + vars.length
+      const text = [f.markup, ...rules.map((b) => b.text), ...refs.map((b) => b.text)].join('\n')
+      const names = usedVars(text, sets)
+      vars = sets.filter((d) => names.has(d.name))
+      const used = (text + vars.map((d) => d.text).join('\n')).toLowerCase()
+      refs = blocks.filter((b) => b.refersTo?.(used))
+    }
+    const files = [...new Set([...rules, ...refs, ...vars].flatMap((b) => b.files))].map((p) => [fileKey(p, dir), bytes(p)]).sort()
+    const input = { markup: f.markup, artboard: [f.width ?? null, f.height ?? null, !!f.bare], rules: rules.map((b) => b.text), refs: refs.map((b) => b.text), vars: vars.map((d) => d.text), files }
+    out.set(key, sha(JSON.stringify(input)).slice(0, 16))
+  }
+  return out
+}
+
+/** A file's name in the hash: from the project folder, or from node_modules (wherever that is installed). */
+function fileKey(p, dir) {
+  const posix = p.split(sep).join('/')
+  const at = posix.lastIndexOf('/node_modules/')
+  return at >= 0 ? posix.slice(at + 1) : relative(dir, p).split(sep).join('/')
+}
+
+const RESERVED = new Set('arguments await break case catch class const continue debugger default delete do else enum eval export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield'.split(' '))
+
+/** A CSS Module stands for its class names as written, so its rules match the markup like any other sheet's. */
+function cssModule(p) {
+  const names = [...new Set([...stripComments(readFileSync(p, 'utf8')).matchAll(/\.([A-Za-z_][\w-]*)/g)].map((m) => m[1]))]
+  const named = names.filter((n) => /^[A-Za-z_]\w*$/.test(n) && !RESERVED.has(n))
+  return [...named.map((n) => `export const ${n} = ${JSON.stringify(n)}`), 'export default new Proxy({}, { get: (_, k) => (typeof k === "string" ? k : undefined) })'].join('\n')
+}
+
+/** Names of the variables `text` uses, followed through the values `sets` gives them. */
+function usedVars(text, sets) {
+  const found = new Set()
+  const queue = [...text.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1])
+  while (queue.length) {
+    const name = queue.pop()
+    if (found.has(name)) continue
+    found.add(name)
+    for (const d of sets) if (d.name === name) for (const m of d.value.matchAll(/var\(\s*(--[\w-]+)/g)) queue.push(m[1])
+  }
+  return found
+}
+
+/** Project stylesheets in the order the canvas loads them: depth first through the import graph. */
+function stylesheetsInOrder(meta) {
+  const out = []
+  const seen = new Set()
+  const visit = (key) => {
+    if (seen.has(key)) return
+    seen.add(key)
+    if (/\.css$/.test(key) && !key.includes(':')) out.push(resolve(key))
+    for (const i of meta.inputs[key]?.imports ?? []) visit(i.path)
+  }
+  visit('<stdin>')
+  return out
+}
+
+/**
+ * A source file with what Node cannot give rewritten to stand for file contents: import.meta.glob (the template's
+ * asset() helper uses one), new URL('<file>', import.meta.url), and import.meta.url itself (no temp paths). A glob or
+ * new URL that cannot be followed throws: the frames using it would be hashed without the files they show.
+ */
+function rewriteSource(text, file, dir, asset) {
+  const here = dirname(file)
+  const where = relative(dir, file).split(sep).join('/')
+  let out = text.replace(/new URL\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*,\s*import\.meta\.url\s*\)/g, (_, q, p) => `new URL(${JSON.stringify(asset(join(here, p)))})`)
+  const code = codeOnly(out)
+  for (const m of code.matchAll(/\bnew URL\(/g)) {
+    const args = callArgs(out, m.index + m[0].length)
+    // a string names a remote file, the folder ('.') or nothing in the project; only a computed path is unknown
+    if (args.includes('import.meta.url') && !/^\s*(import\.meta\.url|(['"])[^'"]*\2\s*,\s*import\.meta\.url)\s*$/.test(args))
+      throw new Error(`${where}: new URL(${squash(args).slice(0, 80)}) names its file at run time, so the frames using it cannot be hashed`)
+  }
+  out = replaceGlobs(out, file, asset, where)
+  return out.replace(/import\.meta\.url/g, JSON.stringify(`file:///@project/${where}`))
+}
+
+/** import.meta.glob calls become the object Vite gives (code files imported, assets standing for their bytes). */
+function replaceGlobs(text, file, asset, where) {
+  let out = ''
+  let at = 0
+  const imports = []
+  for (const m of codeOnly(text).matchAll(/import\.meta\.glob(?:<[^>]*>)?\(/g)) {
+    const args = callArgs(text, m.index + m[0].length)
+    const end = m.index + m[0].length + args.length + 1
+    const value = globValue(args, file, asset, imports)
+    if (value === null) throw new Error(`${where}: import.meta.glob(${squash(args).slice(0, 80)}) cannot be followed outside Vite (relative string patterns can), so the frames using it cannot be hashed`)
+    out += text.slice(at, m.index) + value
+    at = end
+  }
+  return imports.length ? `${imports.join('\n')}\n${out}${text.slice(at)}` : out + text.slice(at)
+}
+
+/**
+ * `text` with its comments and string literals blanked out (same length), so calls are found only in code. A quote
+ * that does not close on its line is taken as text (JSX text such as "don't"), not as the start of a string.
+ */
+function codeOnly(text) {
+  let out = ''
+  for (let i = 0; i < text.length; ) {
+    const c = text[i]
+    let end = -1
+    if (c === '/' && text[i + 1] === '/') end = text.indexOf('\n', i) < 0 ? text.length : text.indexOf('\n', i)
+    else if (c === '/' && text[i + 1] === '*') end = text.indexOf('*/', i + 2) < 0 ? text.length : text.indexOf('*/', i + 2) + 2
+    else if (c === '`') end = Math.min(stringEnd(text, i) + 1, text.length)
+    else if (c === "'" || c === '"') {
+      end = Math.min(stringEnd(text, i) + 1, text.length)
+      if (text.slice(i, end).includes('\n')) end = -1
+    }
+    if (end < 0) {
+      out += c
+      i++
+    } else {
+      out += text.slice(i, end).replace(/[^\n]/g, ' ')
+      i = end
+    }
+  }
+  return out
+}
+
+/** The arguments of a call whose `(` ends just before `from`: the text up to its matching `)`. */
+function callArgs(text, from) {
+  let depth = 1
+  let end = from
+  for (; end < text.length && depth; end++) depth += text[end] === '(' ? 1 : text[end] === ')' ? -1 : 0
+  return text.slice(from, depth ? end : end - 1)
+}
+
+/** The object one glob call gives, or null when its patterns are not relative string literals. */
+function globValue(args, file, asset, imports) {
+  const here = dirname(file)
+  const first = args.match(/^\s*(\[[^\]]*\]|(['"])[^'"]*\2)/)?.[1]
+  if (!first) return null
+  const patterns = [...first.matchAll(/(['"])([^'"]*)\1/g)].map((x) => x[2])
+  if (!patterns.length || patterns.some((p) => !/^!?\.{1,2}\//.test(p) || /[[\]()]/.test(p))) return null
+  const opts = args.slice(args.indexOf(first) + first.length)
+  const eager = /\beager\s*:\s*true/.test(opts)
+  // `as: 'url'` (older Vite) gives the value itself; `query: '?url'` gives a module unless `import: 'default'`
+  const as = opts.match(/\bas\s*:\s*(['"])(\w+)\1/)?.[2]
+  const query = opts.match(/\bquery\s*:\s*(['"])\??(\w+)\1/)?.[2] ?? as
+  const named = opts.match(/\bimport\s*:\s*(['"])(\w+)\1/)?.[2]
+  if (query && !['url', 'raw', 'inline'].includes(query)) return null
+  const keep = patterns.filter((p) => !p.startsWith('!')).map(globRegex)
+  const drop = patterns.filter((p) => p.startsWith('!')).map((p) => globRegex(p.slice(1)))
+  const roots = [...new Set(patterns.filter((p) => !p.startsWith('!')).map((p) => p.split('/').slice(0, p.split('/').findIndex((s) => /[*?{[]/.test(s))).join('/')))]
+  const files = roots.flatMap((r) => listFiles(join(here, r))).map((f) => relative(here, f).split(sep).join('/')).map((f) => (f.startsWith('.') ? f : `./${f}`))
+  // like Vite, * does not match dotfiles (assets/.gitkeep), and a file's glob leaves the file itself out
+  const matched = [...new Set(files)].filter((f) => join(here, f) !== file && !/(^|\/)\.[^./]/.test(f.replace(/^(\.\.?\/)+/, '')) && keep.some((r) => r.test(f)) && !drop.some((r) => r.test(f))).sort()
+  const entries = matched.map((f) => {
+    if (!query) {
+      // a module, imported as Vite would (an asset's module gives its URL, which here stands for its bytes)
+      const pick = named ? `[${JSON.stringify(named)}]` : ''
+      if (!eager) return `${JSON.stringify(f)}: () => import(${JSON.stringify(f)})${named ? `.then((m) => m${pick})` : ''}`
+      const id = `__glob_${imports.length}`
+      imports.push(`import * as ${id} from ${JSON.stringify(f)}`)
+      return `${JSON.stringify(f)}: ${id}${pick}`
+    }
+    const v = JSON.stringify(query === 'raw' ? readFileSync(join(here, f), 'utf8') : asset(join(here, f)))
+    const mod = as || named === 'default' ? v : `{ default: ${v} }`
+    return `${JSON.stringify(f)}: ${eager ? mod : `() => Promise.resolve(${mod})`}`
+  })
+  return `({ ${entries.join(', ')} })`
+}
+
+// like Vite, globs do not look in node_modules
+const listFiles = (d) => (existsSync(d) && statSync(d).isDirectory() ? readdirSync(d).flatMap((f) => (f === 'node_modules' ? [] : statSync(join(d, f)).isDirectory() ? listFiles(join(d, f)) : [join(d, f)])) : [])
+
+function globRegex(pattern) {
+  let re = ''
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i]
+    if (c === '*' && pattern[i + 1] === '*') {
+      re += pattern[i + 2] === '/' ? '(?:[^/]+/)*' : '.*'
+      i += pattern[i + 2] === '/' ? 2 : 1
+    } else if (c === '*') re += '[^/]*'
+    else if (c === '?') re += '[^/]'
+    else if (c === '{') re += '(?:'
+    else if (c === '}') re += ')'
+    else if (c === ',') re += '|'
+    else re += c.replace(/[.+^$()|[\]\\]/g, '\\$&')
+  }
+  return new RegExp(`^${re}$`)
+}
+
+/**
+ * The blocks of the stylesheets, their @imports followed: style rules (with the class lists of their selectors, and
+ * the variables they set apart), @font-face, @keyframes, @property and other at-rule blocks (with the name they are
+ * referred to by), and statements such as @layer orders. Each block's text carries the conditions around it.
+ */
+function parseSheets(files, dir) {
+  const out = []
+  const read = new Set()
+  const sheet = (file, context) => {
+    if (read.has(file)) return
+    read.add(file)
+    walk(stripComments(readFileSync(file, 'utf8')), context, file)
+  }
+  const urls = (body, file) =>
+    [...body.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g)]
+      .map((m) => m[2])
+      .filter((u) => !/^(data:|https?:|#)/.test(u))
+      .map((u) => (u.startsWith('/') ? join(dir, u) : join(dirname(file), u.split(/[?#]/)[0])))
+  const walk = (css, context, file) => {
+    for (const { prelude, body } of topLevel(css)) {
+      const at = prelude.match(/^@([\w-]+)\s*([\s\S]*)$/)
+      if (body === undefined) {
+        if (at?.[1] === 'import') {
+          const imp = at[2].match(/^(?:url\(\s*)?(['"]?)([^'")\s]+)\1\s*\)?\s*([\s\S]*)$/)
+          if (!imp) continue
+          if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(imp[2])) out.push({ kind: 'statement', text: squash([...context, prelude].join(' ')), files: [], refersTo: () => true })
+          else sheet(importPath(imp[2], file, dir), imp[3] ? [...context, `@import ${squash(imp[3])}`] : context)
+        } else if (at && at[1] !== 'charset') out.push({ kind: 'statement', text: squash([...context, prelude].join(' ')), files: [], refersTo: () => true })
+        continue
+      }
+      if (at && /^(media|supports|container|layer|scope|document)$/.test(at[1])) {
+        walk(body, [...context, squash(prelude)], file)
+      } else if (at) {
+        const name = (at[1] === 'font-face' ? body.match(/font-family\s*:\s*(['"]?)([^;'"]+)\1/)?.[2] : at[2])?.trim().toLowerCase()
+        out.push({ kind: at[1], text: squash([...context, `${prelude} { ${body} }`].join(' ')), files: urls(body, file), refersTo: (used) => !name || used.includes(name) })
+      } else {
+        const set = [...body.matchAll(/(?:^|[;{])\s*(--[\w-]+)\s*:\s*([^;}]*)/g)]
+        const decls = body
+          .replace(/(^|[;{])\s*--[\w-]+\s*:[^;}]*/g, '$1')
+          .replace(/;(\s*;)+/g, ';')
+          .replace(/^[\s;]+|[\s;]+$/g, '')
+        const where = [...context, prelude]
+        out.push({
+          // a rule that only sets variables draws nothing itself: it counts for the frames that use them
+          kind: decls ? 'rule' : 'vars',
+          selectors: splitTop(prelude, ',').map(classesOf),
+          text: squash([...where, `{ ${decls} }`].join(' ')),
+          files: urls(decls, file),
+          sets: set.map((m) => ({ name: m[1], value: m[2], text: squash([...where, `{ ${m[1]}: ${m[2]} }`].join(' ')), files: urls(m[2], file) })),
+        })
+      }
+    }
+  }
+  for (const f of files) sheet(f, [])
+  return out
+}
+
+/** The file an @import names: relative, from the project's root, or a package's. Throws when there is none. */
+function importPath(spec, file, dir) {
+  const p = spec.startsWith('/') ? join(dir, spec) : /^\.{1,2}\//.test(spec) ? join(dirname(file), spec) : null
+  if (p && existsSync(p)) return p
+  if (!p)
+    try {
+      return createRequire(file).resolve(spec, { paths: [dirname(file), MODULES] })
+    } catch {}
+  throw new Error(`${relative(dir, file)}: @import "${spec}" names no file`)
+}
+
+/**
+ * Classes a selector needs on the frame's elements (or the canvas around them). The arguments of :is(), :not(),
+ * :has() and the like, and attribute selectors, are left out: they never add a class the frame must have.
+ */
+function classesOf(selector) {
+  let s = selector.replace(/\[[^\]]*\]/g, '')
+  for (let prev; prev !== s; ) {
+    prev = s
+    s = s.replace(/:[\w-]+\([^()]*\)/g, '')
+  }
+  return [...s.matchAll(/\.((?:\\[0-9a-fA-F]{1,6}\s?|\\.|[\w-])+)/g)].map((m) => m[1].replace(/\\([0-9a-fA-F]{1,6})\s?|\\(.)/g, (_, hex, ch) => (hex ? String.fromCodePoint(parseInt(hex, 16)) : ch)))
+}
+
+/** CSS without comments (strings kept whole). */
+function stripComments(css) {
+  let out = ''
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i]
+    if (ch === '"' || ch === "'") {
+      const end = stringEnd(css, i)
+      out += css.slice(i, end + 1)
+      i = end
+    } else if (ch === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2)
+      i = end < 0 ? css.length : end + 1
+      out += ' '
+    } else out += ch
+  }
+  return out
+}
+
+/** Index of the quote that ends the string opening at `i` (backslash escapes skipped). */
+function stringEnd(css, i) {
+  for (let j = i + 1; j < css.length; j++) {
+    if (css[j] === '\\') j++
+    else if (css[j] === css[i]) return j
+  }
+  return css.length
+}
+
+/** Top-level `prelude { body }` blocks and `statement;`s of CSS (body undefined for a statement). */
+function* topLevel(css) {
+  let start = 0
+  let depth = 0
+  let open = -1
+  for (let i = 0; i < css.length; i++) {
+    const ch = css[i]
+    if (ch === '"' || ch === "'") i = stringEnd(css, i)
+    else if (ch === '{') {
+      if (depth++ === 0) open = i
+    } else if (ch === '}') {
+      if (--depth === 0) {
+        yield { prelude: css.slice(start, open).trim(), body: css.slice(open + 1, i) }
+        start = i + 1
+      }
+    } else if (ch === ';' && depth === 0) {
+      yield { prelude: css.slice(start, i).trim() }
+      start = i + 1
+    }
+  }
+}
+
+/** `s` split at each `sep` outside brackets and parentheses. */
+function splitTop(s, sep) {
+  const parts = []
+  let depth = 0
+  let last = 0
+  for (let i = 0; i < s.length; i++) {
+    if ('([{'.includes(s[i])) depth++
+    else if (')]}'.includes(s[i])) depth--
+    else if (s[i] === sep && depth === 0) {
+      parts.push(s.slice(last, i).trim())
+      last = i + 1
+    }
+  }
+  parts.push(s.slice(last).trim())
+  return parts
+}
