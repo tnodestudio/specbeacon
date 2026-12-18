@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
@@ -244,6 +244,42 @@ test('mentions of a glob or new URL in comments or strings change nothing, nor d
     ['text', '<p title="import.meta.glob(x)">Don\'t {folder.length > 0 && self.length > 0 ? "ok" : ""}</p>'],
   )
   assert.deepEqual([...(await frameHashes(dir)).keys()], ['app/text'])
+})
+
+test('import.meta.url and new URL(..., import.meta.url) in a string stay text; in a template literal ${ } they count', async () => {
+  write('notes/a.txt', 'load "logo.png" with import.meta.url')
+  // each frame is drawn the same as the one after it, whose text does not spell the call out
+  frames(
+    "const notes = import.meta.glob('./notes/*.txt', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>\nconst m = 'import.meta'",
+    ['quoted', `<p title="uses import.meta.url">{"see new URL('./assets/logo.png', import.meta.url)"}</p>`],
+    ['spelled', `<p title={\`uses \${m}.url\`}>{\`see new URL('./assets/logo.png', \${m}.url)\`}</p>`],
+    ['raw', "<p>{notes['./notes/a.txt']}</p>"],
+    ['rawSpelled', '<p>{`load "logo.png" with ${m}.url`}</p>'],
+    ['meta', '<p>{`at ${import.meta.url}`}</p>'],
+    ['metaSpelled', '<p>at file:///@project/frames.tsx</p>'],
+    ['template', "<div style={{ backgroundImage: `url(${new URL('./assets/logo.png', import.meta.url).href})` }} />"],
+  )
+  const h = await frameHashes(dir)
+  assert.equal(h.get('app/quoted'), h.get('app/spelled'))
+  assert.equal(h.get('app/raw'), h.get('app/rawSpelled'))
+  assert.equal(h.get('app/meta'), h.get('app/metaSpelled'))
+  assert.deepEqual(await changedBy(() => write('assets/logo.png', 'second picture')), ['app/template'])
+  frames("const n = 'logo'", ['f', '<div style={{ backgroundImage: `url(${new URL(`./assets/${n}.png`, import.meta.url).href})` }} />'])
+  await assert.rejects(frameHashes(dir), /frames\.tsx: new URL\(.*names its file at run time/)
+})
+
+test('hashes and messages are the same when the project folder is reached through a symlink', async () => {
+  frames('', ['meta', '<p>{import.meta.url}</p>'], ['url', "<img src={new URL('./assets/logo.png', import.meta.url).href} />"])
+  const a = await frameHashes(dir)
+  const link = join(mkdtempSync(join(tmpdir(), 'ds-link-')), 'design')
+  symlinkSync(dir, link, 'junction')
+  try {
+    assert.deepEqual(await frameHashes(link), a)
+    frames("const n = 'logo'", ['f', '<img src={new URL(`./assets/${n}.png`, import.meta.url).href} />'])
+    await assert.rejects(frameHashes(link), /\] frames\.tsx: new URL/)
+  } finally {
+    rmSync(dirname(link), { recursive: true, force: true })
+  }
 })
 
 test("a CSS Module may name a class like a keyword, and raw HTML's unquoted classes count", async () => {

@@ -16,7 +16,7 @@
 // (time or randomness in render), or when another frame of its file has its id; no frame gets one when the project's
 // code builds a glob pattern or new URL path at run time. A host must treat no hash as changed.
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { runProject } from './load-frames.mjs'
@@ -83,6 +83,8 @@ const squash = (s) => s.replace(/\s+/g, ' ').trim()
  */
 export async function frameHashes(dir, { timeout = 10000 } = {}) {
   if (!(Number.isFinite(timeout) && timeout > 0)) throw new TypeError(`frame hashes: timeout must be a positive number of ms, not ${timeout}`)
+  // esbuild gives real paths, so the folder must be one too (the macOS temp folder is reached through a symlink)
+  dir = realpathSync(dir)
   const fileHash = new Map()
   const bytes = (p) => {
     if (!fileHash.has(p)) fileHash.set(p, existsSync(p) ? sha(readFileSync(p)) : 'missing')
@@ -182,7 +184,7 @@ function stylesheetsInOrder(meta) {
 function rewriteSource(text, file, dir, asset) {
   const here = dirname(file)
   const where = relative(dir, file).split(sep).join('/')
-  let out = text.replace(/new URL\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*,\s*import\.meta\.url\s*\)/g, (_, q, p) => `new URL(${JSON.stringify(asset(join(here, p)))})`)
+  let out = replaceInCode(text, /new URL\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*,\s*import\.meta\.url\s*\)/g, (_, q, p) => `new URL(${JSON.stringify(asset(join(here, p)))})`)
   const code = codeOnly(out)
   for (const m of code.matchAll(/\bnew URL\(/g)) {
     const args = callArgs(out, m.index + m[0].length)
@@ -191,7 +193,16 @@ function rewriteSource(text, file, dir, asset) {
       throw new Error(`${where}: new URL(${squash(args).slice(0, 80)}) names its file at run time, so the frames using it cannot be hashed`)
   }
   out = replaceGlobs(out, file, asset, where)
-  return out.replace(/import\.meta\.url/g, JSON.stringify(`file:///@project/${where}`))
+  return replaceInCode(out, /import\.meta\.url/g, () => JSON.stringify(`file:///@project/${where}`))
+}
+
+/** `text` with each match of `re` (global) that starts in code, not in a string or comment, replaced by `fn(match, ...groups)`. */
+function replaceInCode(text, re, fn) {
+  const code = codeOnly(text)
+  return text.replace(re, (...m) => {
+    const at = m[m.length - 2]
+    return code[at] === text[at] ? fn(...m) : m[0]
+  })
 }
 
 /** import.meta.glob calls become the object Vite gives (code files imported, assets standing for their bytes). */
@@ -211,21 +222,27 @@ function replaceGlobs(text, file, asset, where) {
 }
 
 /**
- * `text` with its comments and string literals blanked out (same length), so calls are found only in code. A quote
- * that does not close on its line is taken as text (JSX text such as "don't"), not as the start of a string.
+ * `text` with its comments and string literals blanked out (same length), so calls are found only in code. The ${ }
+ * parts of a template literal are code. A quote that does not close on its line is taken as text (JSX text such as
+ * "don't"), not as the start of a string.
  */
 function codeOnly(text) {
   let out = ''
+  // for each template literal ${ } we are in, the depth of the braces opened inside it: the } at depth 0 closes it
+  const open = []
   for (let i = 0; i < text.length; ) {
     const c = text[i]
     let end = -1
     if (c === '/' && text[i + 1] === '/') end = text.indexOf('\n', i) < 0 ? text.length : text.indexOf('\n', i)
     else if (c === '/' && text[i + 1] === '*') end = text.indexOf('*/', i + 2) < 0 ? text.length : text.indexOf('*/', i + 2) + 2
-    else if (c === '`') end = Math.min(stringEnd(text, i) + 1, text.length)
-    else if (c === "'" || c === '"') {
+    else if (c === '`' || (c === '}' && open.at(-1) === 0)) {
+      if (c === '}') open.pop()
+      end = templateText(text, i + 1)
+      if (text[end - 1] === '{' && text[end - 2] === '$') open.push(0)
+    } else if (c === "'" || c === '"') {
       end = Math.min(stringEnd(text, i) + 1, text.length)
       if (text.slice(i, end).includes('\n')) end = -1
-    }
+    } else if (open.length && (c === '{' || c === '}')) open[open.length - 1] += c === '{' ? 1 : -1
     if (end < 0) {
       out += c
       i++
@@ -235,6 +252,16 @@ function codeOnly(text) {
     }
   }
   return out
+}
+
+/** End of the template literal text that starts at `i`: just past its closing backtick, or past the `${` that ends it. */
+function templateText(text, i) {
+  for (let j = i; j < text.length; j++) {
+    if (text[j] === '\\') j++
+    else if (text[j] === '`') return j + 1
+    else if (text[j] === '$' && text[j + 1] === '{') return j + 2
+  }
+  return text.length
 }
 
 /** The arguments of a call whose `(` ends just before `from`: the text up to its matching `)`. */
