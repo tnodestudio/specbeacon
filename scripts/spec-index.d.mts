@@ -1,6 +1,7 @@
 export const TOKEN_FILES: string[]
 export interface SpecIndex {
-  frames: { id: string; title: string; file: string; page?: string; section?: string; group?: string; link: string }[]
+  /** hash: the frame's content hash in a built site's index (scripts/frame-hash.mjs). A frame without one may have changed. */
+  frames: { id: string; title: string; file: string; page?: string; section?: string; group?: string; link: string; hash?: string }[]
   sections: Record<string, { key: string; path: string }[]>
   flows: unknown[]
   allTokenFiles: string[]
