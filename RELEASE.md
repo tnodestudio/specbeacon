@@ -4,6 +4,13 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.24.0 (2026-12-18)
+- A content hash for each frame in the build's index, so a host can tell which frames a build changed
+- Frame hashes through a symlinked project folder, and import.meta.url in strings
+- Frame hashes follow new URL, ?inline CSS and package @imports as Vite does
+- Four Vite forms no longer stop the hashing of every frame
+- Frames that use hooks get a hash, as the canvas draws them
+
 ## 0.23.0 (2026-12-18)
 - Builds carry no origin, so one build serves from any host
 - Copied specs get the site's address back
