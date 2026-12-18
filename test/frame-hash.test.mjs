@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { frameHashes } from '../scripts/frame-hash.mjs'
 import { loadProjectFrames } from '../scripts/load-frames.mjs'
+import { MODULES } from '../scripts/project.mjs'
 import { writeSpecIndex } from '../scripts/spec-index.mjs'
 
 let dir
@@ -365,6 +366,23 @@ test('import.meta.env counts in code only: a mention in a string stays text', as
   const h = await frameHashes(dir)
   assert.equal(h.get('app/env'), h.get('app/expected'))
   assert.deepEqual((await loadProjectFrames(dir)).frames.map((f) => f.id), ['env', 'expected'])
+})
+
+test('a frame whose render() calls hooks gets a hash: the canvas draws render as a component', async () => {
+  frames("import { useState } from 'react'", ['hooks', '<p>{useState(1)[0]}</p>'], ['plain', '<p>1</p>'])
+  const h = await frameHashes(dir)
+  assert.equal(h.get('app/hooks'), h.get('app/plain'))
+})
+
+test("packages come from the studio's install first, as on the canvas: a workspace's own React does not break hooks", async () => {
+  cpSync(join(MODULES, 'react'), join(dir, 'node_modules', 'react'), { recursive: true })
+  // a package only the workspace has is still found
+  write('node_modules/only-here/package.json', '{ "name": "only-here", "main": "index.js" }\n')
+  write('node_modules/only-here/index.js', "module.exports = 'here'\n")
+  frames("import { useState } from 'react'\nimport here from 'only-here'\nconst C = () => <p>{useState(1)[0]}</p>", ['hooks', '<C />'], ['plain', '<p>1</p>'], ['here', '<p>{here}</p>'])
+  const h = await frameHashes(dir)
+  assert.deepEqual([...h.keys()].sort(), ['app/here', 'app/hooks', 'app/plain'])
+  assert.equal(h.get('app/hooks'), h.get('app/plain'))
 })
 
 test('the reason hashing stopped is in the build warning', async (t) => {

@@ -23,7 +23,11 @@ import { runProject } from './load-frames.mjs'
 import { MODULES } from './project.mjs'
 
 const entry = (limit) => `import project from '@project/project'
+import { createElement } from 'react'
 import { prerender } from 'react-dom/static'
+
+// render() is called as a component, as the canvas does (Draw in src/studio/FrameBoundary.tsx), so it may use hooks
+const Draw = ({ render }) => render()
 
 const read = async (stream) => {
   let text = ''
@@ -37,7 +41,7 @@ const render = async (fr, ms) => {
   const timer = setTimeout(() => ac.abort(), ms)
   let failed = false
   try {
-    const { prelude } = await prerender(fr.render(), { signal: ac.signal, onError: () => (failed = true) })
+    const { prelude } = await prerender(createElement(Draw, { render: fr.render }), { signal: ac.signal, onError: () => (failed = true) })
     const html = await read(prelude)
     return { html: failed || ac.signal.aborted ? undefined : html, late: ac.signal.aborted }
   } catch {

@@ -4,7 +4,7 @@
 // source (scripts/frame-spec.mjs).
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { MODULES, ROOT } from './project.mjs'
 
@@ -83,6 +83,23 @@ const viteShims = (dir, { asset, css, source } = {}) => ({
   },
 })
 
+/**
+ * Bare imports from outside the studio (a workspace's design/ folder and its packages, and the entry) resolve from the
+ * studio's install first, as installDeps() in vite.config.ts does for the canvas: one React, whatever the workspace
+ * installs. A package the studio does not have is looked up from the importer as usual.
+ */
+const studioDeps = () => ({
+  name: 'studio-deps',
+  setup(build) {
+    const from = join(ROOT, 'index.html')
+    build.onResolve({ filter: /^(@[\w-]+\/)?[a-z][\w.-]*(\/|$)/i }, async (a) => {
+      if (a.importer.startsWith(ROOT + sep) || a.path.startsWith('@project') || a.path.startsWith('@studio')) return undefined
+      const r = await build.resolve(a.path, { kind: a.kind, resolveDir: ROOT, importer: from })
+      return r.errors.length ? undefined : { path: r.path, external: r.external, namespace: r.namespace, sideEffects: r.sideEffects, suffix: r.suffix, pluginData: r.pluginData }
+    })
+  },
+})
+
 /** Minimal browser globals, so modules that read them at import time load (nothing is rendered). */
 function withBrowserGlobals(fn) {
   const store = new Map()
@@ -121,7 +138,7 @@ export async function runProject(dir, entry, opts) {
     logLevel: 'silent',
     alias: { '@studio': join(ROOT, 'src'), '@project': dir },
     nodePaths: [MODULES],
-    plugins: [viteShims(dir, opts)],
+    plugins: [viteShims(dir, opts), studioDeps()],
     loader: { '.md': 'text', '.css': 'empty', '.png': 'empty', '.jpg': 'empty', '.jpeg': 'empty', '.gif': 'empty', '.webp': 'empty', '.svg': 'empty', '.woff': 'empty', '.woff2': 'empty', '.json': 'json' },
     define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': JSON.stringify({ DEV: false, PROD: true, MODE: 'production', BASE_URL: '/' }) },
     metafile: !!opts?.metafile,
