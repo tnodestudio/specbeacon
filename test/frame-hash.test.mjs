@@ -338,6 +338,35 @@ test('a glob pattern this cannot match the way Vite does stops the hashing; node
   await assert.rejects(frameHashes(dir), /import\.meta\.glob\(.*cannot be followed/)
 })
 
+test("a glob's negative pattern may start with **, as Vite allows", async () => {
+  write('assets/skip.png', 'skip v1')
+  write('reg.ts', "export const all = import.meta.glob(['./assets/*.png', '!**/skip.png'], { eager: true, query: '?url', import: 'default' })\n")
+  frames("import { all } from './reg'", ['keys', '<p data-k={Object.keys(all).join()} />'], ['expected', '<p data-k="./assets/logo.png" />'])
+  const h = await frameHashes(dir)
+  assert.equal(h.get('app/keys'), h.get('app/expected'))
+  assert.deepEqual(await changedBy(() => write('assets/skip.png', 'skip v2')), [])
+})
+
+test('new URL takes a backtick path without ${ } like a quoted one', async () => {
+  frames('', ['tick', '<img src={new URL(`./assets/logo.png`, import.meta.url).href} />'], ['root', '<img src={new URL(`/assets/logo.png`, import.meta.url).href} />'])
+  assert.deepEqual(await changedBy(() => write('assets/logo.png', 'second picture')), ['app/tick'])
+})
+
+test('an imported file of any type Vite takes as an asset counts, whatever the case of its extension', async () => {
+  write('assets/Hero.PNG', 'hero v1')
+  write('assets/clip.flac', 'clip v1')
+  frames("import hero from './assets/Hero.PNG'\nimport clip from './assets/clip.flac'", ['hero', '<img src={hero} />'], ['clip', '<audio src={clip} />'])
+  assert.deepEqual(await changedBy(() => write('assets/Hero.PNG', 'hero v2')), ['app/hero'])
+  assert.deepEqual(await changedBy(() => write('assets/clip.flac', 'clip v2')), ['app/clip'])
+})
+
+test('import.meta.env counts in code only: a mention in a string stays text', async () => {
+  frames('', ['env', '<p title="reads import.meta.env">{import.meta.env.MODE}</p>'], ['expected', '<p title="reads import.meta.env">production</p>'])
+  const h = await frameHashes(dir)
+  assert.equal(h.get('app/env'), h.get('app/expected'))
+  assert.deepEqual((await loadProjectFrames(dir)).frames.map((f) => f.id), ['env', 'expected'])
+})
+
 test('the reason hashing stopped is in the build warning', async (t) => {
   write('studio.json', '{ "title": "T" }\n')
   write('generated/tokens.index.json', '[]\n')

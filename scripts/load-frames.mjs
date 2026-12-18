@@ -45,11 +45,13 @@ export default async function frames() {
 }
 `
 
-// files an import can name besides code, styles, JSON and markdown (Vite gives their URL)
-const ASSET = /\.(png|jpe?g|gif|webp|avif|svg|ico|bmp|tiff?|woff2?|ttf|otf|eot|mp4|webm|mov|mp3|wav|ogg|m4a|pdf)$/
+// files an import can name besides code, styles, JSON and markdown (Vite gives their URL): Vite's KNOWN_ASSET_TYPES,
+// in any case, and tif / tiff
+const ASSET = /\.(apng|bmp|png|jpe?g|jfif|pjpeg|pjp|gif|svg|ico|webp|avif|cur|jxl|tiff?|mp4|webm|ogg|mp3|wav|flac|aac|opus|mov|m4a|vtt|woff2?|eot|ttf|otf|webmanifest|pdf|txt)$/i
 
 /**
- * Vite-only syntax made harmless for Node: ?raw / ?url imports, import.meta.glob, import.meta.env. Optional hooks:
+ * Vite-only syntax made harmless for Node: ?raw / ?url imports, import.meta.glob (import.meta.env is runProject's
+ * define, so it is replaced in code only, never in a string). Optional hooks:
  * `asset(path)` is what an imported file (?url, an image, a font) stands for, else an empty string; `css(path)` is
  * called for each imported stylesheet and returns the JS that stands for it; `source(text, path)` rewrites a project
  * source file first.
@@ -71,9 +73,9 @@ const viteShims = (dir, { asset, css, source } = {}) => ({
       if (a.path.includes('node_modules')) return undefined
       const text = readFileSync(a.path, 'utf8')
       const src = source ? source(text, a.path) : text
-      if (src === text && !src.includes('import.meta.glob') && !src.includes('import.meta.env')) return undefined
+      if (src === text && !src.includes('import.meta.glob')) return undefined
       return {
-        contents: src.replace(/import\.meta\.glob(?:<[^>]*>)?\(/g, '((..._a) => ({}))(').replace(/import\.meta\.env/g, '({ DEV: false, PROD: true, MODE: "production", BASE_URL: "/" })'),
+        contents: src.replace(/import\.meta\.glob(?:<[^>]*>)?\(/g, '((..._a) => ({}))('),
         loader: a.path.endsWith('x') ? (a.path.endsWith('.jsx') ? 'jsx' : 'tsx') : 'ts',
         resolveDir: dirname(a.path),
       }
@@ -121,7 +123,7 @@ export async function runProject(dir, entry, opts) {
     nodePaths: [MODULES],
     plugins: [viteShims(dir, opts)],
     loader: { '.md': 'text', '.css': 'empty', '.png': 'empty', '.jpg': 'empty', '.jpeg': 'empty', '.gif': 'empty', '.webp': 'empty', '.svg': 'empty', '.woff': 'empty', '.woff2': 'empty', '.json': 'json' },
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': JSON.stringify({ DEV: false, PROD: true, MODE: 'production', BASE_URL: '/' }) },
     metafile: !!opts?.metafile,
   })
   opts?.metafile?.(out.metafile)

@@ -187,9 +187,12 @@ function stylesheetsInOrder(meta) {
 function rewriteSource(text, file, dir, asset) {
   const here = dirname(file)
   const where = relative(dir, file).split(sep).join('/')
-  // like Vite (whose root is the studio): a path from this file, ./ or not, that names a file stands for its bytes, with
-  // its ?query or #hash kept; a remote or data: URL, a /path, a folder or a missing file is left for the browser
-  let out = replaceInCode(text, /new URL\(\s*(['"])([^'"]+)\1\s*,\s*import\.meta\.url\s*\)/g, (call, q, p) => {
+  // like Vite (whose root is the studio): a path from this file, ./ or not, quoted or in backticks without ${ }, that
+  // names a file stands for its bytes, with its ?query or #hash kept; a remote or data: URL, a /path, a folder or a
+  // missing file is left for the browser
+  let out = replaceInCode(text, /new URL\(\s*(?:(['"])([^'"]+)\1|`([^`]+)`)\s*,\s*import\.meta\.url\s*\)/g, (call, q, quoted, ticked) => {
+    const p = quoted ?? ticked
+    if (p.includes('${')) return call
     const [, path, postfix] = p.match(/^([^?#]*)(.*)$/)
     const target = join(here, path)
     return /^([a-z][a-z0-9+.-]*:|\/)/i.test(p) || !isFile(target) ? call : `new URL(${JSON.stringify(asset(target) + postfix)})`
@@ -197,8 +200,9 @@ function rewriteSource(text, file, dir, asset) {
   const code = codeOnly(out)
   for (const m of code.matchAll(/\bnew URL\(/g)) {
     const args = callArgs(out, m.index + m[0].length)
-    // a string names a remote file, the folder ('.') or nothing in the project; only a computed path is unknown
-    if (args.includes('import.meta.url') && !/^\s*(import\.meta\.url|(['"])[^'"]*\2\s*,\s*import\.meta\.url)\s*$/.test(args))
+    // a string (backticks without ${ } too) names a remote file, the folder ('.') or nothing in the project; only a
+    // computed path is unknown
+    if (args.includes('import.meta.url') && !/^\s*(?:import\.meta\.url|(?:(['"])[^'"]*\1|`(?:[^`$]|\$(?!\{))*`)\s*,\s*import\.meta\.url)\s*$/.test(args))
       throw new Error(`${where}: new URL(${squash(args).slice(0, 80)}) names its file at run time, so the frames using it cannot be hashed`)
   }
   out = replaceGlobs(out, file, asset, where)
@@ -281,13 +285,16 @@ function callArgs(text, from) {
   return text.slice(from, depth ? end : end - 1)
 }
 
-/** The object one glob call gives, or null when its patterns are not relative string literals. */
+/**
+ * The object one glob call gives, or null when its patterns are not relative string literals (a negative one may also
+ * start with **, as Vite allows).
+ */
 function globValue(args, file, asset, imports) {
   const here = dirname(file)
   const first = args.match(/^\s*(\[[^\]]*\]|(['"])[^'"]*\2)/)?.[1]
   if (!first) return null
   const patterns = [...first.matchAll(/(['"])([^'"]*)\1/g)].map((x) => x[2])
-  if (!patterns.length || patterns.some((p) => !/^!?\.{1,2}\//.test(p) || /[[\]()]/.test(p))) return null
+  if (!patterns.length || patterns.some((p) => !/^(!?\.{1,2}\/|!\*\*)/.test(p) || /[[\]()]/.test(p))) return null
   const opts = args.slice(args.indexOf(first) + first.length)
   const eager = /\beager\s*:\s*true/.test(opts)
   // `as: 'url'` (older Vite) gives the value itself; `query: '?url'` gives a module unless `import: 'default'`
