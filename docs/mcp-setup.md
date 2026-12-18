@@ -14,7 +14,7 @@ It runs in two modes:
 
 ## Developers: read a deployed design
 
-1. Install the studio once: `npm install -g @kaishj91/ai-first-design-studio` (gives the `design-studio` command).
+1. Install the studio once: `npm install -g @tnodestudio/specbeacon` (gives the `design-studio` command).
    `screenshot_frame`, `export_node` and `list_assets` with a frame use Google Chrome if it is installed (or run `npx playwright install chromium`).
 2. Get the site's address and password from the designer. If the site gives each person their own password
    (`STUDIO_USERS`), you also get a user name: add `"STUDIO_USER": "<your user name>"` to `env`.

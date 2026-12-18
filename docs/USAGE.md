@@ -10,7 +10,7 @@ React Native, Flutter or SwiftUI (section 7).
 Install the studio once:
 
 ```
-npm install -g @kaishj91/ai-first-design-studio
+npm install -g @tnodestudio/specbeacon
 ```
 
 Then, in each PRD workspace:
@@ -268,7 +268,7 @@ Sites deployed before studio 0.3.0 have no index: deploy them again.
 
 ## 7. Developers: build from the design
 
-1. Install the studio once: `npm install -g @kaishj91/ai-first-design-studio`. Screenshots use Google Chrome if it is
+1. Install the studio once: `npm install -g @tnodestudio/specbeacon`. Screenshots use Google Chrome if it is
    installed (or run `npx playwright install chromium`).
 2. Get the deployed site's address and password from the designer (and your user name, if the site gives each person
    their own: then also set `"STUDIO_USER": "<your user name>"` in `env` below).
