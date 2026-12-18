@@ -158,6 +158,15 @@ function liveTokens(): Plugin {
       return new Map<string, string>()
     }
   }
+  const read = () => {
+    try {
+      return readFileSync(file, 'utf8')
+    } catch {
+      return undefined
+    }
+  }
+  let recheck: ReturnType<typeof setTimeout> | undefined
+  let closed = false
   return {
     name: 'live-tokens',
     apply: 'serve',
@@ -167,10 +176,13 @@ function liveTokens(): Plugin {
         server.ws.send({ type: 'custom', event: 'studio:activity', data: { at: Date.now(), path: path.relative(workspaceRoot(), file), kind: 'tokens', frames: [], ...data } satisfies ActivityEvent })
       let running = false
       let again = false
+      // tokens.json as the last run found it: read just before the run starts, so the run reads this or a later save
+      let built: string | undefined
       const build = () => {
         // one run at a time; an edit during a run needs another one
         if (running) return void (again = true)
         running = true
+        built = read()
         execFile(process.execPath, [path.resolve(__dirname, 'scripts/build-tokens.mjs')], (err, stdout, stderr) => {
           running = false
           if (again) {
@@ -192,8 +204,19 @@ function liveTokens(): Plugin {
       server.watcher.add(file)
       // 'add': editors and tools that save by replacing the file
       server.watcher.on('all', (event, changed) => {
-        if ((event === 'change' || event === 'add') && path.resolve(changed) === file) build()
+        if ((event !== 'change' && event !== 'add') || path.resolve(changed) !== file) return
+        build()
+        // chokidar passes on one 'change' of a file and drops the others that come in the next 50 ms, with no event
+        // after them: a save that soon after the last (a quick failed run, then the fixed file) would never be built.
+        // Look at the file once that window is over and build again if it is not what the last run read.
+        clearTimeout(recheck)
+        recheck = setTimeout(() => !closed && read() !== built && build(), 100)
       })
+    },
+    // the server is closing: a look after this would start a run on a workspace that may be gone
+    closeBundle() {
+      closed = true
+      clearTimeout(recheck)
     },
   }
 }
