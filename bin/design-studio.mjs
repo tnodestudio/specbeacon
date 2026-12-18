@@ -1,0 +1,126 @@
+#!/usr/bin/env node
+// design-studio: install once (npm link in the studio repo), run in any workspace.
+//   design-studio init [name]        create design/ in this workspace
+//   design-studio dev [--port N]     the studio on http://localhost:5173
+//   design-studio build              static site in .design-studio/dist
+//   design-studio tokens             regenerate design/generated from design/tokens.json
+//   design-studio typecheck          tsc over design/
+//   design-studio deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
+//   design-studio mcp                the studio's MCP server (stdio) for agents, on this workspace's design/
+//   design-studio mcp --url <site>   the MCP server on a deployed studio (for developers; STUDIO_PASSWORD, STUDIO_USER in env)
+//   design-studio drift [--prd <path>] [--json]   specs whose PRD changed since they were written
+//   design-studio setup-mcp          register the MCP server for Claude Code, Kiro and opencode in this workspace
+//   design-studio stack [--refresh]  the developer stack (libraries and versions); --refresh looks up newer releases
+//   design-studio update-rules       refresh the design rules in this workspace's AGENTS.md (after a studio update)
+//   design-studio update             git pull + npm install in the studio install, then show what changed (RELEASE.md)
+//   design-studio --version
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { ROOT, findWorkspaceProject, resolveDep } from '../scripts/project.mjs'
+import { writeWorkspaceTsconfig } from '../scripts/typecheck.mjs'
+
+const [cmd, ...rest] = process.argv.slice(2)
+const script = (f) => join(ROOT, 'scripts', f)
+const node = (file, args = [], env = {}) => {
+  const r = spawnSync(process.execPath, [file, ...args], { stdio: 'inherit', cwd: ROOT, env: { ...process.env, ...env } })
+  if (r.status !== 0) process.exit(r.status ?? 1)
+}
+const usage = `design-studio <command>
+
+  init [name]      create design/ in this workspace (asks for the name when none is given)
+  dev [--port N]   run the studio
+  build            build the static site (.design-studio/dist)
+  tokens           regenerate design/generated from design/tokens.json
+  typecheck        typecheck design/
+  deploy           publish to Cloudflare Pages behind a password (logs in, creates the project and sets the password
+                   when needed; project: "deploy" in design/studio.json, --project <name> to override)
+  mcp              the studio's MCP server for agents (stdio), on this workspace's design/
+  mcp --url <site> the MCP server on a deployed studio, for developers (password in STUDIO_PASSWORD; user name in
+                   STUDIO_USER when the site gives each person their own)
+  drift            specs whose PRD changed since they were written (--prd <path> for one PRD, --json for agents)
+  setup-mcp        register the MCP server in this workspace (.mcp.json for Claude Code, .kiro/settings/mcp.json for Kiro,
+                   opencode.json for opencode)
+  stack            the developer stack per target (studio.json "stack"); --refresh looks up newer releases (--yes applies)
+  update-rules     refresh the design rules in this workspace's AGENTS.md to this studio version (--dry-run to preview)
+  update           pull the latest studio (git pull, npm install) and show what changed
+  --version        the installed studio version`
+
+if (!cmd || cmd === '-h' || cmd === '--help' || cmd === 'help') {
+  console.log(usage)
+  process.exit(0)
+}
+if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
+  console.log(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version)
+  process.exit(0)
+}
+if (cmd === 'update') {
+  const r = spawnSync(process.execPath, [script('update.mjs')], { stdio: 'inherit', cwd: ROOT })
+  process.exit(r.status ?? 1)
+}
+if (cmd === 'init') {
+  // runs in the current directory
+  const r = spawnSync(process.execPath, [script('init.mjs'), ...rest], { stdio: 'inherit', cwd: process.cwd() })
+  process.exit(r.status ?? 1)
+}
+
+const known = ['dev', 'build', 'tokens', 'typecheck', 'deploy', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
+if (!known.includes(cmd)) {
+  console.error(`design-studio: unknown command "${cmd}".\n\n${usage}`)
+  process.exit(1)
+}
+if (cmd === 'mcp' && rest.includes('--url')) {
+  // remote: a deployed studio; no design/ folder needed
+  const url = rest[rest.indexOf('--url') + 1]
+  if (!url || !/^https?:\/\//.test(url)) {
+    console.error('design-studio mcp --url <https://your-design.pages.dev>: give the deployed studio\'s address.')
+    process.exit(1)
+  }
+  node(script('studio-mcp.mjs'), [], { STUDIO_URL: url, STUDIO_REMOTE: '1' })
+  process.exit(0)
+}
+const dir = findWorkspaceProject()
+if (!dir) {
+  console.error('design-studio: no design/ folder in this directory or its parents. Run  design-studio init  in the workspace first.')
+  process.exit(1)
+}
+const env = { STUDIO_PROJECT_DIR: dir }
+const vite = resolveDep('vite', 'bin/vite.js')
+const build = (extra = {}) => {
+  node(script('build-tokens.mjs'), [], env)
+  node(script('typecheck.mjs'), [], env)
+  node(vite, ['build', '--config', join(ROOT, 'vite.config.ts')], { ...env, ...extra })
+}
+if (cmd === 'drift') {
+  // a path is relative to where the command runs; the report itself works from the workspace
+  const at = rest.indexOf('--prd') + 1
+  const args = rest.map((a, i) => (at && i === at && !a.startsWith('--') ? resolve(a) : a))
+  node(script('spec-source.mjs'), args, env)
+  process.exit(0)
+}
+if (cmd === 'stack') {
+  const { targetsInUseIn } = await import('../scripts/project.mjs')
+  const r = spawnSync(process.execPath, [script('stack.mjs'), dir, ...rest, targetsInUseIn(dir).join(',')], { stdio: 'inherit' })
+  process.exit(r.status ?? 1)
+}
+if (cmd === 'update-rules') {
+  const r = spawnSync(process.execPath, [script('update-rules.mjs'), dirname(dir), dir, ...rest], { stdio: 'inherit' })
+  process.exit(r.status ?? 1)
+}
+if (cmd === 'setup-mcp') {
+  const r = spawnSync(process.execPath, [script('setup-mcp.mjs'), dirname(dir), ...rest], { stdio: 'inherit' })
+  process.exit(r.status ?? 1)
+}
+if (cmd === 'tokens') node(script('build-tokens.mjs'), [], env)
+else if (cmd === 'typecheck') node(script('typecheck.mjs'), [], env)
+else if (cmd === 'dev') {
+  node(script('build-tokens.mjs'), [], env)
+  writeWorkspaceTsconfig(dir) // keeps the editor's paths current
+  node(vite, ['--config', join(ROOT, 'vite.config.ts'), ...(rest.includes('--port') ? ['--port', rest[rest.indexOf('--port') + 1]] : [])], env)
+} else if (cmd === 'build') build()
+else if (cmd === 'deploy') {
+  // login, Pages project and password first (nothing is built or uploaded when they are missing), then build, then upload
+  node(script('deploy.mjs'), ['preflight', ...rest], env)
+  build()
+  node(script('deploy.mjs'), ['upload', ...rest], env)
+} else if (cmd === 'mcp') node(script('studio-mcp.mjs'), [], env)

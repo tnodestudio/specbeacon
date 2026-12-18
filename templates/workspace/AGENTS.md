@@ -1,0 +1,52 @@
+<!-- design-studio -->
+# Design (design/): __TITLE__
+
+Designs are code. The `design/` folder holds the design project; the design studio (installed once, run with `design-studio`) draws it on a canvas with a developer inspector. You create and edit designs by writing files in `design/`.
+
+## Commands (run in this workspace)
+- `design-studio dev` starts the studio (http://localhost:5173); leave it running while you work.
+- `design-studio tokens` regenerates `design/generated/` after `tokens.json` changes (`build` does it too, and a running `dev` on every save of `tokens.json`).
+- `design-studio typecheck` after every change. `design-studio build` makes the static site; `design-studio deploy` uploads it to the Cloudflare Pages project in `design/studio.json` (only when the user asks).
+- `design-studio mcp` is the studio's MCP server (list and read frames, sections, screenshots, assets, components, tokens, typecheck), registered in `.mcp.json` (Claude Code), `.kiro/settings/mcp.json` (Kiro) and `opencode.json` (opencode). **If its tools (`screenshot_frame`, `get_frame_spec`, …) are not available to you, do not write your own screenshot or spec scripts: ask the user to run `design-studio setup-mcp` here and restart the agent.**
+
+## Layout of design/
+- `tokens.json` source of truth for tokens. Edit this, never `generated/` (`tokens.css`, `tailwind.css`, `tokens.dart`, `tokens.swift`, `tokens.index.json`).
+- `targets` (in `project.ts`) are inherited: project (`studio.json`) → main file (`parents: { 'Mobile App': { targets: [...] } }`) → sub-file (`parent: 'Mobile App'`); a file's own `targets: [...]` overrides what it inherits. A file's its specs need implementation notes only for those platforms. Do not write notes for platforms a file does not target.
+- `studio.json` title, token prefix (`--__PREFIX__-color-…`, Flutter and Swift `<Prefix>Colors`), Cloudflare Pages project, `targets` (the platforms developers build in: `react`, `nextjs`, `react-native`, `flutter`, `swift`, `email`, `hono`). Optional `icon`: the project's logo for the browser tab and the sidebar, a path relative to `design/` (`"icon": "assets/logo.svg"`, square); without it the studio's icon is used.
+- `master/ds.ts` token helpers: `c()`, `radius()`, `text()`, `shadow()`, `alpha()`, `asset()`, `meta()`. `master/Foundations.tsx` the token pages. `master/live.tsx` the prototype player's toast and dialog.
+- `screens/` screens as components (`<Screen>.tsx`), developer notes next to them (`<Screen>.md`), canvas frames in `frames.tsx`.
+- `flows.ts` prototype flows: ordered steps (frame ids) and hotspots (`text` = visible label, `component`, `selector`, `closest`, `after`, `to` = frame id or 'back'). Check that every hotspot resolves on the Prototype tab's flow map.
+- `prototypes/` interactive prototypes over the same screens. `assets/` images. `project.ts` lists the studio files.
+
+## Concepts, designs, pages, subpages
+- A **concept** is a clickable page built from tokens and components to agree layout and style first: `design/concepts/<name>.tsx` exporting a `ConceptDef` (`src/types.ts` in the studio: `id`, `title`, `platform`, `status: 'draft'`, `start`, `pages`), listed in `concepts/index.ts`; it opens at `/concept/<id>`. When the user confirms it, set `status: 'confirmed'`, generate the design screens from it (same components and layout) and point `screens` at them.
+- A **design** is the set of screens of a feature: one component per screen in `screens/`, one canvas frame per state in `screens/frames.tsx`, a spec (`<Screen>.md`), a flow in `flows.ts`.
+- A **page** is a labelled section on a file's canvas (`page` of a `FrameDef`; frames with the same `page` sit together). A **subpage** is a screen reached from another one: its own component, frames (same `page` group or a child group), a spec, and a hotspot with `to` plus a way back in `flows.ts`.
+- Before building from a PRD, read it; never invent fields, rules or copy that are not in it (ask instead).
+
+## Rules
+1. Use tokens only: colours `c('primary-normal')`, radius `radius('small')`, type `text('desktop-body-normal-medium')` from `master/ds.ts`. No raw hex, px radius or font sizes; add the token instead.
+2. Build reusable pieces once (a component per file) and reuse them; do not re-implement a button inside a screen.
+3. Every `FrameDef` gets `notes` for developers: states, behaviour, token usage, API and acceptance criteria, and how to build it on each target in `studio.json` (React / Next.js elements, React Native components, Flutter widgets, SwiftUI views); skip targets the project does not ship on.
+4. Each screen is one component whose props set its state; `<Screen>.md` is its spec (purpose, states, fields and validation, actions, API, acceptance criteria, an Implementation section per target). Keep it current with the code.
+5. Mobile screens render at 390px wide and set `platform: 'mobile'` on the file.
+6. After changes: `design-studio typecheck`; for visual checks use the MCP `screenshot_frame` tool while `design-studio dev` runs.
+
+## Developers building from the deployed design
+`design-studio deploy` publishes the design with an index for agents (`/spec/`: frames, flows, components, tokens, token files). Developers connect their agent with `design-studio mcp --url <deployed site>` and `STUDIO_PASSWORD`; see the studio's `docs/mcp-setup.md`. Keep specs complete: that is what their agent reads.
+
+## Developer stack
+`design/studio.json` `"stack"` names the framework and the library for each job per target, with versions (pinned at `init`; `design-studio stack --refresh` looks up newer releases). Implementation notes name only these libraries at these versions. **Do not research or pick other libraries.** If a screen needs one that is not in the stack (audio, sign-in, maps…), ask the user which to use. They add it to `"stack"` by name (`"audio": "expo-audio"`), and `design-studio stack --refresh` adds the version.
+
+## Writing specs (BA and design)
+Each screen's spec is `<Screen>.md` beside its component; its frames show it as `notes` (`import notes from './<Screen>.md?raw'`). Use the studio's MCP tools instead of searching for files:
+- `get_spec_target` (frame link or id): which spec file the frame uses, the frames that share it, its text, and what is missing.
+- `update_spec`: write one section (`## Acceptance criteria`, `## API (expected)`, `## Implementation`, …); the rest of the file stays. It creates the file when needed.
+- `set_spec_source`: after writing a spec from a PRD, record that PRD and its sections. The tool adds the PRD's current version and a content hash to the spec's `## Source`. Never type that section by hand, and never call the tool before the spec matches the PRD.
+- `check_specs`: everything missing across the design, and specs whose PRD changed since they were written. Run it after writing specs and before `design-studio deploy`.
+A complete spec has the sections in `design/studio.json` `"spec"` (default: API and Acceptance criteria required; Layout and Behaviour recommended) and one implementation note per target. Write only what the PRD says; put guesses under "Open points".
+
+**When a PRD changes:** run `design-studio drift --prd <path>`. For each stale spec, read what changed in the PRD, update the spec and its screens, then call `set_spec_source` again. A field, state, rule or text the design needs and the PRD lacks goes to the PRD first.
+
+
+<!-- /design-studio -->

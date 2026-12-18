@@ -1,0 +1,142 @@
+// `design-studio init [name]`: sets up the design folder (design/) of the workspace you are in, from templates/project.
+//
+// The name is required (the user names the project: ask them when they have not). In a terminal the command asks
+// for it; without one it stops with an error, so an agent cannot invent a name.
+//
+// Creates design/ (tokens.json, studio.json, project.ts, master/, screens/, flows.ts, prototypes/, assets/), builds its
+// tokens, writes design/tsconfig.json (for editors and the typecheck), adds the design rules to the workspace's AGENTS.md
+// and registers the studio's MCP server for Claude Code, Kiro and opencode (scripts/setup-mcp.mjs).
+// Nothing of the studio itself is copied: `design-studio dev` runs it from the install.
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { createInterface } from 'node:readline/promises'
+import { DEFAULT_TARGETS, ROOT, TARGETS } from './project.mjs'
+import { writeWorkspaceTsconfig } from './typecheck.mjs'
+import { setupMcp } from './setup-mcp.mjs'
+import { updateRules } from './update-rules.mjs'
+import { initStack, stackLines } from './stack.mjs'
+
+const args = process.argv.slice(2)
+const flag = (k) => args.includes(`--${k}`)
+const opt = (k) => (flag(k) ? args[args.indexOf(`--${k}`) + 1] : undefined)
+const valueOf = new Set(['--title', '--prefix', '--targets'])
+const positional = args.filter((a, i) => !a.startsWith('--') && !valueOf.has(args[i - 1]))
+
+if (flag('help') || args.includes('-h')) {
+  console.log(`Usage: design-studio init [name] [--title "Display Title"] [--prefix <token-prefix>] [--targets react-native,flutter]
+
+  Run it in the workspace (the PRD folder) that should get a design/ folder.
+  name      the project's name, e.g. "acme" or "Acme Dashboard"; required (asked for when missing)
+  --title   display title (default: the name, title-cased)
+  --prefix  prefix of the design-token names: --<prefix>-color-..., Flutter / Swift <Prefix>Colors (default: the slug)
+  --targets platforms developers build it in, comma-separated: ${TARGETS.join(', ')} (default: ${DEFAULT_TARGETS.join(',')})`)
+  process.exit(0)
+}
+
+const fail = (msg) => {
+  console.error(`\ndesign-studio init: ${msg}\n`)
+  process.exit(1)
+}
+
+const workspace = process.cwd()
+const dest = join(workspace, 'design')
+if (existsSync(dest)) fail(`design/ already exists in ${workspace}. Start it with:  design-studio dev`)
+if (workspace === ROOT || workspace.startsWith(ROOT + '/')) fail('run this in a workspace (your PRD folder), not inside the studio install.')
+
+// ---- the name ----
+let name = positional[0]?.trim()
+if (!name) {
+  if (!process.stdin.isTTY) {
+    console.error(`\ndesign-studio init: the project needs a name, and none was given.\nAsk the user what the project should be called, then run:  design-studio init <name>\n`)
+    process.exit(2)
+  }
+  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  try {
+    name = (await rl.question('What is the project called? ')).trim()
+  } catch {
+    fail('cancelled. Nothing was created.')
+  } finally {
+    rl.close()
+  }
+  if (!name) fail('no name given.')
+}
+const words = name.split(/[^a-zA-Z0-9]+/).filter(Boolean)
+const slug = words.join('-').toLowerCase()
+if (!/^[a-z][a-z0-9-]{1,29}$/.test(slug)) fail(`"${name}" is not a usable project name: use 2 to 30 letters, digits or hyphens, starting with a letter.`)
+const title = opt('title') ?? (/[A-Z\s]/.test(name) ? name.trim().replace(/\s+/g, ' ') : words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' '))
+if (/["'\\`$<>{}]/.test(title)) fail(`the title "${title}" has a character that cannot go into the project files (" ' \\ \` $ < > { }); pass another with --title.`)
+const prefix = opt('prefix') ?? slug
+const targets = (opt('targets') ?? DEFAULT_TARGETS.join(',')).split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
+const unknown = targets.filter((t) => !TARGETS.includes(t))
+if (unknown.length || !targets.length) fail(`unknown target ${unknown.join(', ') || '(none)'}: use ${TARGETS.join(', ')}.`)
+if (!/^[a-z][a-z0-9-]*$/.test(prefix)) fail(`the token prefix "${prefix}" must be lowercase letters, digits and hyphens, starting with a letter.`)
+
+const template = join(ROOT, 'templates', 'project')
+if (!existsSync(template)) fail('templates/project is missing from the studio install.')
+
+// ---- copy the template, filling in the name, the title and the token prefix ----
+const prompts = readFileSync(join(ROOT, 'templates', 'workspace', 'prompts.md'), 'utf8').trim()
+const fill = (s) => s.replaceAll('["__TARGETS__"]', JSON.stringify(targets)).replaceAll('__PROMPTS__', prompts).replaceAll('__NAME__', slug).replaceAll('__TITLE__', title).replaceAll('__PREFIX__', prefix)
+const copy = (from, to) => {
+  mkdirSync(to, { recursive: true })
+  for (const f of readdirSync(from)) {
+    const a = join(from, f)
+    const b = join(to, f)
+    if (statSync(a).isDirectory()) copy(a, b)
+    else writeFileSync(b, fill(readFileSync(a, 'utf8')))
+  }
+}
+try {
+  copy(template, dest)
+  writeFileSync(join(dest, '.gitignore'), 'tsconfig.json\n')
+  const t = spawnSync(process.execPath, [join(ROOT, 'scripts', 'build-tokens.mjs')], { cwd: workspace, stdio: 'inherit', env: { ...process.env, STUDIO_PROJECT_DIR: dest } })
+  if (t.status !== 0) throw new Error('the token build failed')
+  writeWorkspaceTsconfig(dest)
+} catch (e) {
+  rmSync(dest, { recursive: true, force: true })
+  fail(`${e.message}. Nothing was created.`)
+}
+
+// ---- workspace files: the design rules for agents, and the studio's build folder ignored ----
+const changed = []
+const rules = updateRules(workspace, dest)
+if (rules.status !== 'unchanged') changed.push({ created: 'AGENTS.md (created)', added: 'AGENTS.md (design rules added)', updated: 'AGENTS.md (design rules updated)' }[rules.status])
+// the developer stack: today's releases of each target's libraries, pinned in studio.json
+console.log('Looking up the current releases for the developer stack...')
+const stack = await initStack(dest, targets)
+changed.push(`design/studio.json (stack: ${stackLines(stack.stack, targets).map((l) => l.split(':')[0]).join(', ')})`)
+if (stack.missing.length) console.warn(`  could not look up: ${stack.missing.join(', ')} (offline?). Later: design-studio stack --refresh`)
+// the studio's MCP server for agents in this workspace (Claude Code, Kiro, opencode)
+for (const l of setupMcp(workspace)) changed.push(l)
+const ignore = join(workspace, '.gitignore')
+if (!existsSync(ignore) || !/^\.design-studio\/?$/m.test(readFileSync(ignore, 'utf8'))) {
+  appendFileSync(ignore, `${existsSync(ignore) && !readFileSync(ignore, 'utf8').endsWith('\n') ? '\n' : ''}.design-studio/\n`)
+  changed.push('.gitignore (.design-studio/)')
+}
+
+const samples = [
+  ['Create a concept', 'Create a concept for <feature> from <path to the PRD>. Two pages: the form and a confirmation. Use only the tokens.'],
+  ['Confirm and design', 'The <feature> concept is confirmed. Create the design screens from it: every state, notes, fake data and the prototype flow.'],
+  ['Create a design', 'Read <PRD path> and design the <module>: every screen with its states, notes for developers and one flow through the main journey.'],
+  ['Create a page', 'Add a page "<Settings>" to the App file: <what is on it>, with notes and a hotspot from Home.'],
+  ['Create a subpage', 'Add a subpage "<Change password>" to <Settings>, opened from its row, with back. Add it to the flow and give it a spec.'],
+]
+  .map(([t, p]) => `  ${t}:\n    > ${p}`)
+  .join('\n')
+
+console.log(`
+Created ${relative(workspace, dest)}/  (${title}, token prefix "${prefix}", targets ${targets.join(", ")}, Flutter / Swift types ${prefix.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('')}Colors, ...)
+${changed.map((c) => `  updated ${c}`).join('\n')}
+
+Next:
+  1. design-studio dev                 the studio opens on the starter (an example Welcome / Home flow)
+  2. edit design/tokens.json           the starter values are placeholders: put the brand's colours, type, spacing, radius, shadows (design-studio tokens)
+  3. build screens in design/screens, frames in screens/frames.tsx, flows in flows.ts, prototypes in prototypes/
+  4. delete the example (screens/Example.*) once the first real screen is in
+  5. design-studio typecheck
+  Agents: restart them to load the studio's MCP tools (Claude Code asks once to approve the project's server).
+
+Sample prompts to give your agent (more in design/README.md):
+${samples}
+`)

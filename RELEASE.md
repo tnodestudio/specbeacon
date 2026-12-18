@@ -1,0 +1,117 @@
+# Releases
+
+Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) from the commit messages since the last
+release. `design-studio update` prints the entries newer than the version you had. A line starting with
+**Needs action** says what to change in an existing workspace's `design/` folder.
+
+## 0.23.0 (2026-12-18)
+- Builds carry no origin, so one build serves from any host
+- Copied specs get the site's address back
+
+## 0.22.0 (2026-12-18)
+- Swift (SwiftUI) target: tokens.swift, SwiftUI copy format, SwiftUI token names in specs and MCP
+  - **Needs action**: run design-studio update-rules to add Swift to the workspace rules; add swift to targets (studio.json or a file's targets) to generate tokens.swift.
+
+## 0.21.0 (2026-12-18)
+- Live activity stream in dev, live tokens, and a format picker with framework logos
+- Publish to npm without the --provenance flag
+
+## 0.20.0 (2026-12-18)
+- Studio icon in the browser tab and sidebar, replaceable with the project's logo
+
+## 0.19.0 (2026-12-18)
+- MCP asset tools, so developers get images, icons and fonts without asking a designer
+  - **Needs action**: run `design-studio deploy` again for each deployed design, so developers can download its files with `get_asset`. Frames do not need to be regenerated.
+
+## 0.18.1 (2026-12-17)
+- Copy spec as markdown, root tsconfig and TS 6 baseUrl
+
+## 0.18.0 (2026-12-16)
+- Hono target; live player shows each screen's own decisions, rounds the overlay layer
+
+## 0.17.0 (2026-12-16)
+- Run the tests before publishing
+- Pin the wrangler version that deploy runs
+- One password per person on a deployed studio (STUDIO_USERS)
+- Register the MCP server for opencode too
+  - **Needs action**: run design-studio setup-mcp in existing workspaces to add the server for opencode
+- Release only from main
+- Taking access back also needs the older deployments deleted
+
+## 0.16.0 (2026-12-16)
+- Specs record the PRD they were written from; design-studio drift lists specs whose PRD changed since
+  - **Needs action**: run `design-studio update-rules` in each workspace to get the new rule for PRD changes
+
+## 0.15.0 (2026-12-15)
+- Developer stack: init pins current library versions per target in studio.json; design-studio stack --refresh proposes newer releases; spec agents name only stack libraries
+  - **Needs action**: run design-studio stack --refresh (then --yes) in existing workspaces to create their stack, and design-studio update-rules.
+
+## 0.14.0 (2026-12-15)
+- Email target: Email copy format with resolved inline styles, tokens.email.json, Email implementation notes in specs
+  - **Needs action**: set targets: ['email'] on email files in design/project.ts, then design-studio tokens; run design-studio update-rules.
+
+## 0.13.0 (2026-12-15)
+- Design-studio update-rules refreshes the design rules in a workspace's AGENTS.md
+  - **Needs action**: run design-studio update-rules in each workspace, then restart the agent.
+
+## 0.12.0 (2026-12-15)
+- Targets are inherited: project -> main file (parents in project.ts) -> sub-file; a file's own targets override
+  - **Needs action**: none; projects without parents behave as before. To give a main file's sub-files their platforms, add parents: { '<main file>': { targets: [...] } } to design/project.ts.
+
+## 0.11.1 (2026-12-15)
+- README and USAGE for per-file targets and generated token files
+
+## 0.11.0 (2026-12-15)
+- Per-file targets (FileDef.targets): specs, inspector tabs and check_specs cover only a file's platforms; only the token files of targets in use are generated
+  - **Needs action**: set targets on files in design/project.ts where they differ from studio.json (e.g. a mobile app ['react-native'], an admin site ['nextjs']). Token files of targets no file uses are removed from design/generated on the next design-studio tokens.
+
+## 0.10.0 (2026-12-15)
+- Default targets are React Native and Flutter (React / Next.js only when a project lists them)
+  - **Needs action**: projects without "targets" in design/studio.json no longer get React / Next.js copy formats or spec notes; add "react" or "nextjs" to targets for a web app.
+
+## 0.9.0 (2026-12-15)
+- Spec tools for BA and design in the MCP server: get_spec_target, update_spec, check_specs
+
+## 0.8.0 (2026-12-15)
+- Init registers the MCP server for Claude Code and Kiro; design-studio setup-mcp for existing workspaces
+
+## 0.7.0 (2026-12-14)
+- Copy links to sections and groups from the sidebar's screen list
+
+## 0.6.0 (2026-12-14)
+- Copy links to files and pages from the sidebar (right-click), with .md specs for agents
+  - **Needs action**: redeploy (design-studio deploy) so file links work on the deployed site.
+
+## 0.5.0 (2026-12-14)
+- Section links (right-click a section > Copy section link) for people and agents; frame pages use the canvas's exact frames
+
+## 0.4.1 (2026-12-14)
+- ci: Check that every script parses before releasing (0.2.0 to 0.3.1 shipped a deploy.mjs with a syntax error)
+
+## 0.4.0 (2026-12-14)
+- deploy: Check the Cloudflare login, create the Pages project and set the password before building; print the site's URL
+  - **Needs action**: none. Projects deployed before keep their password; the first deploy writes .design-studio/deploy.json (already git-ignored with .design-studio/).
+
+## 0.3.1 (2026-12-14)
+- README and USAGE for developers, targets, token files and inspector formats
+
+## 0.3.0 (2026-12-14)
+- Remote MCP for developers, React / React Native tokens and inspector formats, project targets
+  - **Needs action**: redeploy existing designs (design-studio deploy) so developers' agents can read them; optionally add "targets" to design/studio.json (react, nextjs, react-native, flutter).
+
+## 0.2.2 (2026-12-12)
+- Move checkout and setup-node to v7 (Node 24)
+
+## 0.2.1 (2026-12-12)
+- publish workflow: skip versions already on npm
+- Release on every merge to main (version bump, RELEASE.md, npm publish)
+
+## 0.2.0
+- `projects/` (local test projects) and project-specific tooling are git-ignored and not in the npm package.
+- `design-studio` command, installed once (`npm install -g @kaishj91/ai-first-design-studio`, or `npm link` from a clone); each PRD workspace keeps only `design/` (`init`, `dev`, `build`, `tokens`, `typecheck`, `deploy`, `mcp`).
+- `design-studio update` (git pull for a clone, `npm install -g` for the npm package) and `--version`.
+- Sample prompts in `init` and the READMEs; the starter has a `concepts/` folder.
+- The project's Cloudflare Pages project is `deploy` in `studio.json`. **Needs action** (workspaces made before 0.2.0 from `npm run new-project`): none, those were projects inside the studio repo.
+
+## 0.1.0
+- First version: canvas, inspector, prototype player, example project.

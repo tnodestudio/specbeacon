@@ -1,0 +1,55 @@
+# On every merge (push) to main: check, test, bump the version, write RELEASE.md, tag, and publish to npm.
+#   bump: conventional commits since the last tag (feat: -> minor, type!: or BREAKING CHANGE -> major, else patch)
+#   npm: trusted publishing (OIDC) for @kaishj91/ai-first-design-studio; set the trusted publisher on npmjs.com to
+#        this repository and this workflow file (release.yml). No npm token is stored.
+# Commits with [skip release] in the message are left out; the release commit itself does not trigger a new run.
+name: release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  id-token: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    # the job pushes the release commit to main, so it must run on main; the release commit does not start another run
+    if: github.ref == 'refs/heads/main' && !startsWith(github.event.head_commit.message, 'chore(release)')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      # every script must at least parse: the starter typecheck below does not load deploy, update or the MCP server
+      - name: check (syntax of every script)
+        run: for f in $(git ls-files 'bin/*.mjs' 'scripts/*.mjs' 'scripts/**/*.mjs'); do node --check "$f" || exit 1; done
+      - name: test
+        run: npm test
+      - name: check (typecheck a fresh starter project)
+        run: mkdir /tmp/ws && cd /tmp/ws && node $GITHUB_WORKSPACE/bin/design-studio.mjs init Check && node $GITHUB_WORKSPACE/bin/design-studio.mjs typecheck
+      - name: bump version and write RELEASE.md
+        id: bump
+        run: node scripts/release.mjs
+      # publish first: if npm rejects it, nothing is pushed and the next merge retries the same version
+      # no --provenance: npm adds provenance by itself under trusted publishing when the repository is public,
+      # and npm rejects the flag from a private repository
+      - name: publish to npm
+        if: steps.bump.outputs.version != ''
+        run: npm publish --access public
+      - name: commit, tag and push
+        if: steps.bump.outputs.version != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json RELEASE.md
+          git commit -m "chore(release): v${{ steps.bump.outputs.version }}"
+          git tag "v${{ steps.bump.outputs.version }}"
+          git push origin HEAD:main "v${{ steps.bump.outputs.version }}"

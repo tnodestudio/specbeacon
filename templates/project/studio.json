@@ -1,0 +1,6 @@
+{
+  "title": "__TITLE__",
+  "prefix": "__PREFIX__",
+  "deploy": "__NAME__-design",
+  "targets": ["__TARGETS__"]
+}

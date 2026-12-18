@@ -1,0 +1,277 @@
+import { defineConfig, type Plugin } from 'vite'
+import react from '@vitejs/plugin-react'
+import path from 'node:path'
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createActivity } from './scripts/activity.mjs'
+import { createSpecs, fileIdFor, injectSpec } from './scripts/frame-spec.mjs'
+import { frameList, frameSpecFor, invalidateFrames, sectionSpecFor, writeSectionPages, writeSpecIndex } from './scripts/spec-index.mjs'
+import { activeProject, cacheDir, outDir, projectDir, projectIcon, workspaceRoot } from './scripts/project.mjs'
+import type { ActivityEvent, ActivityFrame } from './src/studio/activity'
+
+// The design project the studio loads: the workspace's design/ folder (`design-studio dev` sets STUDIO_PROJECT_DIR),
+// else projects/$PROJECT of this repo (git-ignored, local).
+const project = activeProject()
+const dir = projectDir(project)
+
+/**
+ * Frame links (/f/<fileId>/<frameId>): open the studio on that frame. The page also embeds the frame's spec
+ * (code, components, tokens, notes) as text, so AI agents can read it from the link; <link>.md is the raw spec.
+ */
+function frameLinks(): Plugin {
+  const specs = createSpecs(__dirname, project)
+  const route = /^\/f\/([^/?#]+)\/([^?#]+?)(\.md)?\/?(?:[?#].*)?$/
+  let outDir = 'dist'
+  let isBuild = false
+  return {
+    name: 'frame-links',
+    configResolved(c) {
+      outDir = c.build.outDir
+      isBuild = c.command === 'build'
+    },
+    configureServer(server) {
+      server.watcher.on('change', () => {
+        specs.invalidate()
+        invalidateFrames()
+      })
+      // section links: /s/<fileId>/<section path>[.md]
+      server.middlewares.use(async (req, res, next) => {
+        // /s/<fileId> is the whole file, /s/<fileId>/<path> a page or section
+        const m = req.url?.match(/^\/s\/([^/?#.]+)(?:\/([^?#]+?))?(\.md)?\/?(?:[?#].*)?$/)
+        if (!m) return next()
+        const [, fileId, sectionPath = '', md] = m
+        const markdown = await sectionSpecFor(project, fileId, sectionPath, `http://${req.headers.host}`, specs)
+        if (md) {
+          if (!markdown) {
+            res.statusCode = 404
+            return res.end(`No section "${sectionPath}" in file "${fileId}" (the studio can still open its link).`)
+          }
+          res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+          return res.end(markdown)
+        }
+        const html = await server.transformIndexHtml(req.url!, readFileSync(path.resolve(__dirname, 'index.html'), 'utf8'))
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.end(markdown ? injectSpec(html, { title: sectionPath.split('/').pop() || fileId, markdown }, `/s/${fileId}${sectionPath ? `/${sectionPath}` : ''}.md`) : html)
+      })
+      server.middlewares.use(async (req, res, next) => {
+        const m = req.url?.match(route)
+        if (!m) return next()
+        const [, fileId, raw, md] = m
+        const s = await frameSpecFor(project, fileId, decodeURIComponent(raw), `http://${req.headers.host}`, specs)
+        if (!s) {
+          res.statusCode = 404
+          return res.end(`No frame "${decodeURIComponent(raw)}" in this project.`)
+        }
+        if (md) {
+          res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+          return res.end(s.markdown)
+        }
+        const html = await server.transformIndexHtml(req.url!, readFileSync(path.resolve(__dirname, 'index.html'), 'utf8'))
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.end(injectSpec(html, s, `/f/${fileId}/${raw}.md`))
+      })
+    },
+    // static build: one page (and one .md) per frame, so links work on any static host
+    async closeBundle() {
+      if (!isBuild) return
+      const dist = path.resolve(__dirname, outDir)
+      let html: string
+      try {
+        html = readFileSync(path.join(dist, 'index.html'), 'utf8')
+      } catch {
+        return
+      }
+      // links in the build are relative (/f/..., /s/...), so one build can be served from any host
+      let n = 0
+      // the frames as the canvas has them (exact file ids), each with its full spec or a short one
+      const list = await frameList(project, '', specs)
+      for (const f of list.frames) {
+        const fileId = f.file
+        const s = await frameSpecFor(project, fileId, f.id, '', specs, list)
+        if (!s) continue
+        const dir = path.join(dist, 'f', fileId)
+        mkdirSync(path.join(dir, f.id), { recursive: true })
+        writeFileSync(path.join(dir, f.id, 'index.html'), injectSpec(html, s, `/f/${fileId}/${encodeURIComponent(f.id)}.md`))
+        writeFileSync(path.join(dir, `${f.id}.md`), s.markdown)
+        n++
+      }
+      console.log(`frame links: ${n} pages`)
+      // the index for agents (MCP remote mode): frames, flows, components, tokens and the token files
+      const index = await writeSpecIndex(dist, { project })
+      const sectionPages = writeSectionPages(dist, index, html, injectSpec)
+      console.log(`section links: ${sectionPages} pages`)
+      console.log(`spec index: ${index.frames.length} frames, ${index.flows.length} flows, token files ${index.allTokenFiles.join(', ')}`)
+    },
+  }
+}
+
+/**
+ * The icon of the browser tab and the sidebar (which reads the page's icon link): the project's (studio.json "icon"),
+ * else the studio's. Served as /studio-icon.<ext>; the hash in its link makes browsers drop a replaced icon.
+ */
+function studioIcon(): Plugin {
+  const load = () => {
+    const { file, type } = projectIcon(dir)
+    const source = readFileSync(file)
+    const fileName = `studio-icon${path.extname(file).toLowerCase()}`
+    return { source, type, fileName, href: `/${fileName}?v=${createHash('sha256').update(source).digest('hex').slice(0, 8)}` }
+  }
+  return {
+    name: 'studio-icon',
+    configResolved(c) {
+      const { problem } = projectIcon(dir)
+      if (problem) c.logger.warn(problem)
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!/^\/studio-icon\.\w+(\?|$)/.test(req.url ?? '')) return next()
+        const { source, type } = load()
+        res.setHeader('Content-Type', type)
+        res.end(source)
+      })
+    },
+    generateBundle() {
+      const { source, fileName } = load()
+      this.emitFile({ type: 'asset', fileName, source })
+    },
+    transformIndexHtml() {
+      const { type, href } = load()
+      return [{ tag: 'link', attrs: { rel: 'icon', type, href }, injectTo: 'head' }]
+    },
+  }
+}
+
+/**
+ * Dev server: an edited tokens.json regenerates generated/ (as `design-studio tokens` does), and the canvas and the
+ * inspector update from it. When the file cannot be read (half written, invalid) the last tokens stay and the page
+ * shows the error.
+ */
+function liveTokens(): Plugin {
+  const file = path.join(dir, 'tokens.json')
+  const index = path.join(dir, 'generated', 'tokens.index.json')
+  // path -> value of every token, to tell the activity stream which ones an edit changed
+  const values = () => {
+    try {
+      return new Map((JSON.parse(readFileSync(index, 'utf8')) as { path: string; value: unknown }[]).map((t) => [t.path, JSON.stringify(t.value)]))
+    } catch {
+      return new Map<string, string>()
+    }
+  }
+  return {
+    name: 'live-tokens',
+    apply: 'serve',
+    configureServer(server) {
+      let last = values()
+      const tell = (data: Omit<ActivityEvent, 'at' | 'path' | 'kind' | 'frames'>) =>
+        server.ws.send({ type: 'custom', event: 'studio:activity', data: { at: Date.now(), path: path.relative(workspaceRoot(), file), kind: 'tokens', frames: [], ...data } satisfies ActivityEvent })
+      let running = false
+      let again = false
+      const build = () => {
+        // one run at a time; an edit during a run needs another one
+        if (running) return void (again = true)
+        running = true
+        execFile(process.execPath, [path.resolve(__dirname, 'scripts/build-tokens.mjs')], (err, stdout, stderr) => {
+          running = false
+          if (again) {
+            again = false
+            return build()
+          }
+          if (!err) {
+            const now = values()
+            tell({ tokens: [...new Set([...now.keys(), ...last.keys()])].filter((k) => now.get(k) !== last.get(k)) })
+            last = now
+            return server.config.logger.info(stdout.trim(), { timestamp: true })
+          }
+          const message = `tokens.json: ${stderr.match(/^\w*Error.*$/m)?.[0] ?? err.message}`
+          tell({ error: message })
+          server.config.logger.error(message, { timestamp: true })
+          server.ws.send({ type: 'error', err: { message, stack: '', id: file, plugin: 'live-tokens' } })
+        })
+      }
+      server.watcher.add(file)
+      // 'add': editors and tools that save by replacing the file
+      server.watcher.on('all', (event, changed) => {
+        if ((event === 'change' || event === 'add') && path.resolve(changed) === file) build()
+      })
+    },
+  }
+}
+
+/**
+ * Dev server: the activity stream. Every edit of a file in the design folder goes to the studio as a
+ * 'studio:activity' event with the frames it touched (scripts/activity.mjs), for the changes list, the highlight on
+ * the canvas and Follow. Token edits come from liveTokens.
+ */
+function liveActivity(): Plugin {
+  return {
+    name: 'live-activity',
+    apply: 'serve',
+    configureServer(server) {
+      const activity = createActivity(dir)
+      const specs = createSpecs(__dirname, project)
+      // frames as the canvas has them (studio file, page), read again after edits; the source scan fills in meanwhile
+      let exact = new Map<string, ActivityFrame>()
+      let later: ReturnType<typeof setTimeout> | undefined
+      const reread = () => {
+        invalidateFrames()
+        frameList(project, '', specs).then(
+          (l) => (exact = new Map(l.frames.map((f) => [f.id, { id: f.id, file: f.file, title: f.title, page: f.page, section: f.section, group: f.group }]))),
+          () => {},
+        )
+      }
+      reread()
+      server.watcher.add(dir)
+      const skip = [path.join(dir, 'generated') + path.sep, path.join(dir, 'tokens.json')]
+      server.watcher.on('all', (event, changed) => {
+        const file = path.resolve(changed)
+        if (event !== 'add' && event !== 'change' && event !== 'unlink') return
+        if (!file.startsWith(dir + path.sep) || skip.some((s) => file.startsWith(s)) || !/\.(tsx?|jsx?|mjs|md|json|css|svg|png|jpe?g|webp|gif)$/i.test(file)) return
+        specs.invalidate()
+        let scanned: ReturnType<typeof specs.allFrames> = []
+        let ids: string[] = []
+        try {
+          ids = activity.change(file, () => (scanned = specs.allFrames()).map((f) => ({ id: f.id, source: f.file })))
+        } catch (e) {
+          server.config.logger.warn(`activity: ${(e as Error).message}`, { timestamp: true })
+        }
+        // a frame not read yet (new): the studio file of the frames beside it in its frame list, else a guess from its path
+        const fileOf = new Map(scanned.flatMap((f) => (exact.get(f.id)?.file ? [[f.file, exact.get(f.id)!.file]] : [])))
+        const frames = ids.map((id): ActivityFrame => {
+          const s = scanned.find((f) => f.id === id)
+          return exact.get(id) ?? { id, file: s ? (fileOf.get(s.file) ?? fileIdFor(__dirname, project, s.file, id, s.list)) : undefined, title: s?.title ?? id, page: s?.page, section: s?.section, group: s?.group }
+        })
+        server.ws.send({ type: 'custom', event: 'studio:activity', data: { at: Date.now(), path: path.relative(workspaceRoot(), file), kind: event, frames } satisfies ActivityEvent })
+        clearTimeout(later)
+        later = setTimeout(reread, 1500)
+      })
+    },
+  }
+}
+
+/** Project files outside this install (a workspace's design/ folder) import react, icons, fonts...: resolve those from here. */
+function installDeps(): Plugin {
+  const from = path.join(__dirname, 'index.html')
+  return {
+    name: 'install-deps',
+    enforce: 'pre',
+    async resolveId(id, importer, opts) {
+      if (!importer || importer.startsWith(__dirname + path.sep) || !/^(@[\w-]+\/)?[a-z][\w.-]*(\/|$)/i.test(id)) return null
+      if (id.startsWith('@project') || id.startsWith('@studio')) return null
+      return this.resolve(id, from, { ...opts, skipSelf: true })
+    },
+  }
+}
+
+export default defineConfig({
+  plugins: [installDeps(), react(), studioIcon(), liveTokens(), liveActivity(), frameLinks()],
+  resolve: {
+    alias: {
+      '@project': dir,
+      '@studio': path.resolve(__dirname, 'src'),
+    },
+  },
+  server: { port: 5173, fs: { allow: [__dirname, dir] } },
+  cacheDir: process.env.STUDIO_PROJECT_DIR ? path.join(cacheDir(), 'vite') : undefined,
+  build: { outDir: outDir(), emptyOutDir: true },
+})

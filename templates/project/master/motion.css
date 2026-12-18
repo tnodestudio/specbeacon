@@ -1,0 +1,51 @@
+/* Micro-interactions, driven by the motion tokens (tokens.json > motion; generated/tokens.css).
+   Screens opt into enter animations with ds.ts animation() + motion(); the rules below apply to every master.
+   Recipes here: focus, expand, spin. Tokens: tokens.json > motion. */
+
+/* press / hover: the touch ripple and state layer come from the component library's own
+   interactions, when the project has one */
+
+/* focus: input fields ease their outline / text colour between enabled, focused and error */
+[data-component="input field" i],
+[data-component="input field" i] * {
+  transition: outline-color var(--__PREFIX__-motion-transition-focus), box-shadow var(--__PREFIX__-motion-transition-focus), border-color var(--__PREFIX__-motion-transition-focus), background-color var(--__PREFIX__-motion-transition-focus);
+}
+
+/* expand: content revealed under an expanded row */
+@keyframes __PREFIX__-expand {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* spin: loading indicators turn once per loop */
+@keyframes __PREFIX__-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+[data-motion="spin"] svg:not(svg svg) {
+  animation: __PREFIX__-spin var(--__PREFIX__-motion-transition-spin) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="input field" i],
+  [data-component="input field" i] *,
+  [data-row][role="link"],
+  [role="radio"] {
+    transition: none;
+  }
+  [data-motion="spin"] svg,
+  [data-motion="expand"] {
+    animation: none;
+  }
+}
+
+/* demos on the Motion foundations page (master/Motion.tsx) */
+@keyframes __PREFIX__-demo-grow { from { transform: scaleX(0); } }
+@keyframes __PREFIX__-demo-slide { from { left: 0; } to { left: calc(100% - 12px); } }
+@keyframes __PREFIX__-demo-fade { from { opacity: 0; } }
+@keyframes __PREFIX__-demo-modal { from { opacity: 0; transform: scale(0.96); } }
+@keyframes __PREFIX__-demo-toast { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes __PREFIX__-demo-out { to { opacity: 0; } }

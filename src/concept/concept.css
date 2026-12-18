@@ -1,0 +1,25 @@
+/* Concept pages: a thin studio bar on top, the page itself below (real size, no canvas). */
+.concept { min-height: 100vh; background: #e9ecef; display: flex; flex-direction: column; }
+.concept-bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: #fff; box-shadow: 0 1px 0 rgb(0 0 0 / 0.08); font: 500 13px/18px system-ui, sans-serif; color: #1d2733; flex-wrap: wrap; }
+.concept-bar b { font-weight: 700; }
+.concept-bar nav, .concept-widths { display: flex; gap: 4px; }
+.concept-bar nav { flex: 1 1 auto; }
+.concept-bar button { font: inherit; padding: 4px 10px; border-radius: 6px; border: 0; background: #f1f3f5; color: inherit; cursor: pointer; }
+.concept-bar button.is-on { background: #1d2733; color: #fff; }
+.concept-bar a { color: #2563eb; text-decoration: none; }
+.concept-badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; background: #fff3cd; color: #7a5b00; }
+.concept-badge.is-confirmed { background: #d3f4e0; color: #116b3a; }
+.concept-stage { flex: 1; display: flex; justify-content: center; padding: 24px 0; }
+.concept-page { position: relative; background: #fff; box-shadow: 0 2px 24px rgb(0 0 0 / 0.12); }
+.concept-page .live-screen { min-height: 100%; }
+.concept-layer { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.concept-layer > * { pointer-events: auto; }
+.concept-layer .live-toast { position: fixed; top: 72px; }
+.concept-layer .live-modal { position: fixed; }
+.concept-list { max-width: 720px; margin: 48px auto; padding: 0 24px; font: 400 15px/22px system-ui, sans-serif; color: #1d2733; }
+.concept-list ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.concept-list li { display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+.concept-list li a { font-weight: 600; color: #1d2733; }
+.concept-meta { margin-left: auto; color: #6b7785; font-size: 13px; }
+/* the studio locks body scroll for the canvas; concept pages scroll like a real page */
+body:has(.concept) { overflow: auto; }

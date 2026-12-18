@@ -1,0 +1,91 @@
+{
+  "name": "@kaishj91/ai-first-design-studio",
+  "version": "0.23.0",
+  "type": "module",
+  "scripts": {
+    "tokens": "node scripts/build-tokens.mjs",
+    "dev": "npm run tokens && vite",
+    "build": "npm run tokens && node scripts/typecheck.mjs && vite build",
+    "typecheck": "node scripts/typecheck.mjs",
+    "deploy": "node scripts/deploy.mjs preflight && npm run build && node scripts/deploy.mjs upload",
+    "mcp": "node scripts/studio-mcp.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/reddit-sans": "^5.3.0",
+    "@fontsource/poppins": "^5.3.0",
+    "@fontsource/roboto": "^5.3.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@phosphor-icons/react": "^2.1.10",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "playwright-core": "^1.65.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.6.0",
+    "vite": "^7.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0"
+  },
+  "bin": {
+    "design-studio": "bin/design-studio.mjs"
+  },
+  "description": "AI-first design studio: designs are code. Install once, run `design-studio init` in each PRD workspace.",
+  "license": "MIT",
+  "files": [
+    "LICENSE",
+    "bin",
+    "src",
+    "scripts",
+    "templates",
+    "functions",
+    "index.html",
+    "vite.config.ts",
+    "tsconfig.json",
+    "RELEASE.md",
+    "README.md",
+    "docs",
+    "!scripts/live-smoke/apps.mjs",
+    "!scripts/live-smoke/concept-jobs.mjs",
+    "!scripts/live-smoke/jobs.mjs",
+    "!scripts/live-smoke/mobile.mjs",
+    "!scripts/live-smoke/onboarding.mjs",
+    "!scripts/live-smoke/signup.mjs",
+    "!scripts/live-smoke/web.mjs",
+    "!scripts/figma-import",
+    "!scripts/figma-pull.mjs",
+    "!scripts/compare.mjs",
+    "!scripts/visual-diff.mjs",
+    "!scripts/extract-icons.mjs",
+    "!scripts/extract-tables.mjs",
+    "!scripts/canvas-sweep.mjs",
+    "!scripts/release.mjs"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "design",
+    "design-system",
+    "prototype",
+    "ai",
+    "cli"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/minhtrancmvn/ai-first-design-studio.git"
+  },
+  "homepage": "https://github.com/minhtrancmvn/ai-first-design-studio#readme",
+  "bugs": {
+    "url": "https://github.com/minhtrancmvn/ai-first-design-studio/issues"
+  }
+}

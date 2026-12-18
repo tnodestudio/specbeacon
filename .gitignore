@@ -1,0 +1,29 @@
+node_modules
+dist
+.cache
+.env
+.env.*
+*.log
+.DS_Store
+.taste-skill/
+
+# Local design projects (client material, not published) and their smoke tests
+/projects/
+/scripts/live-smoke/apps.mjs
+/scripts/live-smoke/concept-jobs.mjs
+/scripts/live-smoke/jobs.mjs
+/scripts/live-smoke/mobile.mjs
+/scripts/live-smoke/onboarding.mjs
+/scripts/live-smoke/signup.mjs
+/scripts/live-smoke/web.mjs
+
+# Figma-import tooling and project-specific handoff notes (local only)
+/scripts/figma-import/
+/scripts/figma-pull.mjs
+/scripts/compare.mjs
+/scripts/visual-diff.mjs
+/scripts/extract-icons.mjs
+/scripts/extract-tables.mjs
+/scripts/canvas-sweep.mjs
+/HANDOFF.md
+/.kiro/
