@@ -1,0 +1,24 @@
+# On every pull request: the checks release.yml runs before it releases, so a PR shows them before it merges.
+name: checks
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: check (syntax of every script)
+        run: for f in $(git ls-files 'bin/*.mjs' 'scripts/*.mjs' 'scripts/**/*.mjs'); do node --check "$f" || exit 1; done
+      - name: test
+        run: npm test
+      - name: check (typecheck a fresh starter project)
+        run: mkdir /tmp/ws && cd /tmp/ws && node $GITHUB_WORKSPACE/bin/design-studio.mjs init Check && node $GITHUB_WORKSPACE/bin/design-studio.mjs typecheck
