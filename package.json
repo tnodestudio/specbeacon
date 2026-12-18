@@ -1,5 +1,5 @@
 {
-  "name": "@kaishj91/ai-first-design-studio",
+  "name": "@tnodestudio/specbeacon",
   "version": "0.23.0",
   "type": "module",
   "scripts": {
@@ -82,10 +82,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/minhtrancmvn/ai-first-design-studio.git"
+    "url": "git+https://github.com/tnodestudio/specbeacon.git"
   },
-  "homepage": "https://github.com/minhtrancmvn/ai-first-design-studio#readme",
+  "homepage": "https://github.com/tnodestudio/specbeacon#readme",
   "bugs": {
-    "url": "https://github.com/minhtrancmvn/ai-first-design-studio/issues"
+    "url": "https://github.com/tnodestudio/specbeacon/issues"
   }
 }

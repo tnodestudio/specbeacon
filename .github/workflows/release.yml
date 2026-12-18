@@ -1,6 +1,6 @@
 # On every merge (push) to main: check, test, bump the version, write RELEASE.md, tag, and publish to npm.
 #   bump: conventional commits since the last tag (feat: -> minor, type!: or BREAKING CHANGE -> major, else patch)
-#   npm: trusted publishing (OIDC) for @kaishj91/ai-first-design-studio; set the trusted publisher on npmjs.com to
+#   npm: trusted publishing (OIDC) for @tnodestudio/specbeacon; set the trusted publisher on npmjs.com to
 #        this repository and this workflow file (release.yml). No npm token is stored.
 # Commits with [skip release] in the message are left out; the release commit itself does not trigger a new run.
 name: release

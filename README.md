@@ -10,7 +10,7 @@ test it. Agents: [AGENTS.md](AGENTS.md). MCP setup: [docs/mcp-setup.md](docs/mcp
 ## Install
 
 ```
-npm install -g @kaishj91/ai-first-design-studio     # gives the design-studio command
+npm install -g @tnodestudio/specbeacon               # gives the design-studio command
 design-studio update                                 # later: install the latest version, show what changed
 design-studio update-rules                           # then, in each workspace: refresh the design rules in AGENTS.md
 ```
@@ -175,7 +175,7 @@ Or run the local `bin/design-studio.mjs` in a test workspace. `AGENTS.md` descri
 ## Releasing
 
 Every merge (push) to `main` releases: `.github/workflows/release.yml` runs the tests, typechecks a fresh starter, bumps
-the version, adds an entry to `RELEASE.md`, publishes `@kaishj91/ai-first-design-studio` to npm, then pushes the release
+the version, adds an entry to `RELEASE.md`, publishes `@tnodestudio/specbeacon` to npm, then pushes the release
 commit and the `v<version>` tag. The bump comes from the commit messages since the last tag (conventional commits):
 
 | Commit | Bump |
