@@ -14,12 +14,13 @@ import { pathToFileURL } from 'node:url'
 import { assetNames, writeAssets } from './assets.mjs'
 import { frameHashes } from './frame-hash.mjs'
 import { createSpecs, fileIdFor, tokenFiles } from './frame-spec.mjs'
+import { sectionSpec, TOKEN_FILES } from './index-text.mjs'
 import { loadProjectFrames } from './load-frames.mjs'
 import { readStack } from './stack.mjs'
-import { sectionKey, sectionMarkdown, sectionPath, sectionsOf } from './sections.mjs'
+import { sectionKey, sectionPath, sectionsOf } from './sections.mjs'
 import { MODULES, ROOT, projectDir, projectSettings, workspaceRoot } from './project.mjs'
 
-export const TOKEN_FILES = ['tokens.css', 'tailwind.css', 'tokens.ts', 'tokens.native.ts', 'tokens.dart', 'tokens.swift', 'tokens.email.json']
+export { sectionSpec, TOKEN_FILES }
 const version = () => JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
 
 /** Studio files from project.ts: id, name, parent, kind, platform. */
@@ -248,10 +249,4 @@ export function writeSectionPages(dist, index, html, inject) {
       n++
     }
   return n
-}
-
-/** Section markdown from an index (frames get their notes from index.notes). */
-export function sectionSpec(index, fileId, path, origin = '') {
-  const withNotes = { ...index, frames: index.frames.map((f) => ({ ...f, notes: index.notes?.[f.id] })) }
-  return sectionMarkdown(withNotes, fileId, path, origin)
 }

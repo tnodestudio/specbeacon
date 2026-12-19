@@ -67,7 +67,7 @@ specbeacon/
 2. **Dev server and build** (`vite.config.ts`): `@project` / `@studio` aliases, frame and section link routes, spec pages; imports `scripts/frame-spec.mjs`, `scripts/spec-index.mjs`, `scripts/project.mjs`.
 3. **Studio UI** (`src/App.tsx`, `src/studio/`, `src/inspect/`): canvas, sidebar, inspector, token lookup and copy-as-code formats.
 4. **Prototypes** (`src/proto/`): flow map, click-through player, interactive engine in `src/proto/live/`, `useScreen()` in `src/proto/screen.tsx`.
-5. **MCP server** (`scripts/studio-mcp.mjs`, `scripts/spec-tools.mjs`, `scripts/spec-source.mjs`): design reads and spec writes for agents.
+5. **MCP server** (`scripts/studio-mcp.mjs`, `scripts/read-tools.mjs`, `scripts/spec-tools.mjs`, `scripts/spec-source.mjs`): design reads and spec writes for agents. The hosted studio runs `read-tools.mjs` in a Cloudflare Worker, so it and its imports use no `node:` module.
 6. **Rules updater** (`scripts/update-rules.mjs`): rewrites the marked section of a workspace's `AGENTS.md` from `templates/workspace/AGENTS.md`.
 
 ## Configuration
