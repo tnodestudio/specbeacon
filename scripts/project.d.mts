@@ -8,7 +8,7 @@ export function deployTarget(): string
 export function pascal(s: string): string
 export const TARGETS: string[]
 export const DEFAULT_TARGETS: string[]
-export function projectSettings(dir?: string): { title: string; prefix: string; dart: string; deploy: string; targets: string[] }
+export function projectSettings(dir?: string): { title: string; prefix: string; dart: string; deploy: string; publish?: string; targets: string[] }
 export function projectIcon(dir?: string): { file: string; type: string; problem?: string }
 export const MODULES: string
 export function resolveDep(pkg: string, file: string): string
