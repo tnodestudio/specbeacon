@@ -142,7 +142,9 @@ const aboutAsset = (r) => [r.type, r.width != null ? `${px(r.width)}×${px(r.hei
  */
 export function registerReadTools(server, { open, inputs = {}, frameAssets, save }) {
   const browser = !!frameAssets
-  server.registerTool(
+  // Codex asks its person before each call of a tool that does not say it only reads. get_asset writes when it can save.
+  const add = (name, config, run) => server.registerTool(name, { ...config, annotations: { readOnlyHint: !(save && name === 'get_asset') } }, run)
+  add(
     'read_design_link',
     {
       description: 'Start here when given a design link. A frame link (…/f/<file>/<frame>) returns that frame\u2019s spec; a section link (…/s/<file>/<section>) the section\u2019s frames with their links; any other link to the studio (its home page) returns the overview: project, targets, files, flows, token files and how to use the other tools.',
@@ -165,15 +167,15 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
     }),
   )
 
-  server.registerTool('get_overview', { description: 'The design at a glance: project, targets, files, flows, token files, and how to build from it.', inputSchema: inputs }, tool(async (args) => text(await overview(await open(args), browser))))
+  add('get_overview', { description: 'The design at a glance: project, targets, files, flows, token files, and how to build from it.', inputSchema: inputs }, tool(async (args) => text(await overview(await open(args), browser))))
 
-  server.registerTool(
+  add(
     'list_files',
     { description: 'Studio files of the project (design system master, one file per app / platform / role), with frame counts.', inputSchema: inputs },
     tool(async (args) => json((await (await open(args)).index()).files)),
   )
 
-  server.registerTool(
+  add(
     'list_frames',
     {
       description: 'Frames (screens and their states, component galleries) with id, title, file, page, section, group and link. Filter by file id and/or a text query (matches id, title, page, section and group).',
@@ -188,7 +190,7 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
     }),
   )
 
-  server.registerTool(
+  add(
     'list_flows',
     { description: 'Prototype flows (user journeys): ordered screens (frame ids) and what each tap leads to. Filter by text.', inputSchema: { ...inputs, query: z.string().optional() } },
     tool(async ({ query, ...args }) => {
@@ -197,7 +199,7 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
     }),
   )
 
-  server.registerTool(
+  add(
     'get_section',
     {
       description: 'A studio file, page or section (a group of frames inside a page): its frames in order with titles, links and the first line of their notes, and the pages or sections inside it. Pass a link (…/s/<file> for a file, …/s/<file>/<page>[/<section>]) or file (+ section path, e.g. app-init/launch-animation-ios; empty for the whole file).',
@@ -212,7 +214,7 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
     }),
   )
 
-  server.registerTool(
+  add(
     'get_frame_spec',
     {
       description: 'Markdown spec of a frame: purpose, states, fields and validation, actions, API, acceptance criteria, source code, components and props, tokens (CSS / TS / React Native / Tailwind / Flutter / SwiftUI names), developer notes, prototype behaviour. Pass a frame link or file + frame.',
@@ -227,7 +229,7 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
     }),
   )
 
-  server.registerTool(
+  add(
     'list_assets',
     {
       description: frameAssets
@@ -262,7 +264,7 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
     }),
   )
 
-  server.registerTool(
+  add(
     'get_asset',
     {
       description: save
@@ -290,7 +292,7 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
     }),
   )
 
-  server.registerTool(
+  add(
     'list_components',
     { description: 'Building blocks the screens use (code-first components, ui wrappers, imported masters) with their props.', inputSchema: { ...inputs, query: z.string().optional() } },
     tool(async ({ query, ...args }) => {
@@ -301,7 +303,7 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
     }),
   )
 
-  server.registerTool(
+  add(
     'list_tokens',
     {
       description: 'Design tokens: CSS variable, value, and the names in tokens.ts / tokens.native.ts (TS), Tailwind, Flutter and SwiftUI.',
@@ -316,7 +318,7 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
     }),
   )
 
-  server.registerTool(
+  add(
     'get_token_file',
     {
       description: 'A generated token file to add to the app: tokens.css (CSS variables), tailwind.css (Tailwind v4 theme), tokens.ts (React / Next.js / Hono), tokens.native.ts (React Native), tokens.dart (Flutter), tokens.swift (SwiftUI), tokens.email.json (email templates: resolved values). Save it in the app as is (it is generated: do not edit it by hand, fetch it again when the design changes).',

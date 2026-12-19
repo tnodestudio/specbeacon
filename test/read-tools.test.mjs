@@ -78,6 +78,8 @@ test('without a browser or a disk, no tool or text sends the agent to one', asyn
   const full = await connect({ frameAssets: async (t) => ({ content: [{ type: 'text', text: `shown in ${t.frame}` }] }), save: (to, name) => `saved ${to}${name}` })
   assert.match((await full.call('get_overview', { version: 'a' })).text, /screenshot_frame/)
   assert.equal((await full.call('list_assets', { version: 'a', file: 'app', frame: 'cart' })).text, 'shown in cart')
+  const writes = async (c) => (await c.client.listTools()).tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)
+  assert.deepEqual([await writes(await connect()), await writes(full)], [[], ['get_asset']])
   assert.match((await full.call('get_asset', { version: 'a', name: 'photo.png', save_to: 'src/' })).text, /^saved src\/photo\.png/)
 })
 
