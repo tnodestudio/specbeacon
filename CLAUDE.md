@@ -4,13 +4,13 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 ## Project Overview
 
-AI-first Design Studio (`@tnodestudio/specbeacon`, CLI `design-studio`) is a Figma-like canvas where designs are React code driven by design tokens: agents write the designs, people inspect them and click through prototypes, and developers' agents read the deployed design (specs, screenshots, flows, tokens) over MCP.
+AI-first Design Studio (`@tnodestudio/specbeacon`, CLI `specbeacon`, formerly `design-studio`) is a Figma-like canvas where designs are React code driven by design tokens: agents write the designs, people inspect them and click through prototypes, and developers' agents read the deployed design (specs, screenshots, flows, tokens) over MCP.
 
 [AGENTS.md](AGENTS.md) is the authoritative guide to the studio's architecture, project layout and design-generation rules. Read it before changing anything; this file only adds what a session in this repo needs on top of it. User-facing docs: [docs/USAGE.md](docs/USAGE.md), [docs/mcp-setup.md](docs/mcp-setup.md).
 
 **Key Concepts:**
-- **Studio vs project**: this repo is the generic studio. Project design lives in a PRD workspace's `design/` folder (created by `design-studio init` from `templates/project/`), never in this repo.
-- **Tokens**: `tokens.json` is the source of truth; `design-studio tokens` writes `generated/` per target (`scripts/build-tokens.mjs`).
+- **Studio vs project**: this repo is the generic studio. Project design lives in a PRD workspace's `design/` folder (created by `specbeacon init` from `templates/project/`), never in this repo.
+- **Tokens**: `tokens.json` is the source of truth; `specbeacon tokens` writes `generated/` per target (`scripts/build-tokens.mjs`).
 - **Targets**: `react`, `nextjs`, `react-native`, `flutter`, `email`, `hono` (`TARGETS` in `scripts/project.mjs`); they decide copy formats, token files and spec sections.
 - **Frame specs**: every frame has a link `/f/<fileId>/<frameId>` and a markdown spec at `<link>.md` (`scripts/frame-spec.mjs`, `scripts/spec-index.mjs`).
 - **Studio MCP server**: `scripts/studio-mcp.mjs`, local mode on a workspace or remote mode (`--url`) on a deployed studio.
@@ -20,14 +20,14 @@ AI-first Design Studio (`@tnodestudio/specbeacon`, CLI `design-studio`) is a Fig
 ### Essential Commands
 | Command | Description |
 |---------|-------------|
-| `npm install && npm link` | Install deps and expose this clone as the global `design-studio` command |
+| `npm install && npm link` | Install deps and expose this clone as the global `specbeacon` command |
 | `npm run dev` | Build tokens, then the studio on http://localhost:5173 for `projects/$PROJECT` |
 | `npm run typecheck` | Typecheck the local project in `projects/` (fails when `projects/` is empty) |
 | `npx tsc --noEmit -p tsconfig.json` | Typecheck all of `src/` and `vite.config.ts` against `templates/project/` (the editor's config; no project needed) |
 | `npm test` | `node --test`: unit tests in `test/` |
 | `npm run build` | Tokens, typecheck, then static site in `dist/` |
 | `npm run tokens` | Regenerate the active project's `generated/` |
-| `npm run mcp` | Studio MCP server (stdio) in local mode on the active project; remote mode needs `design-studio mcp --url <site>` |
+| `npm run mcp` | Studio MCP server (stdio) in local mode on the active project; remote mode needs `specbeacon mcp --url <site>` |
 | `npm run deploy` | Preflight (wrangler login, Pages project, password secret), build, then upload to Cloudflare Pages. Only when the user asks (Common Pitfalls 7) |
 
 ### Checks CI runs (run all three before pushing)
@@ -54,7 +54,7 @@ specbeacon/
   bin/design-studio.mjs   # the CLI; dispatches to scripts/
   scripts/                # Node ESM parts of the CLI: init, tokens, typecheck, deploy, update, MCP server, specs, release
   src/                    # the studio app (Vite + React 19): canvas, inspector, sidebar, prototype player, concept pages
-  templates/project/      # starter design/ folder that `design-studio init` copies
+  templates/project/      # starter design/ folder that `specbeacon init` copies
   templates/workspace/    # AGENTS.md rules and prompts added to a workspace
   functions/_middleware.ts # HTTP Basic password gate of deployed copies (Cloudflare Pages Functions)
   test/                   # node:test unit tests
@@ -78,7 +78,7 @@ specbeacon/
 | `PROJECT` | `scripts/project.mjs` | Which `projects/<name>` to run inside this repo |
 | `STUDIO_URL`, `STUDIO_PASSWORD`, `STUDIO_USER` | MCP server, smoke scripts | Studio to read (default the dev server) and its HTTP Basic credentials |
 | `STUDIO_PASSWORD`, `STUDIO_USERS` (Pages secrets) | `functions/_middleware.ts` | Shared password and/or JSON map of user to password; malformed `STUDIO_USERS` returns 503 |
-| `STUDIO_TOKEN` | `scripts/account.mjs` | Project token for `design-studio publish` in CI, in place of `design-studio login` |
+| `STUDIO_TOKEN` | `scripts/account.mjs` | Project token for `specbeacon publish` in CI, in place of `specbeacon login` |
 | `STUDIO_SITE` | `scripts/account.mjs`, `scripts/publish.mjs` | Another copy of the hosted studio for `login` and `publish` (default https://studio.tnodes.com) |
 
 ## Code Style
@@ -122,6 +122,6 @@ specbeacon/
 2. **`npm run typecheck` checks only the local project**: it reaches only the `src/` files the project imports, and not `vite.config.ts`. Run `npx tsc --noEmit -p tsconfig.json` for the whole studio, and the fresh-starter check for template changes. `templates/project/generated/tokens.index.json` is a `[]` placeholder that keeps the root config resolving; `init` overwrites it with the real index.
 3. **Hand-editing release files**: `version` in `package.json`, `package-lock.json` and `RELEASE.md` are written by CI. Do not bump them by hand.
 4. **Paired code that must stay in sync**: `scripts/sections.mjs` with `src/studio/sections.ts`; target inheritance in `targetsOf` (`scripts/spec-index.mjs`) with the inspector's copy in `src/App.tsx`; the stylesheets `scripts/frame-hash.mjs` hashes (the token file, then what the project imports) with those the canvas loads (`src/main.tsx`), and its `CANVAS` classes with the elements `src/studio/Canvas.tsx` draws around a frame; a changed export of a `.mjs` script with its `.d.mts`.
-5. **Workspace rules outside the markers**: edits to `templates/workspace/AGENTS.md` must stay between `<!-- design-studio -->` and `<!-- /design-studio -->`. `scripts/update-rules.mjs` replaces only that section in a workspace, so text outside it is left behind and inserted again by every `design-studio update-rules`.
+5. **Workspace rules outside the markers**: edits to `templates/workspace/AGENTS.md` must stay between `<!-- design-studio -->` and `<!-- /design-studio -->`. `scripts/update-rules.mjs` replaces only that section in a workspace, so text outside it is left behind and inserted again by every `specbeacon update-rules`.
 6. **Local-only tooling**: Figma import scripts, several `scripts/live-smoke/*.mjs` files are git-ignored and excluded from the npm package (`files` in `package.json`). Do not make shipped code depend on them.
-7. **Deploy and secrets**: run `design-studio deploy` only when the user asks. Never put a password in the repo; secrets go to Cloudflare with `npx wrangler pages secret put`.
+7. **Deploy and secrets**: run `specbeacon deploy` only when the user asks. Never put a password in the repo; secrets go to Cloudflare with `npx wrangler pages secret put`.

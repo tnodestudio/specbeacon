@@ -9,12 +9,12 @@ It runs in two modes:
 
 | Who | Mode | Server command |
 |---|---|---|
-| **Developers** building the app from a deployed design: read specs | remote | `design-studio mcp --url https://<project>-design.pages.dev` with `STUDIO_PASSWORD` |
-| **BA and designers** (and their agents) working in a PRD workspace: design, add and update specs | local | `design-studio mcp`, with `design-studio dev` running |
+| **Developers** building the app from a deployed design: read specs | remote | `specbeacon mcp --url https://<project>-design.pages.dev` with `STUDIO_PASSWORD` |
+| **BA and designers** (and their agents) working in a PRD workspace: design, add and update specs | local | `specbeacon mcp`, with `specbeacon dev` running |
 
 ## Developers: read a deployed design
 
-1. Install the studio once: `npm install -g @tnodestudio/specbeacon` (gives the `design-studio` command).
+1. Install the studio once: `npm install -g @tnodestudio/specbeacon` (gives the `specbeacon` command).
    `screenshot_frame`, `export_node` and `list_assets` with a frame use Google Chrome if it is installed (or run `npx playwright install chromium`).
 2. Get the site's address and password from the designer. If the site gives each person their own password
    (`STUDIO_USERS`), you also get a user name: add `"STUDIO_USER": "<your user name>"` to `env`.
@@ -25,7 +25,7 @@ It runs in two modes:
 {
   "mcpServers": {
     "acme-design": {
-      "command": "design-studio",
+      "command": "specbeacon",
       "args": ["mcp", "--url", "https://acme-design.pages.dev"],
       "env": { "STUDIO_PASSWORD": "<the site's password>" }
     }
@@ -64,26 +64,26 @@ Without `--url` the server looks for a `design/` folder (designer mode). The use
 site; links to other sites are refused. If the site was deployed before studio 0.3.0 it has no index, and before 0.19.0 no asset files (`list_assets` without a frame, `get_asset`): ask for a redeploy.
 
 Per tool:
-- **Claude Code:** `claude mcp add acme-design --scope user -e STUDIO_PASSWORD=<password> -- design-studio mcp --url https://acme-design.pages.dev`
+- **Claude Code:** `claude mcp add acme-design --scope user -e STUDIO_PASSWORD=<password> -- specbeacon mcp --url https://acme-design.pages.dev`
 - **Kiro:** `~/.kiro/settings/mcp.json` (user level), the block above.
 - **Cursor:** `~/.cursor/mcp.json`, the block above.
-- **VS Code (Copilot agent mode):** user `mcp.json` (Command Palette > MCP: Open User Configuration): `"servers": { "acme-design": { "type": "stdio", "command": "design-studio", "args": ["mcp", "--url", "https://acme-design.pages.dev"], "env": { "STUDIO_PASSWORD": "<password>" } } }`
-- **Codex CLI:** `~/.codex/config.toml`: `[mcp_servers.acme-design]`, `command = "design-studio"`, `args = ["mcp", "--url", "https://acme-design.pages.dev"]`, `env = { STUDIO_PASSWORD = "<password>" }`
-- **opencode 2:** `~/.config/opencode/opencode.json` (or `.jsonc`): `"mcp": { "servers": { "acme-design": { "type": "local", "command": ["design-studio", "mcp", "--url", "https://acme-design.pages.dev"], "environment": { "STUDIO_PASSWORD": "<password>" } } } }`
+- **VS Code (Copilot agent mode):** user `mcp.json` (Command Palette > MCP: Open User Configuration): `"servers": { "acme-design": { "type": "stdio", "command": "specbeacon", "args": ["mcp", "--url", "https://acme-design.pages.dev"], "env": { "STUDIO_PASSWORD": "<password>" } } }`
+- **Codex CLI:** `~/.codex/config.toml`: `[mcp_servers.acme-design]`, `command = "specbeacon"`, `args = ["mcp", "--url", "https://acme-design.pages.dev"]`, `env = { STUDIO_PASSWORD = "<password>" }`
+- **opencode 2:** `~/.config/opencode/opencode.json` (or `.jsonc`): `"mcp": { "servers": { "acme-design": { "type": "local", "command": ["specbeacon", "mcp", "--url", "https://acme-design.pages.dev"], "environment": { "STUDIO_PASSWORD": "<password>" } } } }`
 
 ## Designers: the workspace's own design
 
-Install the studio once (see the README) and keep `design-studio dev` running in the workspace; `screenshot_frame`,
-`export_node` and `list_assets` with a frame render frames from it. `design-studio init` registers the server for Claude Code (`.mcp.json`), Kiro
-(`.kiro/settings/mcp.json`) and opencode (`opencode.json`); in an older workspace run `design-studio setup-mcp`. Other agents: the blocks below. The server finds the workspace's `design/` folder from the directory the agent starts in:
+Install the studio once (see the README) and keep `specbeacon dev` running in the workspace; `screenshot_frame`,
+`export_node` and `list_assets` with a frame render frames from it. `specbeacon init` registers the server for Claude Code (`.mcp.json`), Kiro
+(`.kiro/settings/mcp.json`) and opencode (`opencode.json`); in an older workspace run `specbeacon setup-mcp`. Other agents: the blocks below. The server finds the workspace's `design/` folder from the directory the agent starts in:
 
 ```
-command: design-studio
+command: specbeacon
 args:    ["mcp"]
 env:     STUDIO_URL=http://localhost:5173
 ```
 
-Claude Code: `claude mcp add design-studio --scope project -e STUDIO_URL=http://localhost:5173 -- design-studio mcp`.
+Claude Code: `claude mcp add design-studio --scope project -e STUDIO_URL=http://localhost:5173 -- specbeacon mcp`.
 
 ### Kiro
 Add the block to `.kiro/settings/mcp.json` in the workspace (or `~/.kiro/settings/mcp.json` for all workspaces):
@@ -91,7 +91,7 @@ Add the block to `.kiro/settings/mcp.json` in the workspace (or `~/.kiro/setting
 {
   "mcpServers": {
     "design-studio": {
-      "command": "design-studio",
+      "command": "specbeacon",
       "args": ["mcp"],
       "env": { "STUDIO_URL": "http://localhost:5173" },
       "autoApprove": ["list_files", "list_frames", "get_frame_spec", "screenshot_frame", "list_assets", "list_components", "list_tokens", "check"]
@@ -104,7 +104,7 @@ Reconnect MCP servers or start a new session after changing it.
 ### Claude Code
 From the workspace folder:
 ```
-claude mcp add design-studio --scope project -e STUDIO_URL=http://localhost:5173 -- design-studio mcp
+claude mcp add design-studio --scope project -e STUDIO_URL=http://localhost:5173 -- specbeacon mcp
 ```
 `--scope project` writes `.mcp.json` in the workspace so the whole team gets it. Use `--scope user` for only yourself.
 
@@ -114,7 +114,7 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json` (on Windo
 {
   "mcpServers": {
     "design-studio": {
-      "command": "design-studio",
+      "command": "specbeacon",
       "args": ["mcp"],
       "env": { "STUDIO_URL": "http://localhost:5173" }
     }
@@ -129,7 +129,7 @@ Create `.cursor/mcp.json` in the workspace (or `~/.cursor/mcp.json` for all proj
 {
   "mcpServers": {
     "design-studio": {
-      "command": "design-studio",
+      "command": "specbeacon",
       "args": ["mcp"],
       "env": { "STUDIO_URL": "http://localhost:5173" }
     }
@@ -144,7 +144,7 @@ Create `.vscode/mcp.json` in the workspace:
   "servers": {
     "design-studio": {
       "type": "stdio",
-      "command": "design-studio",
+      "command": "specbeacon",
       "args": ["mcp"],
       "env": { "STUDIO_URL": "http://localhost:5173" }
     }
@@ -156,13 +156,13 @@ Create `.vscode/mcp.json` in the workspace:
 Add to `~/.codex/config.toml`:
 ```toml
 [mcp_servers.design-studio]
-command = "design-studio"
+command = "specbeacon"
 args = ["mcp"]
 env = { STUDIO_URL = "http://localhost:5173" }
 ```
 
 ### opencode
-`design-studio init` (or `setup-mcp`) adds it to `opencode.json` in the workspace, or to `opencode.jsonc` when that
+`specbeacon init` (or `setup-mcp`) adds it to `opencode.json` in the workspace, or to `opencode.jsonc` when that
 file exists and is plain JSON. By hand, in either file (opencode 2 reads servers under `mcp.servers`):
 ```json
 {
@@ -170,14 +170,14 @@ file exists and is plain JSON. By hand, in either file (opencode 2 reads servers
     "servers": {
       "design-studio": {
         "type": "local",
-        "command": ["design-studio", "mcp"],
+        "command": ["specbeacon", "mcp"],
         "environment": { "STUDIO_URL": "http://localhost:5173" }
       }
     }
   }
 }
 ```
-Or: `opencode mcp add design-studio --env STUDIO_URL=http://localhost:5173 -- design-studio mcp`. Restart opencode
+Or: `opencode mcp add design-studio --env STUDIO_URL=http://localhost:5173 -- specbeacon mcp`. Restart opencode
 after changing it.
 
 ### Windsurf

@@ -1,4 +1,4 @@
-// `design-studio update`: updates the install (a git clone: git pull --ff-only + npm install; from npm: npm install -g <name>@latest) and prints the
+// `specbeacon update`: updates the install (a git clone: git pull --ff-only + npm install; from npm: npm install -g <name>@latest) and prints the
 // RELEASE.md entries newer than the version that was installed before. Existing workspaces use the new version
 // at their next command; "Needs action" lines in the changelog say what to change in an existing design/ folder.
 import { spawnSync } from 'node:child_process'
@@ -9,7 +9,7 @@ import { ROOT } from './project.mjs'
 const run = (cmd, args) => spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8' })
 const version = () => JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
 const fail = (msg) => {
-  console.error(`\ndesign-studio update: ${msg}\n`)
+  console.error(`\nspecbeacon update: ${msg}\n`)
   process.exit(1)
 }
 const num = (v) => v.split('.').map(Number)
@@ -46,5 +46,5 @@ try {
 } catch {}
 const entries = log.split(/^(?=## \d)/m).filter((e) => /^## \d/.test(e) && newer(e.match(/^## (\d+\.\d+\.\d+)/)?.[1] ?? '0.0.0', before))
 console.log(entries.length ? entries.join('').trim() : 'No changelog entries for this range.')
-console.log('\nIn each workspace: design-studio update-rules (the design rules in AGENTS.md for this version), then restart the agent.')
-if (entries.some((e) => /needs action/i.test(e))) console.log('\nSome entries say "Needs action": check the design/ folder of each workspace (design-studio typecheck shows breakage).')
+console.log('\nIn each workspace: specbeacon update-rules (the design rules in AGENTS.md for this version), then restart the agent.')
+if (entries.some((e) => /needs action/i.test(e))) console.log('\nSome entries say "Needs action": check the design/ folder of each workspace (specbeacon typecheck shows breakage).')

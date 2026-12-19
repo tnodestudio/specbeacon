@@ -5,12 +5,12 @@
 // element of a frame (a logo, icon, illustration) rendered as PNG at 1x-4x or as SVG.
 //
 // Two modes:
-//   local   design-studio mcp                 in a workspace with design/ (designers and their agents); also `check`, `publish`
-//   remote  design-studio mcp --url <site>    a deployed studio (developers building the app); reads /spec/* and
+//   local   specbeacon mcp                    in a workspace with design/ (designers and their agents); also `check`, `publish`
+//   remote  specbeacon mcp --url <site>       a deployed studio (developers building the app); reads /spec/* and
 //                                             /f/<file>/<frame>.md, sends STUDIO_USER and STUDIO_PASSWORD as HTTP Basic auth
 // env: STUDIO_URL (the studio: dev server or deployed site), STUDIO_PASSWORD (deployed site's password: the shared one,
 //      or yours when the site has one per person), STUDIO_USER (your user name on such a site; default "agent"),
-//      STUDIO_REMOTE=1 (remote mode; set by --url), STUDIO_PROJECT_DIR (local mode; set by design-studio)
+//      STUDIO_REMOTE=1 (remote mode; set by --url), STUDIO_PROJECT_DIR (local mode; set by specbeacon)
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
@@ -111,7 +111,7 @@ async function withFrame(t, scale, fn) {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: scale, ...(PASSWORD ? { httpCredentials: { username: USER, password: PASSWORD, origin: new URL(STUDIO_URL).origin } } : {}) })
     const page = await ctx.newPage()
     const res = await page.goto(`${STUDIO_URL}/f/${t.file}/${encodeURIComponent(t.frame)}`).catch((e) => e)
-    if (res instanceof Error) throw new Fail(`Studio not reachable at ${STUDIO_URL}${REMOTE ? '' : ' (start it with design-studio dev)'}: ${res.message}`)
+    if (res instanceof Error) throw new Fail(`Studio not reachable at ${STUDIO_URL}${REMOTE ? '' : ' (start it with specbeacon dev)'}: ${res.message}`)
     if (res?.status() === 401) throw new Fail(PASSWORD ? 'The studio rejected the user name or password (STUDIO_USER, STUDIO_PASSWORD).' : 'The studio needs a password: set STUDIO_PASSWORD.')
     await page.waitForFunction(() => window.__studio && window.__studio.frames().length > 0, null, { timeout: 30000 })
     const ok = await page.evaluate((id) => {
@@ -536,7 +536,7 @@ if (!REMOTE) {
           const none = tg.filter((x) => !stack[x])
           return [
             ...(lines.length ? ['', 'Developer stack (studio.json "stack"):', ...lines.map((l) => `- ${l}`), 'Implementation notes name only these libraries, at these versions. Do not research other libraries: if a spec needs one that is not here (audio, sign-in, maps…), ask the user which to add to the stack.'] : []),
-            ...(none.length ? ['', `No developer stack for ${none.join(', ')}: ask the user to run design-studio stack --refresh (or say which libraries the app uses) before writing implementation notes for it.`] : []),
+            ...(none.length ? ['', `No developer stack for ${none.join(', ')}: ask the user to run specbeacon stack --refresh (or say which libraries the app uses) before writing implementation notes for it.`] : []),
           ]
         })(),
         '',
@@ -625,7 +625,7 @@ if (!REMOTE) {
           const stack = readStack(dir)
           const used = [...new Set(Object.values(r.rules.fileTargets).flat())]
           const none = used.filter((t) => !stack[t])
-          return none.length ? [`## Targets without a developer stack (${none.length})`, `- ${none.join(', ')}: run design-studio stack --refresh`, ''] : []
+          return none.length ? [`## Targets without a developer stack (${none.length})`, `- ${none.join(', ')}: run specbeacon stack --refresh`, ''] : []
         })(),
         `## Screens without a spec file (${r.withoutSpec.filter(hit).length})`,
         ...r.withoutSpec.filter(hit).map((s) => `- ${s} (frames: ${r.specs.find((x) => x.spec === s).frames.join(', ')})`),
@@ -650,7 +650,7 @@ if (!REMOTE) {
 if (!REMOTE)
   server.registerTool(
     'check',
-    { description: 'Typecheck the design project (design-studio typecheck). Run after editing screens or components.', inputSchema: {} },
+    { description: 'Typecheck the design project (specbeacon typecheck). Run after editing screens or components.', inputSchema: {} },
     async () =>
       new Promise((resolve) =>
         execFile(process.execPath, [join(STUDIO, 'scripts', 'typecheck.mjs')], { cwd: workspaceRoot(), timeout: 300000 }, (err, stdout, stderr) => resolve(err ? fail((stdout + stderr).trim().slice(0, 8000) || String(err)) : text('Typecheck passed.'))),
@@ -662,7 +662,7 @@ if (!REMOTE)
     'publish',
     {
       description:
-        'Build the design and publish it to the team at the hosted studio (design-studio publish). Only when the user asks. Returns the address of the version. The user signs in once, with design-studio login in a terminal.',
+        'Build the design and publish it to the team at the hosted studio (specbeacon publish). Only when the user asks. Returns the address of the version. The user signs in once, with specbeacon login in a terminal.',
       inputSchema: {},
     },
     async () =>

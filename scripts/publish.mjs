@@ -1,4 +1,4 @@
-// `design-studio publish`: sends the built studio to the hosted studio (https://studio.tnodes.com), where the project's
+// `specbeacon publish`: sends the built studio to the hosted studio (https://studio.tnodes.com), where the project's
 // team opens it. The project is "publish" in design/studio.json (--project <id> overrides). Signing in: account.mjs.
 // A version carries the branch and commit it was built from. A build with uncommitted changes is marked as a draft.
 import { spawnSync } from 'node:child_process'
@@ -49,7 +49,7 @@ export async function preparePublish(dir, args = []) {
   // CI often checks out a commit instead of a branch, and names the branch in its environment
   const env = process.env
   const branch = option(args, '--branch') || git(workspace, 'symbolic-ref', '--short', '-q', 'HEAD') || env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || env.CI_COMMIT_REF_NAME
-  if (!branch) throw new Error('no branch is checked out. Name the one this version belongs to:  design-studio publish --branch <name>')
+  if (!branch) throw new Error('no branch is checked out. Name the one this version belongs to:  specbeacon publish --branch <name>')
   await accessToken()
   return { workspace, project, branch, before }
 }

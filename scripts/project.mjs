@@ -1,6 +1,6 @@
 // Where the design project lives, shared by the dev server, the build scripts, the MCP server and the tests.
 //
-// Installed once, used in many workspaces: `design-studio <command>` run inside a PRD workspace finds that
+// Installed once, used in many workspaces: `specbeacon <command>` run inside a PRD workspace finds that
 // workspace's design/ folder and sets STUDIO_PROJECT_DIR (and STUDIO_WORKSPACE). Without it (inside this repo)
 // the project is projects/$PROJECT (default: the first folder under projects/, which is git-ignored: a local project).
 //
@@ -30,7 +30,7 @@ export const workspaceRoot = () => (process.env.STUDIO_PROJECT_DIR ? dirname(pro
 /** Where `vite build` writes the static site. */
 export const outDir = () => (process.env.STUDIO_PROJECT_DIR ? join(workspaceRoot(), '.design-studio', 'dist') : join(ROOT, 'dist'))
 
-/** Written by `design-studio deploy`: { project, url } of the last deployment (next to the built site). */
+/** Written by `specbeacon deploy`: { project, url } of the last deployment (next to the built site). */
 export const deployStateFile = () => join(dirname(outDir()), process.env.STUDIO_PROJECT_DIR ? 'deploy.json' : 'node_modules/.design-studio-deploy.json')
 
 /** First design/ folder (with a studio.json) in `from` or one of its parents, else null. */

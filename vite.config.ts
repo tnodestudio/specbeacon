@@ -10,7 +10,7 @@ import { frameList, frameSpecFor, invalidateFrames, sectionSpecFor, writeSection
 import { activeProject, cacheDir, outDir, projectDir, projectIcon, workspaceRoot } from './scripts/project.mjs'
 import type { ActivityEvent, ActivityFrame } from './src/studio/activity'
 
-// The design project the studio loads: the workspace's design/ folder (`design-studio dev` sets STUDIO_PROJECT_DIR),
+// The design project the studio loads: the workspace's design/ folder (`specbeacon dev` sets STUDIO_PROJECT_DIR),
 // else projects/$PROJECT of this repo (git-ignored, local).
 const project = activeProject()
 const dir = projectDir(project)
@@ -143,7 +143,7 @@ function studioIcon(): Plugin {
 }
 
 /**
- * Dev server: an edited tokens.json regenerates generated/ (as `design-studio tokens` does), and the canvas and the
+ * Dev server: an edited tokens.json regenerates generated/ (as `specbeacon tokens` does), and the canvas and the
  * inspector update from it. When the file cannot be read (half written, invalid) the last tokens stay and the page
  * shows the error.
  */

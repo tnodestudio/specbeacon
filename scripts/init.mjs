@@ -1,4 +1,4 @@
-// `design-studio init [name]`: sets up the design folder (design/) of the workspace you are in, from templates/project.
+// `specbeacon init [name]`: sets up the design folder (design/) of the workspace you are in, from templates/project.
 //
 // The name is required (the user names the project: ask them when they have not). In a terminal the command asks
 // for it; without one it stops with an error, so an agent cannot invent a name.
@@ -6,7 +6,7 @@
 // Creates design/ (tokens.json, studio.json, project.ts, master/, screens/, flows.ts, prototypes/, assets/), builds its
 // tokens, writes design/tsconfig.json (for editors and the typecheck), adds the design rules to the workspace's AGENTS.md
 // and registers the studio's MCP server for Claude Code, Kiro and opencode (scripts/setup-mcp.mjs).
-// Nothing of the studio itself is copied: `design-studio dev` runs it from the install.
+// Nothing of the studio itself is copied: `specbeacon dev` runs it from the install.
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -24,7 +24,7 @@ const valueOf = new Set(['--title', '--prefix', '--targets'])
 const positional = args.filter((a, i) => !a.startsWith('--') && !valueOf.has(args[i - 1]))
 
 if (flag('help') || args.includes('-h')) {
-  console.log(`Usage: design-studio init [name] [--title "Display Title"] [--prefix <token-prefix>] [--targets react-native,flutter]
+  console.log(`Usage: specbeacon init [name] [--title "Display Title"] [--prefix <token-prefix>] [--targets react-native,flutter]
 
   Run it in the workspace (the PRD folder) that should get a design/ folder.
   name      the project's name, e.g. "acme" or "Acme Dashboard"; required (asked for when missing)
@@ -35,20 +35,20 @@ if (flag('help') || args.includes('-h')) {
 }
 
 const fail = (msg) => {
-  console.error(`\ndesign-studio init: ${msg}\n`)
+  console.error(`\nspecbeacon init: ${msg}\n`)
   process.exit(1)
 }
 
 const workspace = process.cwd()
 const dest = join(workspace, 'design')
-if (existsSync(dest)) fail(`design/ already exists in ${workspace}. Start it with:  design-studio dev`)
+if (existsSync(dest)) fail(`design/ already exists in ${workspace}. Start it with:  specbeacon dev`)
 if (workspace === ROOT || workspace.startsWith(ROOT + '/')) fail('run this in a workspace (your PRD folder), not inside the studio install.')
 
 // ---- the name ----
 let name = positional[0]?.trim()
 if (!name) {
   if (!process.stdin.isTTY) {
-    console.error(`\ndesign-studio init: the project needs a name, and none was given.\nAsk the user what the project should be called, then run:  design-studio init <name>\n`)
+    console.error(`\nspecbeacon init: the project needs a name, and none was given.\nAsk the user what the project should be called, then run:  specbeacon init <name>\n`)
     process.exit(2)
   }
   const rl = createInterface({ input: process.stdin, output: process.stdout })
@@ -106,7 +106,7 @@ if (rules.status !== 'unchanged') changed.push({ created: 'AGENTS.md (created)',
 console.log('Looking up the current releases for the developer stack...')
 const stack = await initStack(dest, targets)
 changed.push(`design/studio.json (stack: ${stackLines(stack.stack, targets).map((l) => l.split(':')[0]).join(', ')})`)
-if (stack.missing.length) console.warn(`  could not look up: ${stack.missing.join(', ')} (offline?). Later: design-studio stack --refresh`)
+if (stack.missing.length) console.warn(`  could not look up: ${stack.missing.join(', ')} (offline?). Later: specbeacon stack --refresh`)
 // the studio's MCP server for agents in this workspace (Claude Code, Kiro, opencode)
 for (const l of setupMcp(workspace)) changed.push(l)
 const ignore = join(workspace, '.gitignore')
@@ -130,11 +130,11 @@ Created ${relative(workspace, dest)}/  (${title}, token prefix "${prefix}", targ
 ${changed.map((c) => `  updated ${c}`).join('\n')}
 
 Next:
-  1. design-studio dev                 the studio opens on the starter (an example Welcome / Home flow)
-  2. edit design/tokens.json           the starter values are placeholders: put the brand's colours, type, spacing, radius, shadows (design-studio tokens)
+  1. specbeacon dev                    the studio opens on the starter (an example Welcome / Home flow)
+  2. edit design/tokens.json           the starter values are placeholders: put the brand's colours, type, spacing, radius, shadows (specbeacon tokens)
   3. build screens in design/screens, frames in screens/frames.tsx, flows in flows.ts, prototypes in prototypes/
   4. delete the example (screens/Example.*) once the first real screen is in
-  5. design-studio typecheck
+  5. specbeacon typecheck
   Agents: restart them to load the studio's MCP tools (Claude Code asks once to approve the project's server).
 
 Sample prompts to give your agent (more in design/README.md):

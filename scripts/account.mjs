@@ -1,5 +1,5 @@
-// Signing in to the hosted studio (https://studio.tnodes.com) from this computer, for `design-studio publish`.
-//   design-studio login    OAuth with PKCE: the browser asks, then returns to a one-time server on 127.0.0.1
+// Signing in to the hosted studio (https://studio.tnodes.com) from this computer, for `specbeacon publish`.
+//   specbeacon login       OAuth with PKCE: the browser asks, then returns to a one-time server on 127.0.0.1
 // The tokens are kept in ~/.config/design-studio/account.json (readable by you only), one entry per site, so a token is
 // sent only to the site that gave it. In CI, STUDIO_TOKEN is a project token and no sign-in is needed.
 // STUDIO_SITE points these commands at another copy of the service.
@@ -10,7 +10,7 @@ import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-const CLIENT = 'design-studio'
+const CLIENT = 'design-studio' // the name the hosted studio knows this command by
 export const site = () => (process.env.STUDIO_SITE || 'https://studio.tnodes.com').replace(/\/+$/, '')
 const accountFile = () => join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'design-studio', 'account.json')
 const accounts = () => (existsSync(accountFile()) ? JSON.parse(readFileSync(accountFile(), 'utf8')) : {})
@@ -37,7 +37,7 @@ async function askForTokens(fields) {
 }
 
 let refreshing
-/** The bearer token for the hosted studio: STUDIO_TOKEN, else the one `design-studio login` keeps, renewed when it is about to end. */
+/** The bearer token for the hosted studio: STUDIO_TOKEN, else the one `specbeacon login` keeps, renewed when it is about to end. */
 export async function accessToken() {
   if (process.env.STUDIO_TOKEN) return process.env.STUDIO_TOKEN
   let account = accounts()[site()]
@@ -45,7 +45,7 @@ export async function accessToken() {
     refreshing ??= askForTokens({ grant_type: 'refresh_token', refresh_token: account.refresh_token }).finally(() => (refreshing = undefined))
     account = await refreshing
   }
-  if (!account) throw new Error('you are not signed in. Run  design-studio login  first (in CI, set STUDIO_TOKEN to a project token).')
+  if (!account) throw new Error('you are not signed in. Run  specbeacon login  first (in CI, set STUDIO_TOKEN to a project token).')
   return account.access_token
 }
 
@@ -64,7 +64,7 @@ export async function login({ open = openBrowser } = {}) {
   let timer
   try {
     const answer = new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('nobody finished signing in within ten minutes. Run  design-studio login  again.')), 10 * 60_000)
+      timer = setTimeout(() => reject(new Error('nobody finished signing in within ten minutes. Run  specbeacon login  again.')), 10 * 60_000)
       server.on('request', (req, res) => {
         const url = new URL(req.url, back)
         const q = url.searchParams
@@ -72,7 +72,7 @@ export async function login({ open = openBrowser } = {}) {
         // another page can reach this port; only the hosted studio knows the state
         if (url.pathname !== '/callback' || q.get('state') !== state || q.get('iss') !== site()) return res.writeHead(404).end('Not found')
         const code = q.get('code')
-        res.end(`<!doctype html><title>design-studio</title><p>${code ? 'design-studio has its answer.' : 'design-studio was not given access.'} You can close this tab.</p>`)
+        res.end(`<!doctype html><title>specbeacon</title><p>${code ? 'specbeacon has its answer.' : 'specbeacon was not given access.'} You can close this tab.</p>`)
         if (code) resolve(code)
         else reject(new Error('access was not allowed in the browser.'))
       })
@@ -90,8 +90,8 @@ export async function login({ open = openBrowser } = {}) {
     console.log(`Sign in in the browser. If it does not open, open this address on this computer:\n\n  ${url}\n`)
     open(url)
     const tokens = await askForTokens({ grant_type: 'authorization_code', code: await answer, redirect_uri: back, code_verifier: verifier })
-    if (!tokens) throw new Error(`${site()} did not accept the sign-in. Run  design-studio login  again.`)
-    console.log(`Signed in to ${site()}. Publish with  design-studio publish`)
+    if (!tokens) throw new Error(`${site()} did not accept the sign-in. Run  specbeacon login  again.`)
+    console.log(`Signed in to ${site()}. Publish with  specbeacon publish`)
   } finally {
     clearTimeout(timer)
     server.close()

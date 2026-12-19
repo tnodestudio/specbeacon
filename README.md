@@ -10,19 +10,19 @@ test it. Agents: [AGENTS.md](AGENTS.md). MCP setup: [docs/mcp-setup.md](docs/mcp
 ## Install
 
 ```
-npm install -g @tnodestudio/specbeacon               # gives the design-studio command
-design-studio update                                 # later: install the latest version, show what changed
-design-studio update-rules                           # then, in each workspace: refresh the design rules in AGENTS.md
+npm install -g @tnodestudio/specbeacon               # gives the specbeacon command
+specbeacon update                                    # later: install the latest version, show what changed
+specbeacon update-rules                              # then, in each workspace: refresh the design rules in AGENTS.md
 ```
 
-From a clone of this repo instead: `npm install && npm link`. Releases: [RELEASE.md](RELEASE.md).
+The command was called `design-studio` before; that name still works. From a clone of this repo instead: `npm install && npm link`. Releases: [RELEASE.md](RELEASE.md).
 
 ## Designers: a design project in each PRD workspace
 
 ```
 cd <PRD workspace>
-design-studio init "Acme"     # creates design/ (asks for a name when none is given)
-design-studio dev             # the studio on http://localhost:5173
+specbeacon init "Acme"        # creates design/ (asks for a name when none is given)
+specbeacon dev                # the studio on http://localhost:5173
 ```
 
 `init` builds `design/` from `templates/project/` (starter tokens, an example screen, flow and prototype), adds the
@@ -32,18 +32,18 @@ design rules to the workspace's `AGENTS.md`, and registers the studio's MCP serv
 
 | Command | What it does |
 |---|---|
-| `design-studio dev` | The studio (canvas, inspector, prototypes) on http://localhost:5173 |
-| `design-studio tokens` | Regenerates `design/generated/` from `design/tokens.json` |
-| `design-studio typecheck` | Checks the project |
-| `design-studio build` | Static site in `.design-studio/dist` |
-| `design-studio deploy` | Publishes to Cloudflare Pages behind a password, with your Cloudflare login; creates the project and sets the password when needed (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
-| `design-studio login`, `publish` | Publishes to your team at the hosted studio, https://studio.tnodes.com; nobody outside the team can open it (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
-| `design-studio mcp` | The MCP server for the BA's and designer's agent, on this workspace: reads the design and writes specs (`get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`) |
-| `design-studio setup-mcp` | Registers that server in the workspace (Claude Code, Kiro, opencode); `init` already does it. Run it in workspaces made before 0.8.0 |
-| `design-studio drift` | Specs whose PRD changed since they were written (`--prd <path>` for one PRD, `--json` for agents). Specs record their PRD with the MCP tool `set_spec_source` |
-| `design-studio stack` | The developer stack: framework and library per job, per target, with versions (`--refresh` looks up newer releases; `--yes` applies them) |
-| `design-studio update-rules` | Refreshes the design rules in the workspace's `AGENTS.md` to the installed studio version (only the design-studio section; `--dry-run` previews). Run it after `design-studio update` |
-| `design-studio help`, `--version`, `update` | |
+| `specbeacon dev` | The studio (canvas, inspector, prototypes) on http://localhost:5173 |
+| `specbeacon tokens` | Regenerates `design/generated/` from `design/tokens.json` |
+| `specbeacon typecheck` | Checks the project |
+| `specbeacon build` | Static site in `.design-studio/dist` |
+| `specbeacon deploy` | Publishes to Cloudflare Pages behind a password, with your Cloudflare login; creates the project and sets the password when needed (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
+| `specbeacon login`, `publish` | Publishes to your team at the hosted studio, https://studio.tnodes.com; nobody outside the team can open it (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
+| `specbeacon mcp` | The MCP server for the BA's and designer's agent, on this workspace: reads the design and writes specs (`get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`) |
+| `specbeacon setup-mcp` | Registers that server in the workspace (Claude Code, Kiro, opencode); `init` already does it. Run it in workspaces made before 0.8.0 |
+| `specbeacon drift` | Specs whose PRD changed since they were written (`--prd <path>` for one PRD, `--json` for agents). Specs record their PRD with the MCP tool `set_spec_source` |
+| `specbeacon stack` | The developer stack: framework and library per job, per target, with versions (`--refresh` looks up newer releases; `--yes` applies them) |
+| `specbeacon update-rules` | Refreshes the design rules in the workspace's `AGENTS.md` to the installed studio version (only the design-studio section; `--dry-run` previews). Run it after `specbeacon update` |
+| `specbeacon help`, `--version`, `update` | |
 
 In the studio: pan by scrolling or dragging, zoom with pinch or ⌘/Ctrl-scroll. Click any element to inspect it; hold
 Alt and hover another element for distances. Right-click a frame, a section, or a file, page or group in the sidebar to copy its link (it opens the studio
@@ -57,7 +57,7 @@ same password. Install the package and add the MCP server to your agent, with th
 
 ```json
 "acme-design": {
-  "command": "design-studio",
+  "command": "specbeacon",
   "args": ["mcp", "--url", "https://acme-design.pages.dev"],
   "env": { "STUDIO_PASSWORD": "<the site's password>" }
 }
@@ -79,7 +79,7 @@ studio file, which inspector tabs show, which token columns each spec lists, whi
 asks for, and which token files are generated. Nothing is produced for a platform no file uses, so agents and
 developers do not spend time or tokens on languages the product does not ship.
 
-- **Project default:** `targets` in `design/studio.json` (set with `design-studio init --targets react-native,flutter`;
+- **Project default:** `targets` in `design/studio.json` (set with `specbeacon init --targets react-native,flutter`;
   default `react-native, flutter`).
 - **Main files:** a main file inherits the project's targets unless it sets its own. Main files that group sub-files
   (Mobile App over Walker and Contractor) set theirs in `parents` in `design/project.ts`.
@@ -95,7 +95,7 @@ developers do not spend time or tokens on languages the product does not ship.
   ]
   ```
 
-`design-studio tokens` (also run by `dev` and `build`; a running `dev` runs it again on every save of `tokens.json`) writes `tokens.css` and `tokens.index.json` always (the studio
+`specbeacon tokens` (also run by `dev` and `build`; a running `dev` runs it again on every save of `tokens.json`) writes `tokens.css` and `tokens.index.json` always (the studio
 uses them), plus the files of the targets in use, and removes the files of targets no file uses:
 
 | Target | Token files (`design/generated/`, and `/spec/tokens/` on the deployed site) |
@@ -120,7 +120,7 @@ developers' agents read the same stack.
 }
 ```
 
-Versions stay pinned so every spec matches the app being built. `design-studio stack --refresh` lists newer releases and
+Versions stay pinned so every spec matches the app being built. `specbeacon stack --refresh` lists newer releases and
 updates the ones you accept. To add a library, add its job and name (`"audio": "expo-audio"`) and refresh: it gets the
 current version.
 
@@ -134,7 +134,7 @@ Also printed by `init` and kept in `design/README.md`. Replace the <…> parts. 
 frame > Copy link) wherever a screen is meant.
 
 **Set up the brand**
-> Put our brand into design/tokens.json: primary <#hex>, secondary <#hex>, font <family>, radius 8 and 16, our neutral greys. Run design-studio tokens and check the Foundations pages.
+> Put our brand into design/tokens.json: primary <#hex>, secondary <#hex>, font <family>, radius 8 and 16, our neutral greys. Run specbeacon tokens and check the Foundations pages.
 
 **Create a concept** (a real, clickable page to agree layout and style first)
 > Create a concept for <feature, e.g. "booking a delivery"> from <path to the PRD or section>. Two pages: the form and a confirmation. Use only the tokens; make the micro-interactions real.
@@ -186,5 +186,5 @@ commit and the `v<version>` tag. The bump comes from the commit messages since t
 | `feat!: …` or `BREAKING CHANGE` in the body | major (minor while the version is 0.x) |
 
 A `Needs action: …` line in a commit body becomes a **Needs action** line in `RELEASE.md` (what to change in existing
-workspaces); `design-studio update` shows it. `[skip release]` in a commit message leaves it out.
+workspaces); `specbeacon update` shows it. `[skip release]` in a commit message leaves it out.
 Preview the next release locally: `node scripts/release.mjs --dry-run`.

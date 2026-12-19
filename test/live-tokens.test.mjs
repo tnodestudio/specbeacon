@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test'
 import { createServer } from 'vite'
 import { ROOT } from '../scripts/project.mjs'
 
-// the dev server on a fresh workspace: an edit of tokens.json reaches generated/ without `design-studio tokens`
+// the dev server on a fresh workspace: an edit of tokens.json reaches generated/ without `specbeacon tokens`
 let workspace, server, tokens, source
 const css = () => readFileSync(join(workspace, 'design', 'generated', 'tokens.css'), 'utf8')
 const primary = () => css().match(/--check-color-primary-normal: ([^;]+);/)?.[1]

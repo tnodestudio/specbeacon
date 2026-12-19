@@ -1,7 +1,7 @@
 Replace the <…> parts. Give a copied frame link (right-click a frame > Copy link) wherever a screen is meant.
 
 **Set up the brand**
-> Put our brand into design/tokens.json: primary <#hex>, secondary <#hex>, font <family>, radius 8 and 16, our neutral greys. Run design-studio tokens and check the Foundations pages.
+> Put our brand into design/tokens.json: primary <#hex>, secondary <#hex>, font <family>, radius 8 and 16, our neutral greys. Run specbeacon tokens and check the Foundations pages.
 
 **Create a concept** (a real, clickable page to agree layout and style first)
 > Create a concept for <feature, e.g. "booking a delivery"> from <path to the PRD or section>. Two pages: the form and a confirmation. Use only the tokens; make the micro-interactions real.

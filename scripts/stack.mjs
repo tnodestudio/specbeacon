@@ -4,8 +4,8 @@
 //   design/studio.json  "stack": { "react-native": { "framework": "expo@58.1.3", "react-native": "react-native@0.88.2",
 //                                   "navigation": "@react-navigation/native@7.5.3", ... }, "flutter": { ... } }
 //
-// `design-studio init` looks up the current releases (npm, pub.dev, Flutter's and swift.org's release lists) and pins them in the
-// project; `design-studio stack --refresh` shows newer releases and updates the ones you accept. For React Native,
+// `specbeacon init` looks up the current releases (npm, pub.dev, Flutter's and swift.org's release lists) and pins them in the
+// project; `specbeacon stack --refresh` shows newer releases and updates the ones you accept. For React Native,
 // versions come from the Expo SDK's list of compatible modules when the library is in it.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -162,9 +162,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const stack = readStack(dir)
   if (!rest.includes('--refresh')) {
     const lines = stackLines(stack, Object.keys(stack))
-    console.log(lines.length ? lines.map((l) => `  ${l}`).join('\n') : '  No stack yet: run design-studio stack --refresh to look up the current releases.')
+    console.log(lines.length ? lines.map((l) => `  ${l}`).join('\n') : '  No stack yet: run specbeacon stack --refresh to look up the current releases.')
     const none = used.filter((t) => !stack[t])
-    if (none.length) console.log(`\n  No stack for ${none.join(', ')} (in use): design-studio stack --refresh adds it.`)
+    if (none.length) console.log(`\n  No stack for ${none.join(', ')} (in use): specbeacon stack --refresh adds it.`)
     process.exit(0)
   }
   console.log('Looking up the current releases...')
