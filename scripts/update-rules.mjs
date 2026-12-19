@@ -1,4 +1,4 @@
-// `design-studio update-rules`: replaces the design-studio section of the workspace's AGENTS.md with the current
+// `specbeacon update-rules`: replaces the design-studio section of the workspace's AGENTS.md with the current
 // rules (templates/workspace/AGENTS.md), so rule changes in new studio versions reach existing workspaces.
 // The section runs from `<!-- design-studio -->` to `<!-- /design-studio -->`. Sections written before the end
 // marker existed end at the first heading that is not one of the studio's. Everything else in AGENTS.md is kept.

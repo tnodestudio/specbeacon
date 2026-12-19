@@ -101,7 +101,7 @@ async function overview(design, browser) {
     ...(() => {
       const used = [...new Set(i.files.flatMap((f) => f.targets ?? i.project.targets))]
       const lines = stackLines(i.project.stack ?? {}, used)
-      return lines.length ? [...lines.map((l) => `- ${l}`), '', 'Use these libraries and versions; the specs are written against them.'] : ['(not defined: ask the designer to run design-studio stack --refresh)']
+      return lines.length ? [...lines.map((l) => `- ${l}`), '', 'Use these libraries and versions; the specs are written against them.'] : ['(not defined: ask the designer to run specbeacon stack --refresh)']
     })(),
     '',
     '## Flows',

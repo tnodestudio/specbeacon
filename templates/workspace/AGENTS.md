@@ -1,13 +1,13 @@
 <!-- design-studio -->
 # Design (design/): __TITLE__
 
-Designs are code. The `design/` folder holds the design project; the design studio (installed once, run with `design-studio`) draws it on a canvas with a developer inspector. You create and edit designs by writing files in `design/`.
+Designs are code. The `design/` folder holds the design project; the design studio (installed once, run with `specbeacon`) draws it on a canvas with a developer inspector. You create and edit designs by writing files in `design/`.
 
 ## Commands (run in this workspace)
-- `design-studio dev` starts the studio (http://localhost:5173); leave it running while you work.
-- `design-studio tokens` regenerates `design/generated/` after `tokens.json` changes (`build` does it too, and a running `dev` on every save of `tokens.json`).
-- `design-studio typecheck` after every change. `design-studio build` makes the static site; `design-studio publish` sends it to the team's project at https://studio.tnodes.com, and `design-studio deploy` uploads it to the Cloudflare Pages project in `design/studio.json` (each only when the user asks).
-- `design-studio mcp` is the studio's MCP server (list and read frames, sections, screenshots, assets, components, tokens, typecheck), registered in `.mcp.json` (Claude Code), `.kiro/settings/mcp.json` (Kiro) and `opencode.json` (opencode). **If its tools (`screenshot_frame`, `get_frame_spec`, …) are not available to you, do not write your own screenshot or spec scripts: ask the user to run `design-studio setup-mcp` here and restart the agent.**
+- `specbeacon dev` starts the studio (http://localhost:5173); leave it running while you work.
+- `specbeacon tokens` regenerates `design/generated/` after `tokens.json` changes (`build` does it too, and a running `dev` on every save of `tokens.json`).
+- `specbeacon typecheck` after every change. `specbeacon build` makes the static site; `specbeacon publish` sends it to the team's project at https://studio.tnodes.com, and `specbeacon deploy` uploads it to the Cloudflare Pages project in `design/studio.json` (each only when the user asks).
+- `specbeacon mcp` is the studio's MCP server (list and read frames, sections, screenshots, assets, components, tokens, typecheck), registered in `.mcp.json` (Claude Code), `.kiro/settings/mcp.json` (Kiro) and `opencode.json` (opencode). **If its tools (`screenshot_frame`, `get_frame_spec`, …) are not available to you, do not write your own screenshot or spec scripts: ask the user to run `specbeacon setup-mcp` here and restart the agent.**
 
 ## Layout of design/
 - `tokens.json` source of truth for tokens. Edit this, never `generated/` (`tokens.css`, `tailwind.css`, `tokens.dart`, `tokens.swift`, `tokens.index.json`).
@@ -30,23 +30,23 @@ Designs are code. The `design/` folder holds the design project; the design stud
 3. Every `FrameDef` gets `notes` for developers: states, behaviour, token usage, API and acceptance criteria, and how to build it on each target in `studio.json` (React / Next.js elements, React Native components, Flutter widgets, SwiftUI views); skip targets the project does not ship on.
 4. Each screen is one component whose props set its state; `<Screen>.md` is its spec (purpose, states, fields and validation, actions, API, acceptance criteria, an Implementation section per target). Keep it current with the code.
 5. Mobile screens render at 390px wide and set `platform: 'mobile'` on the file.
-6. After changes: `design-studio typecheck`; for visual checks use the MCP `screenshot_frame` tool while `design-studio dev` runs.
+6. After changes: `specbeacon typecheck`; for visual checks use the MCP `screenshot_frame` tool while `specbeacon dev` runs.
 
 ## Developers building from the deployed design
-`design-studio deploy` publishes the design with an index for agents (`/spec/`: frames, flows, components, tokens, token files). Developers connect their agent with `design-studio mcp --url <deployed site>` and `STUDIO_PASSWORD`; see the studio's `docs/mcp-setup.md`. Keep specs complete: that is what their agent reads.
+`specbeacon deploy` publishes the design with an index for agents (`/spec/`: frames, flows, components, tokens, token files). Developers connect their agent with `specbeacon mcp --url <deployed site>` and `STUDIO_PASSWORD`; see the studio's `docs/mcp-setup.md`. Keep specs complete: that is what their agent reads.
 
 ## Developer stack
-`design/studio.json` `"stack"` names the framework and the library for each job per target, with versions (pinned at `init`; `design-studio stack --refresh` looks up newer releases). Implementation notes name only these libraries at these versions. **Do not research or pick other libraries.** If a screen needs one that is not in the stack (audio, sign-in, maps…), ask the user which to use. They add it to `"stack"` by name (`"audio": "expo-audio"`), and `design-studio stack --refresh` adds the version.
+`design/studio.json` `"stack"` names the framework and the library for each job per target, with versions (pinned at `init`; `specbeacon stack --refresh` looks up newer releases). Implementation notes name only these libraries at these versions. **Do not research or pick other libraries.** If a screen needs one that is not in the stack (audio, sign-in, maps…), ask the user which to use. They add it to `"stack"` by name (`"audio": "expo-audio"`), and `specbeacon stack --refresh` adds the version.
 
 ## Writing specs (BA and design)
 Each screen's spec is `<Screen>.md` beside its component; its frames show it as `notes` (`import notes from './<Screen>.md?raw'`). Use the studio's MCP tools instead of searching for files:
 - `get_spec_target` (frame link or id): which spec file the frame uses, the frames that share it, its text, and what is missing.
 - `update_spec`: write one section (`## Acceptance criteria`, `## API (expected)`, `## Implementation`, …); the rest of the file stays. It creates the file when needed.
 - `set_spec_source`: after writing a spec from a PRD, record that PRD and its sections. The tool adds the PRD's current version and a content hash to the spec's `## Source`. Never type that section by hand, and never call the tool before the spec matches the PRD.
-- `check_specs`: everything missing across the design, and specs whose PRD changed since they were written. Run it after writing specs and before `design-studio deploy`.
+- `check_specs`: everything missing across the design, and specs whose PRD changed since they were written. Run it after writing specs and before `specbeacon deploy`.
 A complete spec has the sections in `design/studio.json` `"spec"` (default: API and Acceptance criteria required; Layout and Behaviour recommended) and one implementation note per target. Write only what the PRD says; put guesses under "Open points".
 
-**When a PRD changes:** run `design-studio drift --prd <path>`. For each stale spec, read what changed in the PRD, update the spec and its screens, then call `set_spec_source` again. A field, state, rule or text the design needs and the PRD lacks goes to the PRD first.
+**When a PRD changes:** run `specbeacon drift --prd <path>`. For each stale spec, read what changed in the PRD, update the spec and its screens, then call `set_spec_source` again. A field, state, rule or text the design needs and the PRD lacks goes to the PRD first.
 
 
 <!-- /design-studio -->

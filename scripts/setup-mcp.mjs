@@ -1,5 +1,5 @@
-// `design-studio setup-mcp`: registers the studio's MCP server in the workspace, so agents there get its tools
-// (frames, specs, screenshots, components, tokens, typecheck). `design-studio init` runs it.
+// `specbeacon setup-mcp`: registers the studio's MCP server in the workspace, so agents there get its tools
+// (frames, specs, screenshots, components, tokens, typecheck). `specbeacon init` runs it.
 //   .mcp.json                 Claude Code (project scope)
 //   .kiro/settings/mcp.json   Kiro (workspace)
 //   opencode.json             opencode 2 (project config, mcp.servers); an existing opencode.jsonc is used instead when
@@ -11,7 +11,7 @@ import { dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const SERVER = {
-  command: 'design-studio',
+  command: 'specbeacon',
   args: ['mcp'],
   env: { STUDIO_URL: 'http://localhost:5173' },
 }
@@ -71,5 +71,5 @@ export function setupMcp(workspace, { force = false } = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const workspace = process.argv[2]
   for (const l of setupMcp(workspace, { force: process.argv.includes('--force') })) console.log(`  ${l}`)
-  console.log(`\nRestart the agent (or reconnect its MCP servers) to load the tools. Claude Code asks once to approve the project's server.\nOther agents (Cursor, VS Code, Codex): see docs/mcp-setup.md in the studio. Keep design-studio dev running for screenshots.`)
+  console.log(`\nRestart the agent (or reconnect its MCP servers) to load the tools. Claude Code asks once to approve the project's server.\nOther agents (Cursor, VS Code, Codex): see docs/mcp-setup.md in the studio. Keep specbeacon dev running for screenshots.`)
 }

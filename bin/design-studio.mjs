@@ -1,21 +1,22 @@
 #!/usr/bin/env node
-// design-studio: install once (npm link in the studio repo), run in any workspace.
-//   design-studio init [name]        create design/ in this workspace
-//   design-studio dev [--port N]     the studio on http://localhost:5173
-//   design-studio build              static site in .design-studio/dist
-//   design-studio tokens             regenerate design/generated from design/tokens.json
-//   design-studio typecheck          tsc over design/
-//   design-studio deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
-//   design-studio login              sign in to the hosted studio (https://studio.tnodes.com) in the browser
-//   design-studio publish [--project <id>] [--branch <name>]   build, then publish to your team there (only when you run it)
-//   design-studio mcp                the studio's MCP server (stdio) for agents, on this workspace's design/
-//   design-studio mcp --url <site>   the MCP server on a deployed studio (for developers; STUDIO_PASSWORD, STUDIO_USER in env)
-//   design-studio drift [--prd <path>] [--json]   specs whose PRD changed since they were written
-//   design-studio setup-mcp          register the MCP server for Claude Code, Kiro and opencode in this workspace
-//   design-studio stack [--refresh]  the developer stack (libraries and versions); --refresh looks up newer releases
-//   design-studio update-rules       refresh the design rules in this workspace's AGENTS.md (after a studio update)
-//   design-studio update             git pull + npm install in the studio install, then show what changed (RELEASE.md)
-//   design-studio --version
+// specbeacon: install once (npm link in the studio repo), run in any workspace. design-studio is its old name: it stays
+// in package.json "bin", because the MCP configs of existing workspaces start it.
+//   specbeacon init [name]           create design/ in this workspace
+//   specbeacon dev [--port N]        the studio on http://localhost:5173
+//   specbeacon build                 static site in .design-studio/dist
+//   specbeacon tokens                regenerate design/generated from design/tokens.json
+//   specbeacon typecheck             tsc over design/
+//   specbeacon deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
+//   specbeacon login                 sign in to the hosted studio (https://studio.tnodes.com) in the browser
+//   specbeacon publish [--project <id>] [--branch <name>]   build, then publish to your team there (only when you run it)
+//   specbeacon mcp                   the studio's MCP server (stdio) for agents, on this workspace's design/
+//   specbeacon mcp --url <site>      the MCP server on a deployed studio (for developers; STUDIO_PASSWORD, STUDIO_USER in env)
+//   specbeacon drift [--prd <path>] [--json]   specs whose PRD changed since they were written
+//   specbeacon setup-mcp             register the MCP server for Claude Code, Kiro and opencode in this workspace
+//   specbeacon stack [--refresh]     the developer stack (libraries and versions); --refresh looks up newer releases
+//   specbeacon update-rules          refresh the design rules in this workspace's AGENTS.md (after a studio update)
+//   specbeacon update                git pull + npm install in the studio install, then show what changed (RELEASE.md)
+//   specbeacon --version
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -28,7 +29,7 @@ const node = (file, args = [], env = {}) => {
   const r = spawnSync(process.execPath, [file, ...args], { stdio: 'inherit', cwd: ROOT, env: { ...process.env, ...env } })
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
-const usage = `design-studio <command>
+const usage = `specbeacon <command>
 
   init [name]      create design/ in this workspace (asks for the name when none is given)
   dev [--port N]   run the studio
@@ -52,7 +53,7 @@ const usage = `design-studio <command>
   --version        the installed studio version`
 
 const stop = (e) => {
-  console.error(`\ndesign-studio ${cmd}: ${e.message}\n`)
+  console.error(`\nspecbeacon ${cmd}: ${e.message}\n`)
   process.exit(1)
 }
 
@@ -81,14 +82,14 @@ if (cmd === 'init') {
 
 const known = ['dev', 'build', 'tokens', 'typecheck', 'deploy', 'publish', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
 if (!known.includes(cmd)) {
-  console.error(`design-studio: unknown command "${cmd}".\n\n${usage}`)
+  console.error(`specbeacon: unknown command "${cmd}".\n\n${usage}`)
   process.exit(1)
 }
 if (cmd === 'mcp' && rest.includes('--url')) {
   // remote: a deployed studio; no design/ folder needed
   const url = rest[rest.indexOf('--url') + 1]
   if (!url || !/^https?:\/\//.test(url)) {
-    console.error('design-studio mcp --url <https://your-design.pages.dev>: give the deployed studio\'s address.')
+    console.error('specbeacon mcp --url <https://your-design.pages.dev>: give the deployed studio\'s address.')
     process.exit(1)
   }
   node(script('studio-mcp.mjs'), [], { STUDIO_URL: url, STUDIO_REMOTE: '1' })
@@ -96,7 +97,7 @@ if (cmd === 'mcp' && rest.includes('--url')) {
 }
 const dir = findWorkspaceProject()
 if (!dir) {
-  console.error('design-studio: no design/ folder in this directory or its parents. Run  design-studio init  in the workspace first.')
+  console.error('specbeacon: no design/ folder in this directory or its parents. Run  specbeacon init  in the workspace first.')
   process.exit(1)
 }
 const env = { STUDIO_PROJECT_DIR: dir }

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { setupMcp } from '../scripts/setup-mcp.mjs'
+import { SERVER, setupMcp } from '../scripts/setup-mcp.mjs'
 
 let ws
 beforeEach(() => {
@@ -12,13 +12,19 @@ beforeEach(() => {
 afterEach(() => rmSync(ws, { recursive: true, force: true }))
 
 const read = (f) => JSON.parse(readFileSync(join(ws, f), 'utf8'))
-const opencodeEntry = { type: 'local', command: ['design-studio', 'mcp'], environment: { STUDIO_URL: 'http://localhost:5173' } }
+const opencodeEntry = { type: 'local', command: ['specbeacon', 'mcp'], environment: { STUDIO_URL: 'http://localhost:5173' } }
 
 test('a new workspace gets the server for Claude Code, Kiro and opencode', () => {
   setupMcp(ws)
-  assert.equal(read('.mcp.json').mcpServers['design-studio'].command, 'design-studio')
-  assert.equal(read('.kiro/settings/mcp.json').mcpServers['design-studio'].command, 'design-studio')
+  assert.equal(read('.mcp.json').mcpServers['design-studio'].command, 'specbeacon')
+  assert.equal(read('.kiro/settings/mcp.json').mcpServers['design-studio'].command, 'specbeacon')
   assert.deepEqual(read('opencode.json').mcp.servers['design-studio'], opencodeEntry)
+})
+
+test('the package installs the command the configs start, and the old name that existing configs start', () => {
+  const { bin } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.ok(bin[SERVER.command])
+  assert.equal(bin['design-studio'], bin[SERVER.command])
 })
 
 test('opencode: other servers and settings are kept; a plain-JSON opencode.jsonc is used instead of a new file', () => {

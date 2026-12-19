@@ -37,7 +37,7 @@ export function writeWorkspaceTsconfig(dir = projectDir()) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dir = projectDir()
   if (!existsSync(join(dir, 'project.ts'))) {
-    console.error(`typecheck: no project at ${dir}. Run it in a workspace with design/ (design-studio init), or set PROJECT / STUDIO_PROJECT_DIR.`)
+    console.error(`typecheck: no project at ${dir}. Run it in a workspace with design/ (specbeacon init), or set PROJECT / STUDIO_PROJECT_DIR.`)
     process.exit(1)
   }
   writeWorkspaceTsconfig(dir)

@@ -176,7 +176,7 @@ test('a commit that is already published uploads nothing', async () => {
 
 test('what is missing is named before the build', async () => {
   const { dir, dist, commit } = workspace()
-  await assert.rejects(preparePublish(dir), /design-studio login/)
+  await assert.rejects(preparePublish(dir), /specbeacon login/)
   process.env.STUDIO_TOKEN = 't'
   git('checkout', '-q', commit)
   await assert.rejects(preparePublish(dir), /--branch/)

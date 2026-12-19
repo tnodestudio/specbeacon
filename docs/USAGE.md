@@ -16,14 +16,14 @@ npm install -g @tnodestudio/specbeacon
 Then, in each PRD workspace:
 
 ```
-design-studio init "Acme" --targets nextjs,react-native   # name required (asked for when missing)
-design-studio dev             # http://localhost:5173
+specbeacon init "Acme" --targets nextjs,react-native      # name required (asked for when missing)
+specbeacon dev                # http://localhost:5173
 ```
 
 `init` creates `design/` with starter tokens (placeholder values: put the brand's in `design/tokens.json`, then
-`design-studio tokens`), an example Welcome / Home screen with a flow and a prototype, adds the design rules to the
+`specbeacon tokens`), an example Welcome / Home screen with a flow and a prototype, adds the design rules to the
 workspace's `AGENTS.md`, and registers the studio's MCP server for Claude Code, Kiro and opencode (restart the agent to load it;
-Claude Code asks once to approve it). Workspaces made before 0.8.0: run `design-studio setup-mcp` once. Leave `design-studio dev` running while you or an agent work; the canvas reloads when files
+Claude Code asks once to approve it). Workspaces made before 0.8.0: run `specbeacon setup-mcp` once. Leave `specbeacon dev` running while you or an agent work; the canvas reloads when files
 change, `design/tokens.json` included (`dev` regenerates `design/generated/` on every save). A frame whose code throws shows the error in its place, and the rest of the studio keeps working; it is drawn again when its code changes. Other commands: `typecheck`, `build`, `login`, `publish` and `deploy` (only when you run them), `mcp`, `update`, `--version`.
 When asking an agent to start a project, give it the name: it asks when you do not.
 
@@ -39,15 +39,15 @@ The browser tab and the sidebar show the studio's icon. To show the project's lo
 "icon": "assets/logo.svg"
 ```
 
-A deployed studio shows it after the next `design-studio deploy`. Remove the line to go back to the studio's icon.
+A deployed studio shows it after the next `specbeacon deploy`. Remove the line to go back to the studio's icon.
 
 ### Developer stack
 
 `init` pins a stack per target in `design/studio.json` `"stack"`: the framework and the library for each job (navigation,
 animation, gestures, svg, fonts…), at the releases current that day. Spec writers name only these libraries; when a
 screen needs another (audio, sign-in), the agent asks you which one to use. Add it by name (`"audio": "expo-audio"`) and
-run `design-studio stack --refresh` to give it a version. Run `design-studio stack --refresh` whenever you want to move
-to newer releases: it shows each change and asks before writing (`--yes` without a terminal). `design-studio stack`
+run `specbeacon stack --refresh` to give it a version. Run `specbeacon stack --refresh` whenever you want to move
+to newer releases: it shows each change and asks before writing (`--yes` without a terminal). `specbeacon stack`
 prints the current stack.
 
 ### Targets per file
@@ -77,11 +77,11 @@ components: it uses the web token files and needs a "Hono" implementation note i
 
 Each file then gets only its own platforms: the inspector's copy tabs, the token columns in its specs, and the
 implementation notes `check_specs` asks for (a spec shared by several files needs the notes of all of them). Only the
-token files of targets in use are generated (`tokens.css` and `tokens.index.json` always); `design-studio tokens`
+token files of targets in use are generated (`tokens.css` and `tokens.index.json` always); `specbeacon tokens`
 removes the others. Concepts are not built by developers and do not count.
 
-To get new versions: `design-studio update`. It prints what changed (`RELEASE.md`). Then, in each workspace, run
-`design-studio update-rules`: it replaces the design-studio section of `AGENTS.md` (between `<!-- design-studio -->`
+To get new versions: `specbeacon update`. It prints what changed (`RELEASE.md`). Then, in each workspace, run
+`specbeacon update-rules`: it replaces the design-studio section of `AGENTS.md` (between `<!-- design-studio -->`
 and `<!-- /design-studio -->`) with this version's rules, keeps everything else in the file, and says what changed
 (`--dry-run` to preview). Restart the agent afterwards. You never need `init` again: it refuses a workspace that has
 `design/`, and everything else comes from the installed studio.
@@ -93,7 +93,7 @@ and `<!-- /design-studio -->`) with this version's rules, keeps everything else 
 Replace the <…> parts. Give a copied frame link (right-click a frame > Copy link) wherever a screen is meant.
 
 **Set up the brand**
-> Put our brand into design/tokens.json: primary <#hex>, secondary <#hex>, font <family>, radius 8 and 16, our neutral greys. Run design-studio tokens and check the Foundations pages.
+> Put our brand into design/tokens.json: primary <#hex>, secondary <#hex>, font <family>, radius 8 and 16, our neutral greys. Run specbeacon tokens and check the Foundations pages.
 
 **Create a concept** (a real, clickable page to agree layout and style first)
 > Create a concept for <feature, e.g. "booking a delivery"> from <path to the PRD or section>. Two pages: the form and a confirmation. Use only the tokens; make the micro-interactions real.
@@ -131,7 +131,7 @@ Replace the <…> parts. Give a copied frame link (right-click a frame > Copy li
 | **Inspector** (click a frame or a layer) | The component and its variant, the tokens used, and the frame's **spec**: states, behaviour, expected API calls, acceptance criteria and how to build it on each target. Copy any element as code for the open file's targets: **React**, **CSS** and **Tailwind** (`react` / `nextjs` / `hono`), **React Native** (StyleSheet with `tokens.native.ts` names), **Flutter**, **SwiftUI** (view modifiers with `tokens.swift` names) and **Email** (an inline `style="…"` with resolved values). The tabs at the top pick the format, each with its framework's mark; with more than three, only the chosen one shows its name (hover or focus a mark to name it and preview the selected layer's code in it; arrow keys switch). The choice is kept. |
 | **Prototype tab** | Clickable flows that run on fake data. Beside the phone the player shows what can be decided on the screen that shows (see below), and the switches, shortcuts and test data of the whole prototype. The flow map shows the screens and links of each flow. |
 
-### Changes as they happen (`design-studio dev`)
+### Changes as they happen (`specbeacon dev`)
 
 While the dev server runs, the bar at the bottom left of the canvas lists every saved edit in `design/`: the file, and the frames it touched (a frame whose code, or the code it uses, changed: a shared component reaches every screen that uses it). Touched frames on the open page get a short ring. Click a frame in the list to go to it, also in another file. **Follow** moves the canvas to each edit's frames as they are saved; it waits while a layer is selected (Esc to deselect). A `tokens.json` edit lists the tokens whose values changed. The deployed studio has no bar.
 
@@ -170,7 +170,7 @@ a function of the session also works, for choices that are off depending on earl
 
 1. On the canvas, right-click the frame and choose **Copy link** (or right-click a section for **Copy section link**, to ask about a whole page or group of screens).
 2. Paste the link into your agent (Kiro, Claude Code, Cursor and so on) with what you want.
-3. The agent follows the workspace's `AGENTS.md`: tokens and shared components only, the screen in `design/screens/`, the spec in the `.md` beside it, then `design-studio typecheck`.
+3. The agent follows the workspace's `AGENTS.md`: tokens and shared components only, the screen in `design/screens/`, the spec in the `.md` beside it, then `specbeacon typecheck`.
 4. Look at the result on the canvas, then click through it in the Prototype tab.
 5. Commit when it is right (you can ask the agent to commit).
 
@@ -182,10 +182,10 @@ The studio has an MCP server, so agents can see the design as well as edit its f
 frames and flows, read a frame's spec, take a screenshot of a frame, list components and tokens, fetch the token files,
 and run the typecheck. It runs in two modes:
 
-- **BA and designers:** `design-studio mcp` in the workspace (with `design-studio dev` running) reads `design/` and
+- **BA and designers:** `specbeacon mcp` in the workspace (with `specbeacon dev` running) reads `design/` and
   writes specs: `get_spec_target` (where a frame's spec is and what it lacks), `update_spec` (write one section),
   `set_spec_source` (record the PRD it was written from), `check_specs` (what is missing across the design).
-- **Developers:** `design-studio mcp --url <deployed site>` with `STUDIO_PASSWORD` reads the deployed design (section 7).
+- **Developers:** `specbeacon mcp --url <deployed site>` with `STUDIO_PASSWORD` reads the deployed design (section 7).
 
 Setup for Kiro, Claude Code, Claude Desktop, Cursor, VS Code, Codex and opencode: [`mcp-setup.md`](mcp-setup.md).
 
@@ -203,9 +203,9 @@ of the files that use it (no notes for platforms the file does not target).
 > In the spec of `<frame link>`, update the acceptance criteria: <the change>. Keep the other sections.
 
 **After a PRD changes**
-> The PRD <path> changed. Run design-studio drift for it, update the stale specs and their screens, then record the source again.
+> The PRD <path> changed. Run specbeacon drift for it, update the stale specs and their screens, then record the source again.
 
-`design-studio drift` compares each spec's `## Source` (PRD path, sections, version and content hash, written by
+`specbeacon drift` compares each spec's `## Source` (PRD path, sections, version and content hash, written by
 `set_spec_source`) with the PRD as it is now. A spec is stale when the PRD has a newer version, or was edited inside the
 same version. Changes to the PRD's front matter, version history, `## Flows` and `## Designs` do not count. Specs that
 name a PRD only in their text are listed as "version not recorded".
@@ -218,8 +218,8 @@ name a PRD only in their text are listed as "version not recorded".
 ### With your team, at the hosted studio
 
 ```
-design-studio login      # once: signs in through the browser
-design-studio publish
+specbeacon login         # once: signs in through the browser
+specbeacon publish
 ```
 
 This publishes the studio to https://studio.tnodes.com, where the members of your team open it and nobody else can.
@@ -238,7 +238,7 @@ Create the project on your team's page there first. Its page shows the line to a
 ### On your own Cloudflare account
 
 ```
-design-studio deploy
+specbeacon deploy
 ```
 
 This publishes the studio to Cloudflare Pages, behind a password (HTTP Basic auth, any user name). It only runs when
@@ -273,7 +273,7 @@ STUDIO_PASSWORD --project-name <project>`): while it is set, anyone who knows it
 
 **Taking access back.** A changed secret reaches only new deployments, and every older deployment stays online at its
 own address (`https://<id>.<project>.pages.dev`) with the secrets it was deployed with. To remove someone (or change
-the shared password): put `STUDIO_USERS` again without them, run `design-studio deploy` again, then delete the older
+the shared password): put `STUDIO_USERS` again without them, run `specbeacon deploy` again, then delete the older
 deployments:
 
 ```
@@ -281,7 +281,7 @@ npx wrangler pages deployment list --project-name <project>
 npx wrangler pages deployment delete <id> --project-name <project>     # each one but the newest
 ```
 
-No Cloudflare account? `design-studio build` writes the static site to `.design-studio/dist` for any static host, but
+No Cloudflare account? `specbeacon build` writes the static site to `.design-studio/dist` for any static host, but
 the password gate only runs on Cloudflare Pages: elsewhere the site and its `/spec/` index are public.
 
 The deployed site also carries an index for developers' agents under `/spec/` (frames, flows, components, tokens and
@@ -298,7 +298,7 @@ Sites deployed before studio 0.3.0 have no index: deploy them again.
 
    ```json
    "acme-design": {
-     "command": "design-studio",
+     "command": "specbeacon",
      "args": ["mcp", "--url", "https://acme-design.pages.dev"],
      "env": { "STUDIO_PASSWORD": "<the site's password>" }
    }
@@ -357,11 +357,11 @@ one screen; a section link (right-click a section > Copy section link) at a page
 | **BA / client** | The Prototype tab, and each spec's flow, rules and acceptance criteria. |
 | **QA** | Each spec's acceptance criteria, the canvas states, and the checks below. |
 
-## 9. Checks (with `design-studio dev` running)
+## 9. Checks (with `specbeacon dev` running)
 
 | Command | What it does |
 |---|---|
-| `design-studio typecheck` | TypeScript check of the project. |
+| `specbeacon typecheck` | TypeScript check of the project. |
 | `node scripts/live-smoke/flowmaps.mjs` | Checks that every hotspot of every flow resolves on the flow map. |
 | `node scripts/live-smoke/crawl.mjs` | Taps every button on every prototype screen and reports taps that do nothing, missing screens and errors. |
 | `node scripts/shot.mjs <frame-id> out.png` | Screenshot of one frame. |
@@ -370,7 +370,7 @@ one screen; a section link (right-click a section > Copy section link) at a page
 
 ## 10. Rules worth keeping
 
-- Use tokens only, including motion. If a value has no token, add it to `design/tokens.json` and run `design-studio tokens`.
+- Use tokens only, including motion. If a value has no token, add it to `design/tokens.json` and run `specbeacon tokens`.
 - Shared screen parts live in components, not inside screens.
 - Every screen has a spec (`<Screen>.md`) beside it, with an Implementation section per target. Keep it current when behaviour changes: developers' agents build from it.
 - Fake data lives in `design/data/`, shared by the canvas, the prototypes and the tests.
