@@ -14,5 +14,5 @@ export function sectionSpecFor(project: string, fileId: string, path: string, or
 export function invalidateFrames(): void
 export function writeSectionPages(dist: string, index: SpecIndex, html: string, inject: (html: string, spec: { title: string; markdown: string }, mdHref: string) => string): number
 export function frameSpecFor(project: string, fileId: string, frameId: string, origin?: string, specs?: unknown, list?: unknown): Promise<{ title: string; markdown: string } | null>
-export function frameList(project: string, origin?: string, specs?: unknown): Promise<{ frames: SpecIndex['frames']; notes: Record<string, string>; exact: boolean }>
+export function frameList(project: string, origin?: string, specs?: unknown): Promise<{ frames: SpecIndex['frames']; notes: Record<string, string>; origins: Record<string, { path: string; decl: string }>; exact: boolean }>
 export function targetsOf(project: string, files: { id: string; targets?: string[] }[] | undefined, fileId: string): string[]

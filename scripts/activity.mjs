@@ -128,9 +128,48 @@ const statements = (prelude) =>
 /** Names a piece of code uses: its identifiers, leaving out the words inside quoted strings ('Home' as a page name). */
 const namesIn = (code) => code.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, '').match(WORD) ?? []
 
-/** The entry of a frame in a frame list: its { id: ... } object, else the line naming the id (helper calls). */
-function entryOf(src, id) {
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** The call or statement starting on the line of `at`: its lines up to the one where its brackets close. */
+function statementAt(src, at) {
+  const start = src.lastIndexOf('\n', at) + 1
+  let depth = 0
+  for (let i = start; i < src.length; i++) {
+    const c = src[i]
+    if (c === '(' || c === '[' || c === '{') depth++
+    else if (c === ')' || c === ']' || c === '}') {
+      // the bracket of the list around it (the last entry, without a comma after it)
+      if (--depth < 0) return src.slice(start, i)
+    } else if (c === '\n' && i > at && depth <= 0) return src.slice(start, i)
+  }
+  return src.slice(start)
+}
+/** Whether `text` holds `s` as a quoted string. */
+const quotes = (text, s) => [`'${s.replace(/'/g, "\\'")}'`, `'${s}'`, `"${s}"`, `\`${s}\``].some((q) => text.includes(q))
+
+/**
+ * The entry of a frame in a frame list: its { id: ... } object, else the line naming the id, else a helper call that
+ * names the end of the id and the title (`page('login', 'As it opens', ...)` for `admin-login`), else the top-level
+ * declaration holding the frame (`decl`, from scripts/load-frames.mjs: ids and titles made at run time).
+ */
+function entryOf(src, { id, title, decl }, declsOf) {
   if (!src) return null
+  const literal = literalEntry(src, id)
+  if (literal !== null) return literal
+  // the call is in the declaration holding the frame, not in the helper that makes it (its body may name both)
+  const scope = decl ? declsOf(src).get(decl) : src
+  if (title && scope) {
+    // the ends of the id after a separator, longest first: 'admin-login-wrong' -> 'login-wrong', 'wrong'
+    const ends = [...id.matchAll(/[-_./:]/g)].map((m) => id.slice(m.index + 1)).filter(Boolean)
+    for (const end of ends)
+      for (const m of scope.matchAll(new RegExp(`["'\`]${esc(end)}["'\`]`, 'g'))) {
+        const text = statementAt(scope, m.index)
+        if (quotes(text, title)) return text
+      }
+  }
+  return decl ? (scope ?? null) : null
+}
+/** The { id: ... } object of a frame, else the line naming its id; null when the source does not name it. */
+function literalEntry(src, id) {
   const at = src.search(ID(id))
   if (at >= 0) {
     let i = at
@@ -152,7 +191,8 @@ function entryOf(src, id) {
 /**
  * The project's sources in `dir`, remembered so that an edit can be compared with what was there before.
  * change(file, frames) reads the file again and returns the ids of the frames it touched; `frames` lists the frames
- * after the edit with the frame list file each sits in (`source`, an absolute path).
+ * after the edit with the frame list file each sits in (`source`, an absolute path), and when known their title and
+ * the top-level declaration holding them (`decl`), which find entries whose source does not name the id.
  */
 export function createActivity(dir) {
   const mods = new Map() // file -> { src, parsed, binds, words }
@@ -265,16 +305,42 @@ export function createActivity(dir) {
       }
       // the frames whose entries changed or name a touched declaration or import
       const out = []
+      const decls = new Map() // source text -> its declarations, for entries that are a whole declaration
+      const declsOf = (src) => (decls.has(src) ? decls : decls.set(src, declarations(src).decls)).get(src)
       for (const fr of frames()) {
+        if (fr.source !== file && !touched.has(fr.source)) continue // a frame list the edit did not reach
         const m = mods.get(fr.source)
-        const entry = entryOf(m?.src, fr.id)
-        if (fr.source === file && entryOf(before, fr.id) !== entry) out.push(fr.id)
+        const entry = entryOf(m?.src, fr, declsOf)
+        if (fr.source === file && entryOf(before, fr, declsOf) !== entry) out.push(fr.id)
         else {
           const names = touched.get(fr.source)
           if (names && (names.has(ALL) || namesIn(entry ?? '').some((w) => names.has(w)))) out.push(fr.id)
         }
       }
       return out
+    },
+  }
+}
+
+/**
+ * The events the dev server sent (the last `keep`), each with a distinct, increasing `at`. Vite reloads the page for
+ * some edits (a new asset, a tsconfig change): the page then asks for the events it missed, so Follow and the changes
+ * list carry on. since(at): the events after `at` (none when `at` is null: the page saw nothing yet) and `now`, the
+ * time to ask from next.
+ */
+export function createActivityLog(keep = 100) {
+  const sent = []
+  let last = 0
+  return {
+    add(event) {
+      const e = { ...event, at: Math.max(Date.now(), last + 1) }
+      last = e.at
+      sent.push(e)
+      if (sent.length > keep) sent.shift()
+      return e
+    },
+    since(at) {
+      return { now: Math.max(Date.now(), last), events: typeof at === 'number' ? sent.filter((e) => e.at > at) : [] }
     },
   }
 }

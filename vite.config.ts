@@ -1,10 +1,10 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createActivity } from './scripts/activity.mjs'
+import { createActivity, createActivityLog } from './scripts/activity.mjs'
 import { createSpecs, fileIdFor, injectSpec } from './scripts/frame-spec.mjs'
 import { frameList, frameSpecFor, invalidateFrames, sectionSpecFor, writeSectionPages, writeSpecIndex } from './scripts/spec-index.mjs'
 import { activeProject, cacheDir, outDir, projectDir, projectIcon, workspaceRoot } from './scripts/project.mjs'
@@ -142,6 +142,10 @@ function studioIcon(): Plugin {
   }
 }
 
+// Dev server: the activity events sent so far. A page that Vite reloaded asks for those it missed (src/studio/activity.ts).
+const activityLog = createActivityLog<ActivityEvent>()
+const sendActivity = (server: ViteDevServer, data: ActivityEvent) => server.ws.send({ type: 'custom', event: 'studio:activity', data: activityLog.add(data) })
+
 /**
  * Dev server: an edited tokens.json regenerates generated/ (as `specbeacon tokens` does), and the canvas and the
  * inspector update from it. When the file cannot be read (half written, invalid) the last tokens stay and the page
@@ -172,8 +176,7 @@ function liveTokens(): Plugin {
     apply: 'serve',
     configureServer(server) {
       let last = values()
-      const tell = (data: Omit<ActivityEvent, 'at' | 'path' | 'kind' | 'frames'>) =>
-        server.ws.send({ type: 'custom', event: 'studio:activity', data: { at: Date.now(), path: path.relative(workspaceRoot(), file), kind: 'tokens', frames: [], ...data } satisfies ActivityEvent })
+      const tell = (data: Omit<ActivityEvent, 'at' | 'path' | 'kind' | 'frames'>) => sendActivity(server, { at: Date.now(), path: path.relative(workspaceRoot(), file), kind: 'tokens', frames: [], ...data })
       let running = false
       let again = false
       // tokens.json as the last run found it: read just before the run starts, so the run reads this or a later save
@@ -224,7 +227,8 @@ function liveTokens(): Plugin {
 /**
  * Dev server: the activity stream. Every edit of a file in the design folder goes to the studio as a
  * 'studio:activity' event with the frames it touched (scripts/activity.mjs), for the changes list, the highlight on
- * the canvas and Follow. Token edits come from liveTokens.
+ * the canvas and Follow. Token edits come from liveTokens. A page asks for the events after the last it saw
+ * ('studio:activity:since'), and gets them back as 'studio:activity:replay': after a reload it carries on.
  */
 function liveActivity(): Plugin {
   return {
@@ -233,28 +237,35 @@ function liveActivity(): Plugin {
     configureServer(server) {
       const activity = createActivity(dir)
       const specs = createSpecs(__dirname, project)
-      // frames as the canvas has them (studio file, page), read again after edits; the source scan fills in meanwhile
+      server.ws.on('studio:activity:since', (data: { at?: number | null } | undefined, client) => client.send('studio:activity:replay', activityLog.since(typeof data?.at === 'number' ? data.at : null)))
+      // frames as the canvas has them (studio file, page) and where each is written (origins: the frame list a helper
+      // made it in), read again before each edit is matched; the last good ones stay while the project does not run
       let exact = new Map<string, ActivityFrame>()
-      let later: ReturnType<typeof setTimeout> | undefined
-      const reread = () => {
+      let origins: Record<string, { path: string; decl: string }> = {}
+      const reread = async () => {
         invalidateFrames()
-        frameList(project, '', specs).then(
-          (l) => (exact = new Map(l.frames.map((f) => [f.id, { id: f.id, file: f.file, title: f.title, page: f.page, section: f.section, group: f.group }]))),
-          () => {},
-        )
+        const l = await frameList(project, '', specs).catch(() => null)
+        if (!l?.exact) return
+        exact = new Map(l.frames.map((f) => [f.id, { id: f.id, file: f.file, title: f.title, page: f.page, section: f.section, group: f.group }]))
+        origins = l.origins
       }
-      reread()
+      void reread()
       server.watcher.add(dir)
-      const skip = [path.join(dir, 'generated') + path.sep, path.join(dir, 'tokens.json')]
-      server.watcher.on('all', (event, changed) => {
-        const file = path.resolve(changed)
-        if (event !== 'add' && event !== 'change' && event !== 'unlink') return
-        if (!file.startsWith(dir + path.sep) || skip.some((s) => file.startsWith(s)) || !/\.(tsx?|jsx?|mjs|md|json|css|svg|png|jpe?g|webp|gif)$/i.test(file)) return
+      // written by the CLI, not edits of the design: generated files, tokens.json (liveTokens), tsconfig.json (typecheck)
+      const skip = [path.join(dir, 'generated') + path.sep, path.join(dir, 'tokens.json'), path.join(dir, 'tsconfig.json')]
+      const tell = async (kind: 'add' | 'change' | 'unlink', file: string) => {
         specs.invalidate()
+        await reread()
         let scanned: ReturnType<typeof specs.allFrames> = []
         let ids: string[] = []
         try {
-          ids = activity.change(file, () => (scanned = specs.allFrames()).map((f) => ({ id: f.id, source: f.file })))
+          ids = activity.change(file, () => {
+            scanned = specs.allFrames()
+            // a literal entry (the scan) is found by its id; the origins find the frames helpers made
+            const list = new Map<string, { id: string; source: string; title?: string; decl?: string }>(scanned.map((f) => [f.id, { id: f.id, source: f.file, title: f.title, decl: origins[f.id]?.path === f.file ? origins[f.id].decl : undefined }]))
+            for (const [id, o] of Object.entries(origins)) if (!list.has(id)) list.set(id, { id, source: o.path, title: exact.get(id)?.title, decl: o.decl })
+            return [...list.values()]
+          })
         } catch (e) {
           server.config.logger.warn(`activity: ${(e as Error).message}`, { timestamp: true })
         }
@@ -264,9 +275,15 @@ function liveActivity(): Plugin {
           const s = scanned.find((f) => f.id === id)
           return exact.get(id) ?? { id, file: s ? (fileOf.get(s.file) ?? fileIdFor(__dirname, project, s.file, id, s.list)) : undefined, title: s?.title ?? id, page: s?.page, section: s?.section, group: s?.group }
         })
-        server.ws.send({ type: 'custom', event: 'studio:activity', data: { at: Date.now(), path: path.relative(workspaceRoot(), file), kind: event, frames } satisfies ActivityEvent })
-        clearTimeout(later)
-        later = setTimeout(reread, 1500)
+        sendActivity(server, { at: Date.now(), path: path.relative(workspaceRoot(), file), kind, frames })
+      }
+      // one edit at a time, in the order they came
+      let queue = Promise.resolve()
+      server.watcher.on('all', (event, changed) => {
+        const file = path.resolve(changed)
+        if (event !== 'add' && event !== 'change' && event !== 'unlink') return
+        if (!file.startsWith(dir + path.sep) || skip.some((s) => file.startsWith(s)) || !/\.(tsx?|jsx?|mjs|md|json|css|svg|png|jpe?g|webp|gif)$/i.test(file)) return
+        queue = queue.then(() => tell(event, file)).catch((e) => server.config.logger.warn(`activity: ${(e as Error).message}`, { timestamp: true }))
       })
     },
   }
