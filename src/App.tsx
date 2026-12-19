@@ -8,6 +8,7 @@ import { Sidebar } from './studio/Sidebar'
 import { ActivityPanel } from './studio/ActivityPanel'
 import { useActivity, type ActivityFrame } from './studio/activity'
 import { pageOf } from './studio/pages'
+import { useHostPins } from './studio/pins'
 import { inSection, sectionPath } from './studio/sections'
 import { buildTokenIndex, type TokenIndex, type TokenRecord } from './inspect/tokens'
 import { formatsFor, inspectElement, type Format } from './inspect/spec'
@@ -251,6 +252,18 @@ export function App() {
     if (follow && !selected && !liveEntry && !playing) showFrames(e.frames)
   })
 
+  // Comments of the page around the studio (pins.ts).
+  const host = useHostPins((id, frame) => showFrames([{ file: id, id: frame, title: '' }]))
+  const pins = useMemo(() => host.pins.filter((p) => p.file === file.id), [host.pins, file.id])
+  const onPin = useCallback((id: string) => host.send({ type: 'studio:pin', id }), [host.send])
+  const onPick = useMemo(
+    () =>
+      host.picking
+        ? (at: { frame: string; x: number; y: number } | null) => host.send(at ? { type: 'studio:place', file: file.id, ...at } : { type: 'studio:cancel' })
+        : undefined,
+    [host.picking, host.send, file.id],
+  )
+
   const flowGroups = useMemo(() => {
     const m = new Map<string, FlowDef[]>()
     for (const f of flows) m.set(f.group ?? 'Flows', [...(m.get(f.group ?? 'Flows') ?? []), f])
@@ -267,7 +280,7 @@ export function App() {
           </div>
         )}
         {mode === 'design' || !flow ? (
-          <Canvas ref={canvas} frames={visibleFrames} fileKey={`${file.id}::${only ? 'only' : page}`} focusOnOpen={focusOnOpen} linkFor={linkFor} sectionLinkFor={sectionLinkFor} figmaLinkFor={figmaLinkFor} selected={selected?.el ?? null} onSelect={onSelect} pulse={pulse} />
+          <Canvas ref={canvas} frames={visibleFrames} fileKey={`${file.id}::${only ? 'only' : page}`} focusOnOpen={focusOnOpen} linkFor={linkFor} sectionLinkFor={sectionLinkFor} figmaLinkFor={figmaLinkFor} selected={selected?.el ?? null} onSelect={onSelect} pulse={pulse} pins={pins} onPin={onPin} onPick={onPick} />
         ) : (
           <FlowMap ref={canvas} flow={flow} file={file} selected={selected?.el ?? null} onSelect={onSelect} />
         )}
