@@ -23,8 +23,8 @@ specbeacon dev                # http://localhost:5173
 `init` creates `design/` with starter tokens (placeholder values: put the brand's in `design/tokens.json`, then
 `specbeacon tokens`), an example Welcome / Home screen with a flow and a prototype, adds the design rules to the
 workspace's `AGENTS.md`, and registers the studio's MCP server for Claude Code, Kiro and opencode (restart the agent to load it;
-Claude Code asks once to approve it). Workspaces made before 0.8.0: run `specbeacon setup-mcp` once; made before 0.27.0: `specbeacon setup-mcp --force`. Leave `specbeacon dev` running while you or an agent work; the canvas reloads when files
-change, `design/tokens.json` included (`dev` regenerates `design/generated/` on every save). A frame whose code throws shows the error in its place, and the rest of the studio keeps working; it is drawn again when its code changes. Other commands: `typecheck`, `build`, `login`, `publish` and `deploy` (only when you run them), `mcp`, `update`, `--version`.
+Claude Code asks once to approve it). In a folder without git it offers to create a repository and commit the files it made, because publishing needs a commit. Workspaces made before 0.8.0: run `specbeacon setup-mcp` once; made before 0.27.0: `specbeacon setup-mcp --force`. Leave `specbeacon dev` running while you or an agent work; the canvas reloads when files
+change, `design/tokens.json` included (`dev` regenerates `design/generated/` on every save). A frame whose code throws shows the error in its place, and the rest of the studio keeps working; it is drawn again when its code changes. Other commands: `browse dev` (opens the studio on this computer, and runs it if it is not running), `typecheck`, `build`, `publish`, `browse` and `status` (section 6), `deploy`, `mcp`, `update`, `--version`.
 When asking an agent to start a project, give it the name: it asks when you do not.
 
 `init` options: `--title "Acme Inc"` (display title), `--prefix acme` (token names: `--acme-color-…`, Flutter
@@ -218,20 +218,24 @@ name a PRD only in their text are listed as "version not recorded".
 ### With your team, at the hosted studio
 
 ```
-specbeacon login         # once: signs in through the browser
-specbeacon publish
+specbeacon publish       # the first time it signs you in, and lets you pick or create the project
+specbeacon browse        # opens the project there
+specbeacon status        # who is signed in, and the approvals and comments of this branch's newest version
 ```
 
 This publishes the studio to https://studio.tnodes.com, where the members of your team open it and nobody else can.
 It only runs when you run it.
 
-Create the project on your team's page there first. Its page shows the line to add to `design/studio.json`:
-`"publish": "<project id>"` (or pass `--project <id>`).
+- **The first time**, in a terminal, `publish` opens the browser to sign in, then lists your teams' projects: pick one, or
+  create one. It keeps the project's id as `"publish"` in `design/studio.json` (`--project <id>` overrides it), and offers
+  to commit that line alone. It never commits without asking, and never pushes.
+- **An agent** is asked nothing and creates no project: run `specbeacon publish` once yourself.
+- `specbeacon login` signs in by itself, and `specbeacon logout` signs this computer out.
 
 - Each version names the branch and commit it was built from. Publishing a commit again returns the version it already has.
-- With uncommitted changes anywhere in the repository the version is marked as a draft, and the command lists them.
+- With uncommitted changes in `design/` the version is marked as a draft, and the command lists them. Changes elsewhere in the workspace (PRDs, notes) are not in the build and do not count.
 - **In CI** there is nobody to sign in: an owner creates a project token on the project's page. Store it as a secret
-  and give it to the command as `STUDIO_TOKEN`. When CI checks out a commit instead of a branch, the branch comes from
+  and give it to the command as `STUDIO_TOKEN`, with the project's id in `design/studio.json`. When CI checks out a commit instead of a branch, the branch comes from
   GitHub's or GitLab's environment; elsewhere pass `--branch <name>`.
 - Agents have the MCP tool `publish`, which does the same.
 

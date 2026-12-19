@@ -6,8 +6,13 @@
 //   specbeacon tokens                regenerate design/generated from design/tokens.json
 //   specbeacon typecheck             tsc over design/
 //   specbeacon deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
-//   specbeacon login                 sign in to the hosted studio (https://studio.tnodes.com) in the browser
-//   specbeacon publish [--project <id>] [--branch <name>]   build, then publish to your team there (only when you run it)
+//   specbeacon publish [--project <id>] [--branch <name>]   build, then publish to your team at the hosted studio,
+//                                    https://studio.tnodes.com (only when you run it; the first time, in a terminal, it
+//                                    signs in and lets you pick or create the project)
+//   specbeacon browse                open this design's project at the hosted studio
+//   specbeacon browse dev [--port N] open the studio on this computer, and run it if it is not running
+//   specbeacon status                who is signed in there, and the approvals and comments of this branch's newest version
+//   specbeacon login, logout         sign in to the hosted studio in the browser, or out of it
 //   specbeacon mcp                   the studio's MCP server (stdio) for agents, on this workspace's design/
 //   specbeacon mcp --url <site>      the MCP server on a deployed studio (for developers; STUDIO_PASSWORD, STUDIO_USER in env)
 //   specbeacon drift [--prd <path>] [--json]   specs whose PRD changed since they were written
@@ -37,9 +42,13 @@ const usage = `specbeacon <command>
   typecheck        typecheck design/
   deploy           publish to Cloudflare Pages behind a password (logs in, creates the project and sets the password
                    when needed; project: "deploy" in design/studio.json, --project <name> to override)
-  login            sign in to the hosted studio, https://studio.tnodes.com, in the browser
-  publish          build, then publish to your team at the hosted studio (project: "publish" in design/studio.json,
-                   --project <id> to override; in CI, a project token in STUDIO_TOKEN)
+  publish          build, then publish to your team at the hosted studio, https://studio.tnodes.com. The first time, in a
+                   terminal, it signs in and lets you pick or create the project (kept as "publish" in
+                   design/studio.json; --project <id> to override; in CI, a project token in STUDIO_TOKEN)
+  browse           open this design's project at the hosted studio
+  browse dev       open the studio on this computer, and run it if it is not running (--port N)
+  status           who is signed in to the hosted studio, and the approvals and comments of this branch's newest version
+  login, logout    sign in to the hosted studio in the browser, or out of it
   mcp              the studio's MCP server for agents (stdio), on this workspace's design/
   mcp --url <site> the MCP server on a deployed studio, for developers (password in STUDIO_PASSWORD; user name in
                    STUDIO_USER when the site gives each person their own)
@@ -68,9 +77,18 @@ if (cmd === 'update') {
   const r = spawnSync(process.execPath, [script('update.mjs')], { stdio: 'inherit', cwd: ROOT })
   process.exit(r.status ?? 1)
 }
-if (cmd === 'login') {
-  const { login } = await import('../scripts/account.mjs')
-  await login().catch(stop)
+if (cmd === 'login' || cmd === 'logout') {
+  const account = await import('../scripts/account.mjs')
+  const said = await account[cmd]().catch(stop)
+  console.log(said ?? 'Publish with  specbeacon publish')
+  process.exit(0)
+}
+if (cmd === 'status' || (cmd === 'browse' && rest[0] !== 'dev')) {
+  if (cmd === 'browse' && rest.length) stop(new Error(`there is no "${rest.join(' ')}" to open. Use  specbeacon browse  or  specbeacon browse dev`))
+  const hosted = await import('../scripts/hosted.mjs')
+  const dir = findWorkspaceProject()
+  if (cmd === 'browse') hosted.browse(dir)
+  else console.log(await hosted.status(dir).catch(stop))
   process.exit(0)
 }
 if (cmd === 'init') {
@@ -79,7 +97,7 @@ if (cmd === 'init') {
   process.exit(r.status ?? 1)
 }
 
-const known = ['dev', 'build', 'tokens', 'typecheck', 'deploy', 'publish', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
+const known = ['dev', 'browse', 'build', 'tokens', 'typecheck', 'deploy', 'publish', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
 if (!known.includes(cmd)) {
   console.error(`specbeacon: unknown command "${cmd}".\n\n${usage}`)
   process.exit(1)
@@ -128,10 +146,21 @@ if (cmd === 'setup-mcp') {
 }
 if (cmd === 'tokens') node(script('build-tokens.mjs'), [], env)
 else if (cmd === 'typecheck') node(script('typecheck.mjs'), [], env)
-else if (cmd === 'dev') {
+else if (cmd === 'dev' || cmd === 'browse') {
+  const port = rest.includes('--port') ? [rest[rest.indexOf('--port') + 1]] : []
+  if (cmd === 'browse') {
+    const { openBrowser } = await import('../scripts/account.mjs')
+    const { runningStudio } = await import('../scripts/hosted.mjs')
+    const url = await runningStudio(dir, ...port)
+    if (url) {
+      console.log(url)
+      openBrowser(url)
+      process.exit(0)
+    }
+  }
   node(script('build-tokens.mjs'), [], env)
   writeWorkspaceTsconfig(dir) // keeps the editor's paths current
-  node(vite, ['--config', join(ROOT, 'vite.config.ts'), ...(rest.includes('--port') ? ['--port', rest[rest.indexOf('--port') + 1]] : [])], env)
+  node(vite, ['--config', join(ROOT, 'vite.config.ts'), ...port.flatMap((p) => ['--port', p]), ...(cmd === 'browse' ? ['--open'] : [])], env)
 } else if (cmd === 'build') build()
 else if (cmd === 'deploy') {
   // login, Pages project and password first (nothing is built or uploaded when they are missing), then build, then upload
@@ -141,7 +170,8 @@ else if (cmd === 'deploy') {
 } else if (cmd === 'publish') {
   // sign-in, project and commit first (nothing is built when one is missing), then build, then upload
   const { preparePublish, publish } = await import('../scripts/publish.mjs')
-  const plan = await preparePublish(dir, rest).catch(stop)
+  const { ask, inTerminal } = await import('../scripts/ask.mjs')
+  const plan = await preparePublish(dir, rest, { ask: inTerminal() ? ask : undefined }).catch(stop)
   build()
   process.env.STUDIO_PROJECT_DIR = dir // outDir() reads it
   console.log(`\nPublished: ${await publish(plan, outDir()).catch(stop)}`)

@@ -1,62 +1,50 @@
 // `specbeacon publish`: sends the built studio to the hosted studio (https://studio.tnodes.com), where the project's
 // team opens it. The project is "publish" in design/studio.json (--project <id> overrides). Signing in: account.mjs.
-// A version carries the branch and commit it was built from. A build with uncommitted changes is marked as a draft.
-import { spawnSync } from 'node:child_process'
+// A version carries the branch and commit it was built from. A build with uncommitted changes in design/ is marked as a
+// draft; the rest of the workspace (PRDs, notes) is not in the build, so its changes do not count.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
-import { accessToken, passing, site } from './account.mjs'
+import { accessToken, call, login, site } from './account.mjs'
+import { branchOf, changesIn, git, listed } from './git.mjs'
+import { linkProject, signedInAgain } from './hosted.mjs'
 import { projectSettings } from './project.mjs'
 
 const AT_ONCE = 8
 const option = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
 
-function git(workspace, ...args) {
-  const r = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' })
-  return r.status === 0 ? r.stdout.trimEnd() : ''
-}
-const gitState = (workspace) => ({
-  commit: git(workspace, 'rev-parse', '--verify', 'HEAD'),
-  changes: git(workspace, 'status', '--porcelain').split('\n').filter(Boolean),
+const gitState = (dir) => ({
+  commit: git(dirname(dir), 'rev-parse', '--verify', 'HEAD'),
+  changes: changesIn(dirname(dir), dir),
 })
 
-async function callOnce(method, path, body) {
-  const headers = { Authorization: `Bearer ${await accessToken()}` }
-  const res = await fetch(`${site()}/api${path}`, { method, body, headers }).catch((e) => ({ status: 0, problem: e.cause?.message ?? e.message }))
-  if (res.status >= 200 && res.status < 300) return res.status === 204 ? null : res.json()
-  const said = res.problem ?? (await res.json().catch(() => ({}))).error ?? ''
-  throw Object.assign(new Error(`${site()} ${res.status ? `answered ${res.status}` : 'is not reachable'}${said && `: ${said}`}`), { status: res.status })
-}
-/** One call to the API, repeated when the network or the service fails for a moment, also while the token is renewed. */
-async function call(method, path, body, pause = 1000) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await callOnce(method, path, body)
-    } catch (e) {
-      if (attempt === 4 || !passing(e.status)) throw e
-      await new Promise((resolve) => setTimeout(resolve, pause * 2 ** (attempt - 1)))
-    }
-  }
-}
-
-/** Checks everything that can be wrong before the build, which takes a while. */
-export async function preparePublish(dir, args = []) {
+/**
+ * Checks everything that can be wrong before the build, which takes a while. With `ask`, in a terminal, it also does
+ * what is missing: it signs in, and links the design to a project.
+ */
+export async function preparePublish(dir, args = [], { ask, open } = {}) {
   const workspace = dirname(dir)
-  const project = option(args, '--project') || projectSettings(dir).publish
-  if (!project)
-    throw new Error(`no project to publish to. Create one on your team's page at ${site()}, then put the id its page shows in design/studio.json:  "publish": "<project id>"  (or pass --project <id>).`)
-  const before = gitState(workspace)
-  if (!before.commit) throw new Error('a version names the commit it was built from, and this folder has none yet. Commit the design first.')
+  let project = option(args, '--project') || projectSettings(dir).publish
+  const links = ask && !process.env.STUDIO_TOKEN // a project token is for one project, which its page names
+  const named = `the id that the project's page at ${site()} shows in design/studio.json:  "publish": "<project id>"  (or pass --project <id>)`
+  if (!project && process.env.STUDIO_TOKEN) throw new Error(`no project to publish to. STUDIO_TOKEN is a project token, so nothing is chosen for you: put ${named}.`)
+  if (!project && !links) throw new Error(`no project to publish to. Run  specbeacon publish  in a terminal once: it lets you pick or create one. Or put ${named}.`)
+  if (!gitState(dir).commit) throw new Error('a version names the commit it was built from, and this folder has none yet. Commit the design first.')
   // CI often checks out a commit instead of a branch, and names the branch in its environment
   const env = process.env
-  const branch = option(args, '--branch') || git(workspace, 'symbolic-ref', '--short', '-q', 'HEAD') || env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || env.CI_COMMIT_REF_NAME
+  const branch = option(args, '--branch') || branchOf(workspace) || env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || env.CI_COMMIT_REF_NAME
   if (!branch) throw new Error('no branch is checked out. Name the one this version belongs to:  specbeacon publish --branch <name>')
-  await accessToken()
-  return { workspace, project, branch, before }
+  await accessToken().catch((e) => {
+    if (!links || !e.needsLogin) throw e
+    return login({ open })
+  })
+  project ||= await linkProject(dir, ask, open)
+  // in a terminal, a sign-in that the hosted studio no longer accepts is made again when the upload starts
+  return { dir, project, branch, before: gitState(dir), signIn: links ? { open } : null }
 }
 
 /** Uploads the built site in `dist` and returns the address of its version. */
-export async function publish({ workspace, project, branch, before }, dist, { pause } = {}) {
-  const after = gitState(workspace)
+export async function publish({ dir, project, branch, before, signIn }, dist, { pause } = {}) {
+  const after = gitState(dir)
   // building can change a committed file (design/generated), and someone can edit or commit meanwhile
   const changes = [...new Set([...before.changes, ...after.changes])]
   const dirty = changes.length > 0 || after.commit !== before.commit
@@ -66,8 +54,9 @@ export async function publish({ workspace, project, branch, before }, dist, { pa
     .map((file) => ({ file, path: relative(dist, file).split(sep).join('/'), size: statSync(file).size }))
   const manifest = JSON.stringify({ branch, commit: before.commit, dirty, files: files.map(({ path, size }) => ({ path, size })) })
   let version
+  const start = () => call('POST', `/projects/${encodeURIComponent(project)}/versions`, manifest, pause)
   try {
-    version = await call('POST', `/projects/${encodeURIComponent(project)}/versions`, manifest, pause)
+    version = await (signIn ? signedInAgain(start, signIn.open) : start())
   } catch (e) {
     throw e.status === 404 ? new Error(`there is no project ${project} at ${site()} that you can publish to. Check "publish" in design/studio.json, and that you are in its team.`) : e
   }
@@ -81,7 +70,7 @@ export async function publish({ workspace, project, branch, before }, dist, { pa
     }
     await Promise.all(Array.from({ length: AT_ONCE }, upload))
     version = await call('POST', `/versions/${version.id}/complete`, undefined, pause)
-    if (dirty) console.log(`Marked as a draft: ${changes.length ? `these changes are not committed:\n${changes.slice(0, 10).map((l) => `  ${l}`).join('\n')}${changes.length > 10 ? `\n  and ${changes.length - 10} more` : ''}` : 'a commit was made during the build.'}`)
+    if (dirty) console.log(`Marked as a draft: ${changes.length ? `these changes are not committed:\n${listed(changes)}` : 'a commit was made during the build.'}`)
   }
   return `${site()}/versions/${version.id}/`
 }

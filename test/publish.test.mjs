@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,12 +9,15 @@ import { afterEach, beforeEach, test } from 'node:test'
 import { accessToken, login } from '../scripts/account.mjs'
 import { preparePublish, publish } from '../scripts/publish.mjs'
 
-const ENV = ['STUDIO_SITE', 'STUDIO_TOKEN', 'XDG_CONFIG_HOME', 'GITHUB_HEAD_REF', 'GITHUB_REF_NAME', 'CI_COMMIT_REF_NAME']
+// the commands commit as whoever runs them, and CI has nobody
+const WHO = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }
+const ENV = ['STUDIO_SITE', 'STUDIO_TOKEN', 'XDG_CONFIG_HOME', 'GITHUB_HEAD_REF', 'GITHUB_REF_NAME', 'CI_COMMIT_REF_NAME', ...Object.keys(WHO)]
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]))
-let ws, server, calls, answer, log
+let ws, server, calls, answer, log, said
 
 beforeEach(async () => {
   for (const k of ENV) delete process.env[k]
+  Object.assign(process.env, WHO)
   ws = mkdtempSync(join(tmpdir(), 'publish-'))
   calls = []
   server = createServer(async (req, res) => {
@@ -22,15 +25,16 @@ beforeEach(async () => {
     for await (const c of req) chunks.push(c)
     const call = { method: req.method, path: req.url, token: req.headers.authorization, body: Buffer.concat(chunks).toString() }
     calls.push(call)
-    const [status, json] = answer(call)
+    const [status, json, headers] = answer(call)
     if (!status) return req.socket.destroy() // the network fails
-    res.writeHead(status, { 'content-type': 'application/json' }).end(json && JSON.stringify(json))
+    res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(json && JSON.stringify(json))
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   process.env.STUDIO_SITE = `http://127.0.0.1:${server.address().port}`
   process.env.XDG_CONFIG_HOME = join(ws, 'config')
   log = console.log
-  console.log = () => {}
+  said = []
+  console.log = (line) => said.push(line)
 })
 afterEach(() => {
   console.log = log
@@ -40,12 +44,12 @@ afterEach(() => {
   for (const k of ENV) saved[k] === undefined ? delete process.env[k] : (process.env[k] = saved[k])
 })
 
-const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: join(ws, 'repo'), encoding: 'utf8' }).trim()
+const git = (...args) => execFileSync('git', args, { cwd: join(ws, 'repo'), encoding: 'utf8' }).trim()
 /** A committed workspace, with its built site outside the repository. */
-function workspace() {
+function workspace(settings = { publish: 'p1' }) {
   const [dir, dist] = [join(ws, 'repo', 'design'), join(ws, 'dist')]
   mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'studio.json'), '{ "publish": "p1" }')
+  writeFileSync(join(dir, 'studio.json'), JSON.stringify(settings))
   git('init', '-q', '-b', 'main')
   git('add', '.')
   git('commit', '-q', '-m', 'design')
@@ -87,12 +91,14 @@ test('login takes the code only from the hosted studio, and renews the token onc
   await assert.rejects(accessToken(), /not signed in/)
 })
 
+/** A browser in which the person allows the sign-in, or the hosted studio answers something else. */
+const browser = (back = { code: 'good' }) => (address) => {
+  const asked = new URL(address).searchParams
+  return fetch(`${asked.get('redirect_uri')}?${new URLSearchParams({ state: asked.get('state'), iss: process.env.STUDIO_SITE, ...back })}`)
+}
+
 test('login ends when access is not allowed', async () => {
-  const open = (address) => {
-    const asked = new URL(address).searchParams
-    return fetch(`${asked.get('redirect_uri')}?${new URLSearchParams({ state: asked.get('state'), iss: process.env.STUDIO_SITE, error: 'access_denied' })}`)
-  }
-  await assert.rejects(login({ open }), /not allowed/)
+  await assert.rejects(login({ open: browser({ error: 'access_denied' }) }), /not allowed/)
 })
 
 test('publish sends the commit, every file, and then completes the version', async () => {
@@ -114,10 +120,10 @@ test('publish sends the commit, every file, and then completes the version', asy
   assert.ok(calls.every((c) => c.token === 'Bearer t'))
 })
 
-/** A sign-in whose token has ended, so the next call renews it. */
-function signedInBefore() {
+/** A kept sign-in; its token has ended, so the next call renews it, unless one is given that has not. */
+function signedInBefore(expires_at = 0, access_token = 'old') {
   mkdirSync(join(ws, 'config/design-studio'), { recursive: true })
-  writeFileSync(join(ws, 'config/design-studio/account.json'), JSON.stringify({ [process.env.STUDIO_SITE]: { access_token: 'old', refresh_token: 'r', expires_at: 0 } }))
+  writeFileSync(join(ws, 'config/design-studio/account.json'), JSON.stringify({ [process.env.STUDIO_SITE]: { access_token, refresh_token: 'r', expires_at } }))
 }
 
 test('an upload goes on when renewing the token fails for a moment', async () => {
@@ -164,6 +170,9 @@ test('a build with uncommitted changes is a draft, also when they or a commit co
   assert.equal(await dirty(() => writeFileSync(join(dir, 'new.ts'), '')), true)
   assert.equal(await dirty(() => rmSync(join(dir, 'new.ts'))), true)
   assert.equal(await dirty(() => {}), false)
+  // the rest of the workspace is not in the build
+  writeFileSync(join(ws, 'repo', 'prd.md'), '')
+  assert.equal(await dirty(() => writeFileSync(join(ws, 'repo', 'notes.md'), '')), false)
 })
 
 test('a commit that is already published uploads nothing', async () => {
@@ -187,4 +196,122 @@ test('what is missing is named before the build', async () => {
   await assert.rejects(publish(plan, dist), /no project p1/)
   writeFileSync(join(dir, 'studio.json'), '{}')
   await assert.rejects(preparePublish(dir), /"publish"/)
+})
+
+// ---- the first publish, in a terminal ----
+const TEAMS = [
+  { id: 't1', name: 'Acme', projects: [{ id: 'p0', name: 'Old' }], full: false },
+  { id: 't2', name: 'Busy', projects: [], full: true },
+]
+/** The hosted studio for someone in these teams. A sign-in named "old" may only publish. */
+const teamService = (call) => {
+  if (call.path === '/oauth/token') return call.body.includes('grant_type') ? [200, { access_token: 'new', refresh_token: 'r2', expires_in: 3600 }] : [200]
+  if (call.token === 'Bearer old') return [403, { error: 'This sign-in may only publish.' }, { 'www-authenticate': 'Bearer error="insufficient_scope", scope="projects"' }]
+  return call.method === 'POST' ? [201, { id: 'p9', name: JSON.parse(call.body).name }] : [200, { person: 'Ada', teams: TEAMS }]
+}
+/** Someone at the terminal who gives these answers, in turn. */
+const person = (...answers) => {
+  const ask = async (q) => (ask.asked.push(q), answers.shift() ?? assert.fail(`not expected: ${q}`))
+  ask.asked = []
+  ask.left = answers
+  return ask
+}
+const settings = (dir) => JSON.parse(readFileSync(join(dir, 'studio.json'), 'utf8'))
+
+test('the first publish signs in, creates the project, and commits the line that names it and nothing else', async () => {
+  answer = teamService
+  const { dir } = workspace({ title: 'Studio demo' })
+  writeFileSync(join(ws, 'repo', 'notes.md'), '')
+  git('add', 'notes.md')
+  const ask = person('7', '2', '', 'y') // there is no choice 7; Enter takes the design's title
+  const plan = await preparePublish(dir, [], { ask, open: browser() })
+
+  assert.deepEqual(ask.left, [])
+  assert.match(said.join('\n'), /1\. Old, in Acme\n {2}2\. A new project in Acme\n {2}\(Busy: no room for another project\)\nType a number from 1 to 2\.$/m)
+  assert.equal(calls.find((c) => c.path === '/api/teams/t1/projects').body, '{"name":"Studio demo"}')
+  assert.equal(plan.project, 'p9')
+  assert.deepEqual(settings(dir), { title: 'Studio demo', publish: 'p9' })
+  assert.equal(git('show', '--format=%s', '--name-only', 'HEAD'), 'Publish the design to Studio demo\n\ndesign/studio.json')
+  assert.equal(plan.before.commit, git('rev-parse', 'HEAD'))
+  assert.equal(git('status', '--porcelain'), 'A  notes.md') // still staged, and outside design/, so not a draft
+  assert.deepEqual(plan.before.changes, [])
+})
+
+test('it commits nothing when the answer is no, and does not offer to when studio.json holds other changes', async () => {
+  answer = teamService
+  signedInBefore(Date.now() + 3600_000, 'new')
+  const { dir, commit } = workspace({ title: 'Demo' })
+  assert.equal((await preparePublish(dir, [], { ask: person('1', 'n') })).project, 'p0')
+  assert.equal(git('rev-parse', 'HEAD'), commit)
+  writeFileSync(join(dir, 'studio.json'), '{ "title": "Changed" }')
+  assert.deepEqual((await preparePublish(dir, [], { ask: person('1') })).before.changes, [' M design/studio.json'])
+  assert.deepEqual(settings(dir), { title: 'Changed', publish: 'p0' })
+})
+
+test('a sign-in that may only publish is made again, and the old one ended', async () => {
+  answer = teamService
+  signedInBefore(Date.now() + 3600_000)
+  const { dir } = workspace({ title: 'Demo' })
+  assert.equal((await preparePublish(dir, [], { ask: person('1', 'n'), open: browser() })).project, 'p0')
+  const ended = calls.filter((c) => c.path === '/oauth/token' && !c.body.includes('grant_type')).map((c) => new URLSearchParams(c.body).get('token'))
+  assert.deepEqual(ended, ['r'])
+  assert.equal(await accessToken(), 'new')
+})
+
+test('nobody is asked without a terminal or with a project token, and nothing is created', async () => {
+  answer = teamService
+  const { dir } = workspace({ title: 'Demo' })
+  await assert.rejects(preparePublish(dir), /in a terminal once/)
+  process.env.STUDIO_TOKEN = 't'
+  await assert.rejects(preparePublish(dir, [], { ask: person() }), /STUDIO_TOKEN is a project token, so nothing is chosen for you: .*"publish": "<project id>"/)
+  assert.deepEqual([calls, settings(dir)], [[], { title: 'Demo' }])
+})
+
+/** The hosted studio after the sign-in named "old" was ended there: it answers 401, as the real one does. */
+const endedFor = (otherwise) => (call) =>
+  call.token === 'Bearer old' ? [401, { error: 'Sign in with specbeacon login.' }, { 'www-authenticate': 'Bearer' }] : otherwise(call)
+
+test('a sign-in that has ended at the site is made again in a terminal: for the project list, and when the upload starts', async () => {
+  answer = endedFor(teamService)
+  signedInBefore(Date.now() + 3600_000)
+  const { dir, dist } = workspace({ title: 'Demo' })
+  assert.equal((await preparePublish(dir, [], { ask: person('1', 'n'), open: browser() })).project, 'p0')
+  assert.match(said.join('\n'), /no longer accepts the sign-in on this computer/)
+  assert.equal(await accessToken(), 'new')
+
+  signedInBefore(Date.now() + 3600_000)
+  answer = endedFor((call) => (call.path === '/oauth/token' ? teamService(call) : service(call)))
+  calls = []
+  const plan = await preparePublish(dir, [], { ask: person(), open: browser() })
+  assert.match(await publish(plan, dist, { pause: 1 }), /\/versions\/v1\/$/)
+  assert.deepEqual(calls.filter((c) => c.path.endsWith('/versions')).map((c) => c.token), ['Bearer old', 'Bearer new'])
+})
+
+test('without a terminal an ended sign-in is not made again, and the error says to sign in', async () => {
+  answer = endedFor(service)
+  signedInBefore(Date.now() + 3600_000)
+  const { dir, dist } = workspace()
+  await assert.rejects(publish(await preparePublish(dir), dist, { pause: 1 }), /answered 401: Sign in with specbeacon login/)
+  assert.ok(!calls.some((c) => c.path === '/oauth/token'))
+})
+
+test('it stops instead of asking when there is nothing to choose', async () => {
+  answer = (call) => [200, { person: 'Ada', teams: [{ id: 't', name: 'Busy', projects: [], full: true }] }]
+  signedInBefore(Date.now() + 3600_000, 'new')
+  const { dir } = workspace({ title: 'Demo' })
+  const ask = person()
+  await assert.rejects(preparePublish(dir, [], { ask }), /no project, and no room for a new one \(Busy\)/)
+  assert.deepEqual(ask.asked, [])
+})
+
+test('when the commit of the line fails, the id is kept and the error says what to run', { skip: process.platform === 'win32' && 'git hooks run through sh' }, async () => {
+  answer = teamService
+  signedInBefore(Date.now() + 3600_000, 'new')
+  const { dir, commit } = workspace({ title: 'Demo' })
+  const hook = join(ws, 'repo', '.git', 'hooks', 'pre-commit')
+  writeFileSync(hook, '#!/bin/sh\necho refused by the hook >&2\nexit 1\n')
+  chmodSync(hook, 0o755)
+  await assert.rejects(preparePublish(dir, [], { ask: person('1', 'y') }), /not committed\. git commit failed: refused by the hook\nWhen that is solved, run: {2}git commit -m "Publish the design to Old" -- ".*studio\.json"/)
+  assert.equal(settings(dir).publish, 'p0')
+  assert.equal(git('rev-parse', 'HEAD'), commit)
 })

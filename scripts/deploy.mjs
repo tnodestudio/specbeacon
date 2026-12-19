@@ -11,7 +11,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { createInterface } from 'node:readline'
+import { ask, yes } from './ask.mjs'
 import { ROOT, deployStateFile, deployTarget, outDir } from './project.mjs'
 
 const [step, ...args] = process.argv.slice(2)
@@ -35,18 +35,6 @@ const wrangler = (cmdArgs, opts = {}) =>
   spawnSync('npx', ['--yes', WRANGLER, ...cmdArgs], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ...(opts.env ?? {}) }, input: opts.input, stdio: opts.inherit ? 'inherit' : ['pipe', 'pipe', 'pipe'] })
 const out = (r) => `${r.stdout ?? ''}\n${r.stderr ?? ''}`.replace(/\x1b\[[0-9;]*m/g, '')
 
-const ask = (q) =>
-  new Promise((resolve) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout })
-    rl.question(q, (a) => {
-      rl.close()
-      resolve(a.trim())
-    })
-    rl.on('SIGINT', () => {
-      rl.close()
-      fail('cancelled. Nothing was deployed.')
-    })
-  })
 /** Hidden input (the password is not echoed). Handles typed and pasted input. */
 const askHidden = (q) =>
   new Promise((resolve) => {
@@ -109,8 +97,8 @@ async function preflight() {
   let found = findProject()
   if (!found) {
     if (ci) fail(`the Cloudflare Pages project "${project}" does not exist. Create it once:  npx wrangler pages project create ${project} --production-branch main  (or set "deploy" in design/studio.json / pass --project).`)
-    const yes = (await ask(`The Pages project "${project}" does not exist in this Cloudflare account. Create it? [y/N] `)).toLowerCase()
-    if (yes !== 'y' && yes !== 'yes') fail(`not created. Set "deploy" in design/studio.json (or pass --project <name>) to use another project. Nothing was deployed.`)
+    const create = await yes(ask, `The Pages project "${project}" does not exist in this Cloudflare account. Create it?`, false).catch(() => fail('cancelled. Nothing was deployed.'))
+    if (!create) fail(`not created. Set "deploy" in design/studio.json (or pass --project <name>) to use another project. Nothing was deployed.`)
     const r = wrangler(['pages', 'project', 'create', project, '--production-branch', 'main'])
     if (r.status !== 0) fail(`could not create "${project}":\n${out(r).trim().split('\n').slice(-6).join('\n')}`)
     found = findProject() ?? { domain: `${project}.pages.dev` }
