@@ -155,7 +155,7 @@ async function withFrame(t, scale, fn) {
 
 server.registerTool(
   'screenshot_frame',
-  { description: `PNG screenshot of a frame at 1:1, rendered by the studio at ${STUDIO_URL}. Use it to compare a build with the design.`, inputSchema: target },
+  { description: `PNG screenshot of a frame at 1:1, rendered by the studio at ${STUDIO_URL}. Use it to compare a build with the design.`, inputSchema: target, annotations: { readOnlyHint: true } },
   tool(async (args) => {
     open(args)
     const t = parseTarget(args)
@@ -506,6 +506,7 @@ if (!REMOTE) {
       description:
         'BA / design: where a frame\u2019s spec is written and what it still needs. Returns the spec file (<Screen>.md beside the screen component; may not exist yet), the frames that share it, its current text, the project\u2019s spec rules and what is missing. Call it before writing a spec with update_spec.',
       inputSchema: { ...target, path: z.string().optional().describe('spec file in design/, e.g. screens/sign-up/SignUpMethod.md') },
+      annotations: { readOnlyHint: true },
     },
     tool(async (args) => {
       const t = await resolveSpec(args)
@@ -607,6 +608,7 @@ if (!REMOTE) {
       description:
         'BA / design: what is missing across the whole design: screens without a spec file, specs missing required sections or implementation notes for the project\u2019s targets, frames without notes, frames not traced to a spec, and specs whose PRD changed since they were written. Run it after writing specs, before deploying.',
       inputSchema: { query: z.string().optional().describe('only specs or frames matching this text') },
+      annotations: { readOnlyHint: true },
     },
     tool(async ({ query }) => {
       const r = await checkProjectSpecs(project)

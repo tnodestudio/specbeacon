@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { build } from 'esbuild'
@@ -81,6 +82,21 @@ test('without a browser or a disk, no tool or text sends the agent to one', asyn
   const writes = async (c) => (await c.client.listTools()).tools.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name)
   assert.deepEqual([await writes(await connect()), await writes(full)], [[], ['get_asset']])
   assert.match((await full.call('get_asset', { version: 'a', name: 'photo.png', save_to: 'src/' })).text, /^saved src\/photo\.png/)
+})
+
+test('the MCP server marks its own tools that only read, and none that can write', async () => {
+  const marked = async (env) => {
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../scripts/studio-mcp.mjs', import.meta.url))], env: { ...process.env, ...env } }))
+    const { tools } = await client.listTools()
+    await client.close()
+    return (names) => names.map((n) => tools.find((t) => t.name === n).annotations?.readOnlyHint === true)
+  }
+  const local = await marked({ STUDIO_PROJECT_DIR: fileURLToPath(new URL('../templates/project', import.meta.url)) })
+  assert.deepEqual(local(['screenshot_frame', 'get_spec_target', 'check_specs']), [true, true, true])
+  assert.deepEqual(local(['get_asset', 'export_node', 'update_spec', 'set_spec_source']), [false, false, false, false])
+  const remote = await marked({ STUDIO_REMOTE: '1', STUDIO_URL: URL_A })
+  assert.deepEqual(remote(['screenshot_frame', 'get_asset', 'export_node']), [true, false, false])
 })
 
 test('an asset that cannot be shown is named by its place in the repository, without reading it', async () => {
