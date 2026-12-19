@@ -4,7 +4,7 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 ## Project Overview
 
-AI-first Design Studio (`@tnodestudio/specbeacon`, CLI `specbeacon`, formerly `design-studio`) is a Figma-like canvas where designs are React code driven by design tokens: agents write the designs, people inspect them and click through prototypes, and developers' agents read the deployed design (specs, screenshots, flows, tokens) over MCP.
+AI-first Design Studio (`@tnodestudio/specbeacon`, CLI `specbeacon`) is a Figma-like canvas where designs are React code driven by design tokens: agents write the designs, people inspect them and click through prototypes, and developers' agents read the deployed design (specs, screenshots, flows, tokens) over MCP.
 
 [AGENTS.md](AGENTS.md) is the authoritative guide to the studio's architecture, project layout and design-generation rules. Read it before changing anything; this file only adds what a session in this repo needs on top of it. User-facing docs: [docs/USAGE.md](docs/USAGE.md), [docs/mcp-setup.md](docs/mcp-setup.md).
 

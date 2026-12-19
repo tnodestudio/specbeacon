@@ -34,8 +34,7 @@
     "pngjs": "^7.0.0"
   },
   "bin": {
-    "specbeacon": "bin/design-studio.mjs",
-    "design-studio": "bin/design-studio.mjs"
+    "specbeacon": "bin/design-studio.mjs"
   },
   "description": "AI-first design studio: designs are code. Install once, run `specbeacon init` in each PRD workspace.",
   "license": "MIT",

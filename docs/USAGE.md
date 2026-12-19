@@ -23,7 +23,7 @@ specbeacon dev                # http://localhost:5173
 `init` creates `design/` with starter tokens (placeholder values: put the brand's in `design/tokens.json`, then
 `specbeacon tokens`), an example Welcome / Home screen with a flow and a prototype, adds the design rules to the
 workspace's `AGENTS.md`, and registers the studio's MCP server for Claude Code, Kiro and opencode (restart the agent to load it;
-Claude Code asks once to approve it). Workspaces made before 0.8.0: run `specbeacon setup-mcp` once. Leave `specbeacon dev` running while you or an agent work; the canvas reloads when files
+Claude Code asks once to approve it). Workspaces made before 0.8.0: run `specbeacon setup-mcp` once; made before 0.27.0: `specbeacon setup-mcp --force`. Leave `specbeacon dev` running while you or an agent work; the canvas reloads when files
 change, `design/tokens.json` included (`dev` regenerates `design/generated/` on every save). A frame whose code throws shows the error in its place, and the rest of the studio keeps working; it is drawn again when its code changes. Other commands: `typecheck`, `build`, `login`, `publish` and `deploy` (only when you run them), `mcp`, `update`, `--version`.
 When asking an agent to start a project, give it the name: it asks when you do not.
 
