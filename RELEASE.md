@@ -4,6 +4,11 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.24.2 (2026-12-19)
+- The MCP read tools are a module that a Worker can run too
+- Say which design tools only read, so agents need not ask before each call
+- Screenshot_frame, get_spec_target and check_specs say that they only read
+
 ## 0.24.1 (2026-12-18)
 - The dev server builds a tokens.json save that comes right after the last one
 
