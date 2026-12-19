@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FrameDef } from '../types'
 import { Draw, FrameBoundary } from './FrameBoundary'
+import type { Pin } from './pins'
 import { absoluteLinks, inSection, sectionKey, sectionPath } from './sections'
 
 export interface CanvasHandle {
@@ -51,10 +52,15 @@ interface Props {
   figmaLinkFor?: (frameId: string) => string | null
   /** Frames an edit just touched (dev server): frame id -> when; each shows a fading ring. */
   pulse?: Record<string, number>
+  /** Pins of the page around the studio (pins.ts), drawn on their frames. */
+  pins?: Pin[]
+  onPin?: (id: string) => void
+  /** While set, a click gives the place it hits in a frame instead of selecting, and Escape gives null. */
+  onPick?: (at: { frame: string; x: number; y: number } | null) => void
   worldOverlay?: (ctx: { world: HTMLDivElement | null; k: number; positions: Record<string, { x: number; y: number }> }) => React.ReactNode
 }
 
-export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse }, ref) {
+export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, onPin, onPick }, ref) {
   const [menu, setMenu] = useState<{ x: number; y: number; id: string; section?: string } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const say = (msg: string) => {
@@ -302,7 +308,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.key === 'Alt') setAlt(true)
-      if (e.key === 'Escape') onSelect(null, viewRef.current.k)
+      if (e.key === 'Escape') onPick ? onPick(null) : onSelect(null, viewRef.current.k)
     }
     const up = (e: KeyboardEvent) => e.key === 'Alt' && setAlt(false)
     window.addEventListener('keydown', down)
@@ -311,7 +317,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
     }
-  }, [onSelect])
+  }, [onSelect, onPick])
 
   // Pointer: drag pans, click selects.
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
@@ -328,10 +334,22 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     const svg = t.closest('svg')
     return svg && svg.closest('[data-frame-body]') ? svg : t
   }
+  /** The frame under a point of the window, and the point in that frame's own pixels. */
+  const placeAt = (clientX: number, clientY: number) => {
+    const r = container.current!.getBoundingClientRect()
+    const wx = (clientX - r.left - view.x) / view.k
+    const wy = (clientY - r.top - view.y) / view.k
+    for (const f of frames) {
+      const p = positions[f.id]
+      const s = sizeOf(f)
+      if (p && s && wx >= p.x && wx <= p.x + s.w && wy >= p.y && wy <= p.y + s.h) return { frame: f.id, x: Math.round(wx - p.x), y: Math.round(wy - p.y) }
+    }
+    return null
+  }
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.button !== 1) return
     // controls floating over the canvas handle their own clicks
-    if ((e.target as Element).closest('.zoom-hud')) return
+    if ((e.target as Element).closest('.zoom-hud, .host-pin')) return
     drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   }
@@ -352,10 +370,15 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     setHover(targetInFrame(el ?? null))
   }
   const onPointerUp = (e: React.PointerEvent) => {
-    if ((e.target as Element).closest('.zoom-hud')) return
+    if ((e.target as Element).closest('.zoom-hud, .host-pin')) return
     const d = drag.current
     drag.current = null
     if (d && !d.moved) {
+      if (onPick) {
+        const at = placeAt(e.clientX, e.clientY)
+        if (at) onPick(at)
+        return
+      }
       const label = labelAt(e.clientX, e.clientY)
       if (label) return onSelect(label, view.k)
       const el = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.closest('[data-frame-body]'))
@@ -438,7 +461,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
   return (
     <div
       ref={container}
-      className="canvas"
+      className={`canvas ${onPick ? 'is-picking' : ''}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -518,6 +541,17 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
                   layers under it by position */}
               {!f.live && <div className="frame-cover" data-frame-cover={f.id} />}
               {pulse?.[f.id] && <span key={pulse[f.id]} className="frame-pulse" aria-hidden />}
+              {pins?.map((pin) => {
+                if (pin.frame !== f.id) return null
+                // a frame that became smaller keeps its pins on its edge
+                const s = sizeOf(f)
+                const at = (v: number | null, max = 0) => Math.max(0, Math.min(v ?? 0, max))
+                return (
+                  <button key={pin.id} className="host-pin" style={{ left: at(pin.x, s?.w), top: at(pin.y, s?.h) }} onClick={() => onPin?.(pin.id)} aria-label={`Comment ${pin.label}`}>
+                    {pin.label}
+                  </button>
+                )
+              })}
             </div>
           )
         })}
