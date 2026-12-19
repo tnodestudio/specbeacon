@@ -6,6 +6,8 @@
 //   design-studio tokens             regenerate design/generated from design/tokens.json
 //   design-studio typecheck          tsc over design/
 //   design-studio deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
+//   design-studio login              sign in to the hosted studio (https://studio.tnodes.com) in the browser
+//   design-studio publish [--project <id>] [--branch <name>]   build, then publish to your team there (only when you run it)
 //   design-studio mcp                the studio's MCP server (stdio) for agents, on this workspace's design/
 //   design-studio mcp --url <site>   the MCP server on a deployed studio (for developers; STUDIO_PASSWORD, STUDIO_USER in env)
 //   design-studio drift [--prd <path>] [--json]   specs whose PRD changed since they were written
@@ -17,7 +19,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { ROOT, findWorkspaceProject, resolveDep } from '../scripts/project.mjs'
+import { ROOT, findWorkspaceProject, outDir, resolveDep } from '../scripts/project.mjs'
 import { writeWorkspaceTsconfig } from '../scripts/typecheck.mjs'
 
 const [cmd, ...rest] = process.argv.slice(2)
@@ -35,6 +37,9 @@ const usage = `design-studio <command>
   typecheck        typecheck design/
   deploy           publish to Cloudflare Pages behind a password (logs in, creates the project and sets the password
                    when needed; project: "deploy" in design/studio.json, --project <name> to override)
+  login            sign in to the hosted studio, https://studio.tnodes.com, in the browser
+  publish          build, then publish to your team at the hosted studio (project: "publish" in design/studio.json,
+                   --project <id> to override; in CI, a project token in STUDIO_TOKEN)
   mcp              the studio's MCP server for agents (stdio), on this workspace's design/
   mcp --url <site> the MCP server on a deployed studio, for developers (password in STUDIO_PASSWORD; user name in
                    STUDIO_USER when the site gives each person their own)
@@ -45,6 +50,11 @@ const usage = `design-studio <command>
   update-rules     refresh the design rules in this workspace's AGENTS.md to this studio version (--dry-run to preview)
   update           pull the latest studio (git pull, npm install) and show what changed
   --version        the installed studio version`
+
+const stop = (e) => {
+  console.error(`\ndesign-studio ${cmd}: ${e.message}\n`)
+  process.exit(1)
+}
 
 if (!cmd || cmd === '-h' || cmd === '--help' || cmd === 'help') {
   console.log(usage)
@@ -58,13 +68,18 @@ if (cmd === 'update') {
   const r = spawnSync(process.execPath, [script('update.mjs')], { stdio: 'inherit', cwd: ROOT })
   process.exit(r.status ?? 1)
 }
+if (cmd === 'login') {
+  const { login } = await import('../scripts/account.mjs')
+  await login().catch(stop)
+  process.exit(0)
+}
 if (cmd === 'init') {
   // runs in the current directory
   const r = spawnSync(process.execPath, [script('init.mjs'), ...rest], { stdio: 'inherit', cwd: process.cwd() })
   process.exit(r.status ?? 1)
 }
 
-const known = ['dev', 'build', 'tokens', 'typecheck', 'deploy', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
+const known = ['dev', 'build', 'tokens', 'typecheck', 'deploy', 'publish', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
 if (!known.includes(cmd)) {
   console.error(`design-studio: unknown command "${cmd}".\n\n${usage}`)
   process.exit(1)
@@ -123,4 +138,11 @@ else if (cmd === 'deploy') {
   node(script('deploy.mjs'), ['preflight', ...rest], env)
   build()
   node(script('deploy.mjs'), ['upload', ...rest], env)
+} else if (cmd === 'publish') {
+  // sign-in, project and commit first (nothing is built when one is missing), then build, then upload
+  const { preparePublish, publish } = await import('../scripts/publish.mjs')
+  const plan = await preparePublish(dir, rest).catch(stop)
+  build()
+  process.env.STUDIO_PROJECT_DIR = dir // outDir() reads it
+  console.log(`\nPublished: ${await publish(plan, outDir()).catch(stop)}`)
 } else if (cmd === 'mcp') node(script('studio-mcp.mjs'), [], env)

@@ -24,7 +24,7 @@ design-studio dev             # http://localhost:5173
 `design-studio tokens`), an example Welcome / Home screen with a flow and a prototype, adds the design rules to the
 workspace's `AGENTS.md`, and registers the studio's MCP server for Claude Code, Kiro and opencode (restart the agent to load it;
 Claude Code asks once to approve it). Workspaces made before 0.8.0: run `design-studio setup-mcp` once. Leave `design-studio dev` running while you or an agent work; the canvas reloads when files
-change, `design/tokens.json` included (`dev` regenerates `design/generated/` on every save). A frame whose code throws shows the error in its place, and the rest of the studio keeps working; it is drawn again when its code changes. Other commands: `typecheck`, `build`, `deploy` (only when you run it), `mcp`, `update`, `--version`.
+change, `design/tokens.json` included (`dev` regenerates `design/generated/` on every save). A frame whose code throws shows the error in its place, and the rest of the studio keeps working; it is drawn again when its code changes. Other commands: `typecheck`, `build`, `login`, `publish` and `deploy` (only when you run them), `mcp`, `update`, `--version`.
 When asking an agent to start a project, give it the name: it asks when you do not.
 
 `init` options: `--title "Acme Inc"` (display title), `--prefix acme` (token names: `--acme-color-…`, Flutter
@@ -214,6 +214,28 @@ name a PRD only in their text are listed as "version not recorded".
 > Run check_specs and fill in what is missing, from the PRD only; list what the PRD does not answer as open points.
 
 ## 6. Share the studio
+
+### With your team, at the hosted studio
+
+```
+design-studio login      # once: signs in through the browser
+design-studio publish
+```
+
+This publishes the studio to https://studio.tnodes.com, where the members of your team open it and nobody else can.
+It only runs when you run it.
+
+Create the project on your team's page there first. Its page shows the line to add to `design/studio.json`:
+`"publish": "<project id>"` (or pass `--project <id>`).
+
+- Each version names the branch and commit it was built from. Publishing a commit again returns the version it already has.
+- With uncommitted changes anywhere in the repository the version is marked as a draft, and the command lists them.
+- **In CI** there is nobody to sign in: an owner creates a project token on the project's page. Store it as a secret
+  and give it to the command as `STUDIO_TOKEN`. When CI checks out a commit instead of a branch, the branch comes from
+  GitHub's or GitLab's environment; elsewhere pass `--branch <name>`.
+- Agents have the MCP tool `publish`, which does the same.
+
+### On your own Cloudflare account
 
 ```
 design-studio deploy

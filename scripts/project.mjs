@@ -50,13 +50,13 @@ export const pascal = (s) => words(s).map((w) => w[0].toUpperCase() + w.slice(1)
 export const TARGETS = ['react', 'nextjs', 'react-native', 'flutter', 'swift', 'email', 'hono']
 export const DEFAULT_TARGETS = ['react-native', 'flutter']
 
-/** Settings of the project: display title, token-name prefix (--<prefix>-color-...), Cloudflare Pages project, targets. */
+/** Settings of the project: display title, token-name prefix (--<prefix>-color-...), Cloudflare Pages project, project at the hosted studio, targets. */
 export function projectSettings(dir = projectDir()) {
   const s = read(join(dir, 'studio.json'))
   const name = process.env.STUDIO_PROJECT_DIR ? 'design' : activeProject()
   const prefix = s.prefix || name
   const targets = Array.isArray(s.targets) && s.targets.length ? s.targets.filter((t) => TARGETS.includes(t)) : DEFAULT_TARGETS
-  return { title: s.title || titleCase(name), prefix, dart: pascal(prefix), deploy: s.deploy || `${prefix}-design`, targets }
+  return { title: s.title || titleCase(name), prefix, dart: pascal(prefix), deploy: s.deploy || `${prefix}-design`, publish: s.publish, targets }
 }
 const ICON_TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' }
 /**

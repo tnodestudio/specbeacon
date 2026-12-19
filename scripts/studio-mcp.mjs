@@ -5,7 +5,7 @@
 // element of a frame (a logo, icon, illustration) rendered as PNG at 1x-4x or as SVG.
 //
 // Two modes:
-//   local   design-studio mcp                 in a workspace with design/ (designers and their agents); also `check`
+//   local   design-studio mcp                 in a workspace with design/ (designers and their agents); also `check`, `publish`
 //   remote  design-studio mcp --url <site>    a deployed studio (developers building the app); reads /spec/* and
 //                                             /f/<file>/<frame>.md, sends STUDIO_USER and STUDIO_PASSWORD as HTTP Basic auth
 // env: STUDIO_URL (the studio: dev server or deployed site), STUDIO_PASSWORD (deployed site's password: the shared one,
@@ -934,6 +934,20 @@ if (!REMOTE)
     async () =>
       new Promise((resolve) =>
         execFile(process.execPath, [join(STUDIO, 'scripts', 'typecheck.mjs')], { cwd: workspaceRoot(), timeout: 300000 }, (err, stdout, stderr) => resolve(err ? fail((stdout + stderr).trim().slice(0, 8000) || String(err)) : text('Typecheck passed.'))),
+      ),
+  )
+
+if (!REMOTE)
+  server.registerTool(
+    'publish',
+    {
+      description:
+        'Build the design and publish it to the team at the hosted studio (design-studio publish). Only when the user asks. Returns the address of the version. The user signs in once, with design-studio login in a terminal.',
+      inputSchema: {},
+    },
+    async () =>
+      new Promise((resolve) =>
+        execFile(process.execPath, [join(STUDIO, 'bin', 'design-studio.mjs'), 'publish'], { cwd: workspaceRoot(), timeout: 900000, maxBuffer: 2 ** 26 }, (err, stdout, stderr) => resolve(err ? fail((stdout + stderr).trim().slice(-8000) || String(err)) : text(stdout.trim().slice(-2000)))),
       ),
   )
 
