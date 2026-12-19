@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { createActivity, declarations } from '../scripts/activity.mjs'
+import { createActivity, createActivityLog, declarations } from '../scripts/activity.mjs'
 
 // a small design/ folder: two screens in one file sharing a button, their frame list, notes, data and a component index
 const FILES = {
@@ -222,4 +222,18 @@ test('helper-built ids: a helper body naming the end of the id and the title is 
   activity = createActivity(dir)
   table.push(['login-open-phone', 'Phone', 'deviceFrames'], ['login-open-tablet', 'Tablet', 'deviceFrames'])
   assert.deepEqual(helperEdit(LIST, "device('open', 'tablet')]", "device('open', 'tablet'), device('filled', 'phone')]"), ['login-open-phone', 'login-open-tablet'])
+})
+
+test('activity log: each event gets a distinct, increasing time; a page asks for the events after the last it saw', () => {
+  const log = createActivityLog(3)
+  const sent = ['a', 'b', 'c', 'd'].map((path) => log.add({ at: 0, path, kind: 'change', frames: [] }))
+  assert.ok(sent.every((e, i) => i === 0 || e.at > sent[i - 1].at))
+  // a page that saw nothing yet gets no old events, only the time to ask from next
+  const first = log.since(null)
+  assert.deepEqual(first.events, [])
+  assert.ok(first.now >= sent[3].at)
+  // the last 3 are kept
+  assert.deepEqual(log.since(0).events.map((e) => e.path), ['b', 'c', 'd'])
+  assert.deepEqual(log.since(sent[2].at).events.map((e) => e.path), ['d'])
+  assert.deepEqual(log.since(first.now).events, [])
 })

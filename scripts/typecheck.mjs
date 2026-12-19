@@ -1,8 +1,9 @@
 // Typechecks the project. In a workspace it first (re)writes design/tsconfig.json, which points @studio and the
-// dependencies at this install; the file holds absolute paths of this machine, so design/.gitignore lists it.
+// dependencies at this install; the file holds absolute paths of this machine, so design/.gitignore lists it. It is
+// written only when it changes: the dev server reloads the page on every write (Vite clears its cache).
 // Inside this repo it is plain `tsc --noEmit`.
 import { spawnSync } from 'node:child_process'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { MODULES, ROOT, projectDir, resolveDep } from './project.mjs'
@@ -30,7 +31,9 @@ export function writeWorkspaceTsconfig(dir = projectDir()) {
     include: ['.', join(ROOT, 'src', 'vite-env.d.ts')],
     exclude: ['generated', 'node_modules'],
   }
-  writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(config, null, 2) + '\n')
+  const file = join(dir, 'tsconfig.json')
+  const text = JSON.stringify(config, null, 2) + '\n'
+  if (!existsSync(file) || readFileSync(file, 'utf8') !== text) writeFileSync(file, text)
 }
 
 // run directly (not imported); pathToFileURL encodes spaces like import.meta.url does

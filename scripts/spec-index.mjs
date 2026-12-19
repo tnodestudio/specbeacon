@@ -7,9 +7,9 @@
 //   /spec/tokens/<file>     tokens.css, tailwind.css, tokens.ts, tokens.native.ts, tokens.dart, tokens.swift, tokens.email.json
 //   /f/<file>/<frame>.md    one frame's spec (already there: frame links)
 //   /spec/assets.json, /spec/assets/<name>   the asset files: images, fonts, audio (scripts/assets.mjs)
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assetNames, writeAssets } from './assets.mjs'
 import { frameHashes } from './frame-hash.mjs'
@@ -121,7 +121,12 @@ export async function frameList(project, origin = '', specs = createSpecs(ROOT, 
   let loaded = cache.get(dir)
   if (loaded === undefined) {
     loaded = await loadProjectFrames(dir).catch((e) => {
-      console.warn(`frames: could not run project.ts in Node (${String(e.message).split('\n')[0]}); scanning the source instead`)
+      // esbuild's message is "Build failed with 1 error:" and the errors after it: name the first (its file is a real
+      // path relative to the working folder)
+      const first = e.errors?.[0]
+      const at = first?.location ? `${relative(realpathSync(dir), resolve(first.location.file))}:${first.location.line}: ` : ''
+      const why = first ? `${at}${first.text}` : String(e.message).split('\n')[0]
+      console.warn(`frames: could not run project.ts in Node (${why}); scanning the source instead`)
       return null
     })
     cache.set(dir, loaded)
