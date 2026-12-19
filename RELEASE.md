@@ -4,6 +4,12 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.25.0 (2026-12-19)
+- Design-studio login and publish, for a team at the hosted studio
+  - **Needs action**: run design-studio update-rules to tell agents about publish.
+- Login names the part of the hosted studio it signs in to
+- Publish goes on when renewing the sign-in fails for a moment
+
 ## 0.24.2 (2026-12-19)
 - The MCP read tools are a module that a Worker can run too
 - Say which design tools only read, so agents need not ask before each call
