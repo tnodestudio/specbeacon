@@ -10,6 +10,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { stackLines } from './index-text.mjs'
+
+export { stackLines }
 
 /** The default library for each job, per target (names only: versions are looked up). */
 export const DEFAULT_STACK = {
@@ -150,11 +153,6 @@ export function applyChanges(dir, changes) {
     d.stack[c.target][c.job] = `${c.name}@${c.to}`
   }
   writeStudio(dir, d)
-}
-
-/** The stack as lines for agents ("react-native: framework expo@58.1.3, navigation @react-navigation/native@7.5.3"). */
-export function stackLines(stack, targets) {
-  return targets.filter((t) => stack[t]).map((t) => `${t}: ${Object.entries(stack[t]).map(([job, e]) => `${job} ${e}`).join(', ')}`)
 }
 
 // CLI: node scripts/stack.mjs <design dir> [--refresh] [--yes] [targets in use, comma-separated]
