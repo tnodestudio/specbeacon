@@ -11,15 +11,18 @@ import { projectSettings } from './project.mjs'
 
 const projectUrl = (id) => `${site()}/projects/${encodeURIComponent(id)}`
 
-/** The person's teams and projects. A sign-in from before this permission existed is made again. */
-async function teamsOf(open) {
+/**
+ * Makes a call, and once more after a new sign-in when the hosted studio refuses the one kept here: it has ended (401), or
+ * it is from before a permission existed (403).
+ */
+export async function signedInAgain(make, open) {
   try {
-    return (await call('GET', '/projects')).teams
+    return await make()
   } catch (e) {
     if (!e.needsLogin) throw e
-    console.log('Your sign-in on this computer may only publish. Sign in once more to see your projects.')
+    console.log(e.status === 403 ? 'Your sign-in on this computer may only publish. Sign in once more to see your projects.' : `${site()} no longer accepts the sign-in on this computer. Sign in once more.`)
     await login({ open })
-    return (await call('GET', '/projects')).teams
+    return make()
   }
 }
 
@@ -27,18 +30,20 @@ async function choose(ask, question, count) {
   for (;;) {
     const n = Number((await ask(`${question} [${count === 1 ? 1 : `1-${count}`}] `)) || (count === 1 ? 1 : NaN))
     if (Number.isInteger(n) && n >= 1 && n <= count) return n - 1
+    console.log(count === 1 ? 'Type 1, or press Enter.' : `Type a number from 1 to ${count}.`)
   }
 }
 
 /** Asks for the project to publish to, or creates it, and writes its id to design/studio.json. */
 export async function linkProject(dir, ask, open) {
-  const teams = await teamsOf(open)
+  const { teams } = await signedInAgain(() => call('GET', '/projects'), open)
   if (!teams.length) throw new Error(`you are in no team yet. Open the invite link that your team's owner sent you, or see ${site()}`)
   const choices = [
     ...teams.flatMap((team) => team.projects.map((p) => ({ ...p, says: `${p.name}, in ${team.name}` }))),
     ...teams.filter((t) => !t.full).map((team) => ({ team, says: `A new project in ${team.name}` })),
   ]
   const full = teams.filter((t) => t.full).map((t) => t.name)
+  if (!choices.length) throw new Error(`your teams have no project, and no room for a new one (${full.join(', ')}). See ${site()}`)
   console.log(`\nThis design has no project at ${site()} yet. Publish it to:\n${choices.map((c, i) => `  ${i + 1}. ${c.says}`).join('\n')}`)
   if (full.length) console.log(`  (${full.join(', ')}: no room for another project)`)
   let project = choices[await choose(ask, 'Which one?', choices.length)]
@@ -52,7 +57,14 @@ export async function linkProject(dir, ask, open) {
   const wasCommitted = git(workspace, 'ls-files', '--', file) && !changesIn(workspace, file).length
   writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), publish: project.id }, null, 2) + '\n')
   console.log(`Wrote "publish": "${project.id}" to design/studio.json.`)
-  if (wasCommitted && (await yes(ask, 'Commit that line? Without it this version is a draft, which nobody can approve.'))) commitOnly(workspace, `Publish the design to ${project.name}`, [file])
+  const message = `Publish the design to ${project.name}`
+  if (wasCommitted && (await yes(ask, 'Commit that line? Without it this version is a draft, which nobody can approve.'))) {
+    try {
+      commitOnly(workspace, message, [file])
+    } catch (e) {
+      throw new Error(`the project's id is in design/studio.json, but it is not committed. ${e.message}\nWhen that is solved, run:  git commit -m "${message}" -- "${file}"`)
+    }
+  }
   return project.id
 }
 
@@ -69,14 +81,18 @@ export function browse(dir, open = openBrowser) {
 }
 
 /**
- * The address of the studio that runs for this design on this computer, or null. It takes the next port when one is in use, and
- * one that has just started can be busy for seconds; a port without a server answers at once.
+ * The address of the studio that runs for this design on this computer, or null. It takes the next port when one is in use.
+ * The first to say so answers; a port without a server answers at once, and another app that never answers is given up after
+ * three seconds, which also leaves time for a studio that has just started.
  */
 export async function runningStudio(dir, port = 5173) {
   const urls = Array.from({ length: 5 }, (_, i) => `http://localhost:${Number(port) + i}`)
-  const asked = urls.map((url) => fetch(`${url}/__studio?${new URLSearchParams({ dir })}`, { signal: AbortSignal.timeout(10_000) }).catch(() => null))
-  const at = (await Promise.all(asked)).findIndex((res) => res?.status === 204)
-  return urls[at] ?? null
+  const asked = urls.map(async (url) => {
+    const res = await fetch(`${url}/__studio?${new URLSearchParams({ dir })}`, { signal: AbortSignal.timeout(3000) })
+    if (res.status !== 204) throw new Error(`${url} shows another design, or is another app`)
+    return url
+  })
+  return Promise.any(asked).catch(() => null)
 }
 
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -97,7 +113,7 @@ export async function status(dir) {
   const here = git(dirname(dir), 'rev-parse', '--verify', 'HEAD')
   return [
     ...lines,
-    `Newest version of ${v.branch}: ${v.commit.slice(0, 7)}${v.draft ? ' (draft)' : ''}, ${v.published_at ? new Date(v.published_at).toLocaleString() : ''}`,
+    `Newest version of ${v.branch}: ${[v.commit.slice(0, 7) + (v.draft ? ' (draft)' : ''), v.published_at && new Date(v.published_at).toLocaleString()].filter(Boolean).join(', ')}`,
     `  ${site()}/versions/${v.id}/`,
     `  ${v.approved} of ${count(v.screens, 'screen')} approved, ${count(v.open_comments, 'open comment')}`,
     ...(here && here !== v.commit ? [`Your last commit, ${here.slice(0, 7)}, is not published.`] : []),

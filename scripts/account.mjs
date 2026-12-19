@@ -121,7 +121,10 @@ async function callOnce(method, path, body) {
   const res = await fetch(`${site()}/api${path}`, { method, body, headers }).catch((e) => ({ status: 0, problem: e.cause?.message ?? e.message }))
   if (res.status >= 200 && res.status < 300) return res.status === 204 ? null : res.json()
   const said = res.problem ?? (await res.json().catch(() => ({}))).error ?? ''
-  throw Object.assign(new Error(`${site()} ${res.status ? `answered ${res.status}` : 'is not reachable'}${said && `: ${said}`}`), { status: res.status, needsLogin: Boolean(res.headers?.get('www-authenticate')?.includes('insufficient_scope')) })
+  // a sign-in that has ended (at the site, or by another sign-in) answers 401, one from before a permission existed 403;
+  // a project token in STUDIO_TOKEN is not renewed by signing in
+  const needsLogin = !process.env.STUDIO_TOKEN && (res.status === 401 || Boolean(res.headers?.get('www-authenticate')?.includes('insufficient_scope')))
+  throw Object.assign(new Error(`${site()} ${res.status ? `answered ${res.status}` : 'is not reachable'}${said && `: ${said}`}`), { status: res.status, needsLogin })
 }
 /** One call to the API, repeated when the network or the service fails for a moment, also while the token is renewed. */
 export async function call(method, path, body, pause = 1000) {

@@ -10,6 +10,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { ask, inTerminal, yes } from './ask.mjs'
 import { stackLines } from './index-text.mjs'
 
 export { stackLines }
@@ -175,11 +176,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   for (const c of changes) console.log(`  ${c.target.padEnd(13)} ${c.job.padEnd(16)} ${c.name}  ${c.from || '(new)'} -> ${c.to}`)
   let ok = rest.includes('--yes')
-  if (!ok && process.stdin.isTTY) {
-    const { createInterface } = await import('node:readline/promises')
-    const rl = createInterface({ input: process.stdin, output: process.stdout })
-    ok = /^y(es)?$/i.test((await rl.question('\nUpdate design/studio.json to these versions? [y/N] ')).trim())
-    rl.close()
+  if (!ok && inTerminal()) {
+    ok = await yes(ask, '\nUpdate design/studio.json to these versions?', false).catch(() => false)
   } else if (!ok) console.log('\nNot changed (no terminal): run with --yes to apply.')
   if (ok) {
     applyChanges(dir, changes)

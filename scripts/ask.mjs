@@ -17,11 +17,12 @@ export async function ask(question) {
   }
 }
 
-/** A yes or no question; Enter is yes. */
-export async function yes(ask, question) {
+/** A yes or no question; Enter gives `enter`, which is yes unless said. */
+export async function yes(ask, question, enter = true) {
   for (;;) {
-    const a = (await ask(`${question} [Y/n] `)).toLowerCase()
-    if (['', 'y', 'yes'].includes(a)) return true
+    const a = (await ask(`${question} ${enter ? '[Y/n]' : '[y/N]'} `)).toLowerCase()
+    if (a === '') return enter
+    if (['y', 'yes'].includes(a)) return true
     if (['n', 'no'].includes(a)) return false
   }
 }

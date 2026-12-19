@@ -233,7 +233,7 @@ It only runs when you run it.
 - `specbeacon login` signs in by itself, and `specbeacon logout` signs this computer out.
 
 - Each version names the branch and commit it was built from. Publishing a commit again returns the version it already has.
-- With uncommitted changes anywhere in the repository the version is marked as a draft, and the command lists them.
+- With uncommitted changes in `design/` the version is marked as a draft, and the command lists them. Changes elsewhere in the workspace (PRDs, notes) are not in the build and do not count.
 - **In CI** there is nobody to sign in: an owner creates a project token on the project's page. Store it as a secret
   and give it to the command as `STUDIO_TOKEN`, with the project's id in `design/studio.json`. When CI checks out a commit instead of a branch, the branch comes from
   GitHub's or GitLab's environment; elsewhere pass `--branch <name>`.

@@ -6,8 +6,13 @@
 //   specbeacon tokens                regenerate design/generated from design/tokens.json
 //   specbeacon typecheck             tsc over design/
 //   specbeacon deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
-//   specbeacon login                 sign in to the hosted studio (https://studio.tnodes.com) in the browser
-//   specbeacon publish [--project <id>] [--branch <name>]   build, then publish to your team there (only when you run it)
+//   specbeacon publish [--project <id>] [--branch <name>]   build, then publish to your team at the hosted studio,
+//                                    https://studio.tnodes.com (only when you run it; the first time, in a terminal, it
+//                                    signs in and lets you pick or create the project)
+//   specbeacon browse                open this design's project at the hosted studio
+//   specbeacon browse dev [--port N] open the studio on this computer, and run it if it is not running
+//   specbeacon status                who is signed in there, and the approvals and comments of this branch's newest version
+//   specbeacon login, logout         sign in to the hosted studio in the browser, or out of it
 //   specbeacon mcp                   the studio's MCP server (stdio) for agents, on this workspace's design/
 //   specbeacon mcp --url <site>      the MCP server on a deployed studio (for developers; STUDIO_PASSWORD, STUDIO_USER in env)
 //   specbeacon drift [--prd <path>] [--json]   specs whose PRD changed since they were written

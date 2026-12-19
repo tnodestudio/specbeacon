@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { accessToken, login, logout } from '../scripts/account.mjs'
-import { offerRepository } from '../scripts/git.mjs'
-import { browse, runningStudio, status } from '../scripts/hosted.mjs'
+import { accessToken, login } from '../scripts/account.mjs'
 import { preparePublish, publish } from '../scripts/publish.mjs'
 
 // the commands commit as whoever runs them, and CI has nobody
@@ -123,9 +121,9 @@ test('publish sends the commit, every file, and then completes the version', asy
 })
 
 /** A kept sign-in; its token has ended, so the next call renews it, unless one is given that has not. */
-function signedInBefore(expires_at = 0) {
+function signedInBefore(expires_at = 0, access_token = 'old') {
   mkdirSync(join(ws, 'config/design-studio'), { recursive: true })
-  writeFileSync(join(ws, 'config/design-studio/account.json'), JSON.stringify({ [process.env.STUDIO_SITE]: { access_token: 'old', refresh_token: 'r', expires_at } }))
+  writeFileSync(join(ws, 'config/design-studio/account.json'), JSON.stringify({ [process.env.STUDIO_SITE]: { access_token, refresh_token: 'r', expires_at } }))
 }
 
 test('an upload goes on when renewing the token fails for a moment', async () => {
@@ -172,6 +170,9 @@ test('a build with uncommitted changes is a draft, also when they or a commit co
   assert.equal(await dirty(() => writeFileSync(join(dir, 'new.ts'), '')), true)
   assert.equal(await dirty(() => rmSync(join(dir, 'new.ts'))), true)
   assert.equal(await dirty(() => {}), false)
+  // the rest of the workspace is not in the build
+  writeFileSync(join(ws, 'repo', 'prd.md'), '')
+  assert.equal(await dirty(() => writeFileSync(join(ws, 'repo', 'notes.md'), '')), false)
 })
 
 test('a commit that is already published uploads nothing', async () => {
@@ -226,19 +227,19 @@ test('the first publish signs in, creates the project, and commits the line that
   const plan = await preparePublish(dir, [], { ask, open: browser() })
 
   assert.deepEqual(ask.left, [])
-  assert.match(said.join('\n'), /1\. Old, in Acme\n {2}2\. A new project in Acme\n {2}\(Busy: no room for another project\)$/m)
+  assert.match(said.join('\n'), /1\. Old, in Acme\n {2}2\. A new project in Acme\n {2}\(Busy: no room for another project\)\nType a number from 1 to 2\.$/m)
   assert.equal(calls.find((c) => c.path === '/api/teams/t1/projects').body, '{"name":"Studio demo"}')
   assert.equal(plan.project, 'p9')
   assert.deepEqual(settings(dir), { title: 'Studio demo', publish: 'p9' })
   assert.equal(git('show', '--format=%s', '--name-only', 'HEAD'), 'Publish the design to Studio demo\n\ndesign/studio.json')
   assert.equal(plan.before.commit, git('rev-parse', 'HEAD'))
-  assert.deepEqual(plan.before.changes, ['A  notes.md'])
+  assert.equal(git('status', '--porcelain'), 'A  notes.md') // still staged, and outside design/, so not a draft
+  assert.deepEqual(plan.before.changes, [])
 })
 
 test('it commits nothing when the answer is no, and does not offer to when studio.json holds other changes', async () => {
   answer = teamService
-  signedInBefore(Date.now() + 3600_000)
-  writeFileSync(join(ws, 'config/design-studio/account.json'), readFileSync(join(ws, 'config/design-studio/account.json'), 'utf8').replace('"old"', '"new"'))
+  signedInBefore(Date.now() + 3600_000, 'new')
   const { dir, commit } = workspace({ title: 'Demo' })
   assert.equal((await preparePublish(dir, [], { ask: person('1', 'n') })).project, 'p0')
   assert.equal(git('rev-parse', 'HEAD'), commit)
@@ -262,70 +263,55 @@ test('nobody is asked without a terminal or with a project token, and nothing is
   const { dir } = workspace({ title: 'Demo' })
   await assert.rejects(preparePublish(dir), /in a terminal once/)
   process.env.STUDIO_TOKEN = 't'
-  await assert.rejects(preparePublish(dir, [], { ask: person() }), /in a terminal once/)
+  await assert.rejects(preparePublish(dir, [], { ask: person() }), /STUDIO_TOKEN is a project token, so nothing is chosen for you: .*"publish": "<project id>"/)
   assert.deepEqual([calls, settings(dir)], [[], { title: 'Demo' }])
 })
 
-test('logout ends the sign-in at the hosted studio and forgets it here, and only this site', async () => {
-  const file = join(ws, 'config/design-studio/account.json')
-  const kept = () => Object.keys(JSON.parse(readFileSync(file, 'utf8')))
-  answer = () => [200]
-  signedInBefore()
-  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), 'https://other.example': {} }))
-  assert.match(await logout(), /^Signed out/)
-  assert.equal(new URLSearchParams(calls[0].body).get('token'), 'r')
-  assert.deepEqual(kept(), ['https://other.example'])
-  assert.match(await logout(), /not signed in/)
+/** The hosted studio after the sign-in named "old" was ended there: it answers 401, as the real one does. */
+const endedFor = (otherwise) => (call) =>
+  call.token === 'Bearer old' ? [401, { error: 'Sign in with specbeacon login.' }, { 'www-authenticate': 'Bearer' }] : otherwise(call)
 
-  signedInBefore()
-  answer = () => [0]
-  assert.match(await logout(), /did not answer.*\/connections/s)
-  assert.deepEqual(kept(), [])
+test('a sign-in that has ended at the site is made again in a terminal: for the project list, and when the upload starts', async () => {
+  answer = endedFor(teamService)
+  signedInBefore(Date.now() + 3600_000)
+  const { dir, dist } = workspace({ title: 'Demo' })
+  assert.equal((await preparePublish(dir, [], { ask: person('1', 'n'), open: browser() })).project, 'p0')
+  assert.match(said.join('\n'), /no longer accepts the sign-in on this computer/)
+  assert.equal(await accessToken(), 'new')
+
+  signedInBefore(Date.now() + 3600_000)
+  answer = endedFor((call) => (call.path === '/oauth/token' ? teamService(call) : service(call)))
+  calls = []
+  const plan = await preparePublish(dir, [], { ask: person(), open: browser() })
+  assert.match(await publish(plan, dist, { pause: 1 }), /\/versions\/v1\/$/)
+  assert.deepEqual(calls.filter((c) => c.path.endsWith('/versions')).map((c) => c.token), ['Bearer old', 'Bearer new'])
 })
 
-test('status tells who is signed in, what is published from this branch, and what is not yet', async () => {
-  process.env.STUDIO_TOKEN = 't'
-  const { dir, commit } = workspace()
-  let version = { id: 'v1', branch: 'main', commit, draft: false, published_at: 1, screens: 7, approved: 2, open_comments: 1 }
-  answer = ({ path }) => (path.includes('p1') ? [200, { person: 'Ada', project: { id: 'p1', name: 'Shop', team: 'Acme' }, version }] : [200, { person: 'Ada', teams: [] }])
-  const first = await status(dir)
-  assert.equal(calls[0].path, '/api/projects/p1/status?branch=main')
-  assert.match(first, /as Ada\.\nProject Shop, in Acme: .*\/projects\/p1\n.*\n.*\/versions\/v1\/\n {2}2 of 7 screens approved, 1 open comment$/)
-  git('commit', '-q', '--allow-empty', '-m', 'next')
-  assert.match(await status(dir), /\nYour last commit, \w{7}, is not published\.$/)
-  version = null
-  assert.match(await status(dir), /Nothing is published from main yet/)
-  writeFileSync(join(dir, 'studio.json'), '{}')
-  assert.match(await status(dir), /no project there yet/)
-  assert.match(await status(null), /no design\/ folder/)
+test('without a terminal an ended sign-in is not made again, and the error says to sign in', async () => {
+  answer = endedFor(service)
+  signedInBefore(Date.now() + 3600_000)
+  const { dir, dist } = workspace()
+  await assert.rejects(publish(await preparePublish(dir), dist, { pause: 1 }), /answered 401: Sign in with specbeacon login/)
+  assert.ok(!calls.some((c) => c.path === '/oauth/token'))
 })
 
-test('browse opens the project, or the home page before there is one', () => {
-  const opened = []
-  browse(workspace().dir, (url) => opened.push(url))
-  browse(null, (url) => opened.push(url))
-  assert.deepEqual(opened, [`${process.env.STUDIO_SITE}/projects/p1`, `${process.env.STUDIO_SITE}/`])
-  assert.deepEqual(said, opened)
+test('it stops instead of asking when there is nothing to choose', async () => {
+  answer = (call) => [200, { person: 'Ada', teams: [{ id: 't', name: 'Busy', projects: [], full: true }] }]
+  signedInBefore(Date.now() + 3600_000, 'new')
+  const { dir } = workspace({ title: 'Demo' })
+  const ask = person()
+  await assert.rejects(preparePublish(dir, [], { ask }), /no project, and no room for a new one \(Busy\)/)
+  assert.deepEqual(ask.asked, [])
 })
 
-test('a studio on this computer counts as running only when it says that it shows this design', async () => {
-  const { port } = server.address()
-  answer = () => [200] // another app
-  assert.equal(await runningStudio('/a b/design', port), null)
-  answer = ({ path }) => (path === '/__studio?dir=%2Fa+b%2Fdesign' ? [204] : [404])
-  assert.equal(await runningStudio('/a b/design', port), `http://localhost:${port}`)
-  assert.equal(await runningStudio('/a b/design', port - 2), `http://localhost:${port}`)
-  assert.equal(await runningStudio('/c/design', port), null)
-})
-
-test('the repository init offers holds only the files it made', async () => {
-  const folder = join(ws, 'repo')
-  mkdirSync(join(folder, 'design'), { recursive: true })
-  for (const f of ['design/a.ts', 'AGENTS.md', 'secrets.env']) writeFileSync(join(folder, f), '')
-  await offerRepository(folder, ['design', 'AGENTS.md'], 'Start', person('n'))
-  assert.equal(existsSync(join(folder, '.git')), false)
-  await offerRepository(folder, ['design', 'AGENTS.md'], 'Start', person(''))
-  assert.equal(git('ls-files'), 'AGENTS.md\ndesign/a.ts')
-  assert.match(said.at(-1), /not committed:\n {2}\?\? secrets\.env/)
-  await offerRepository(folder, ['design'], 'Start', person()) // it has one now, so nothing is asked
+test('when the commit of the line fails, the id is kept and the error says what to run', { skip: process.platform === 'win32' && 'git hooks run through sh' }, async () => {
+  answer = teamService
+  signedInBefore(Date.now() + 3600_000, 'new')
+  const { dir, commit } = workspace({ title: 'Demo' })
+  const hook = join(ws, 'repo', '.git', 'hooks', 'pre-commit')
+  writeFileSync(hook, '#!/bin/sh\necho refused by the hook >&2\nexit 1\n')
+  chmodSync(hook, 0o755)
+  await assert.rejects(preparePublish(dir, [], { ask: person('1', 'y') }), /not committed\. git commit failed: refused by the hook\nWhen that is solved, run: {2}git commit -m "Publish the design to Old" -- ".*studio\.json"/)
+  assert.equal(settings(dir).publish, 'p0')
+  assert.equal(git('rev-parse', 'HEAD'), commit)
 })

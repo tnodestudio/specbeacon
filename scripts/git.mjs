@@ -35,5 +35,6 @@ export async function offerRepository(workspace, made, message, ask) {
     throw new Error(`the repository is there, but nothing is committed. ${e.message}\nWhen that is solved, run:  git commit -m "${message}"`)
   }
   const left = changesIn(workspace)
-  console.log(`Committed on ${branchOf(workspace)}.${left.length ? ` These files were here before, and are not committed:\n${listed(left)}\nWhile a file is neither committed nor ignored, a published version is a draft, which nobody can approve.` : ''}`)
+  // they are outside design/, so they do not make a published version a draft
+  console.log(`Committed on ${branchOf(workspace)}.${left.length ? ` These files were here before, and are not committed:\n${listed(left)}` : ''}`)
 }
