@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// specbeacon: install once (npm link in the studio repo), run in any workspace. design-studio is its old name: it stays
-// in package.json "bin", because the MCP configs of existing workspaces start it.
+// specbeacon: install once (npm link in the studio repo), run in any workspace.
 //   specbeacon init [name]           create design/ in this workspace
 //   specbeacon dev [--port N]        the studio on http://localhost:5173
 //   specbeacon build                 static site in .design-studio/dist

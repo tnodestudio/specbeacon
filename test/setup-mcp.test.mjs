@@ -21,10 +21,10 @@ test('a new workspace gets the server for Claude Code, Kiro and opencode', () =>
   assert.deepEqual(read('opencode.json').mcp.servers['design-studio'], opencodeEntry)
 })
 
-test('the package installs the command the configs start, and the old name that existing configs start', () => {
+// not design-studio too: another package has a command of that name, and npm does not install the two side by side then
+test('the package installs one command, the one the configs start', () => {
   const { bin } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-  assert.ok(bin[SERVER.command])
-  assert.equal(bin['design-studio'], bin[SERVER.command])
+  assert.deepEqual(Object.keys(bin), [SERVER.command])
 })
 
 test('opencode: other servers and settings are kept; a plain-JSON opencode.jsonc is used instead of a new file', () => {
