@@ -127,3 +127,99 @@ test('declarations: comments go with the next declaration; template lines at col
   assert.deepEqual(Object.fromEntries(exports), { a: 'a', default: 'b' })
   assert.match(prelude, /^import x from 'y'/)
 })
+
+// a frame list that builds its ids with helpers (`login-${id}`), as agents write them: the entries hold only the end
+// of the id and the title. The frames come as the project has them (scripts/load-frames.mjs): id, title, and the
+// module and top-level variable that hold them.
+const HELPERS = {
+  'screens/login/LogIn.tsx': `export function LogIn({ email = '', error = '', platform = 'web' }: { email?: string; error?: string; platform?: string }) {
+  return <form data-platform={platform}><input value={email} />{error && <p>{error}</p>}</form>
+}
+`,
+  'screens/login/data.ts': `export const email = 'ann@example.com'
+export const unused = 'nobody reads this'
+`,
+  'screens/login/frames.tsx': `import type { ReactNode } from 'react'
+import type { FrameDef } from '@studio/types'
+import { LogIn } from './LogIn'
+import { email } from './data'
+
+/** Makes the frames of one section. */
+const section = (name: string) => (id: string, title: string, render: () => ReactNode): FrameDef => ({ id: \`login-\${id}\`, title, page: 'Log In', section: name, render })
+const filled = () => <LogIn email={email} />
+const page = section('Page')
+const errors = section('Errors')
+
+export const logInFrames: FrameDef[] = [
+  page('open', 'As it opens', () => <LogIn />),
+  page('filled', 'Filled', () => filled()),
+  errors('wrong', 'Wrong password', () => (
+    <LogIn error="wrong" />
+  )),
+]
+
+/** One frame per platform: ids and titles made at run time. */
+export const platformFrames: FrameDef[] = ['ios', 'android'].map((p) => ({ id: \`login-\${p}\`, title: p.toUpperCase(), page: 'Log In', render: () => <LogIn platform={p} /> }))
+`,
+}
+const LIST = 'screens/login/frames.tsx'
+let table
+const helperFrames = () => table.map(([id, title, decl]) => ({ id, title, decl, source: file(LIST) }))
+const helperEdit = (f, from, to) => {
+  const src = readFileSync(file(f), 'utf8')
+  assert.ok(src.includes(from), `${f} has ${from}`)
+  writeFileSync(file(f), src.replace(from, to))
+  return activity.change(file(f), helperFrames).sort()
+}
+const withHelpers = () => {
+  for (const [f, src] of Object.entries(HELPERS)) {
+    mkdirSync(dirname(file(f)), { recursive: true })
+    writeFileSync(file(f), src)
+  }
+  table = [
+    ['login-open', 'As it opens', 'logInFrames'],
+    ['login-filled', 'Filled', 'logInFrames'],
+    ['login-wrong', 'Wrong password', 'logInFrames'],
+    ['login-ios', 'IOS', 'platformFrames'],
+    ['login-android', 'ANDROID', 'platformFrames'],
+  ]
+  activity = createActivity(dir)
+}
+
+test('helper-built ids: an entry is found by the end of its id and its title', () => {
+  withHelpers()
+  assert.deepEqual(helperEdit('screens/login/data.ts', 'ann@example.com', 'bea@example.com'), ['login-filled'])
+  assert.deepEqual(helperEdit(LIST, 'error="wrong"', 'error="wrong" key="w"'), ['login-wrong'])
+  assert.deepEqual(helperEdit('screens/login/data.ts', 'nobody reads this', 'still nobody'), [])
+})
+
+test('helper-built ids: a shared component reaches every frame, those made at run time too', () => {
+  withHelpers()
+  assert.deepEqual(helperEdit('screens/login/LogIn.tsx', '<form ', '<form noValidate '), ['login-android', 'login-filled', 'login-ios', 'login-open', 'login-wrong'])
+})
+
+test('helper-built ids: an entry that cannot be found is the declaration holding the frame', () => {
+  withHelpers()
+  assert.deepEqual(helperEdit(LIST, 'platform={p} />', 'platform={p} email="x" />'), ['login-android', 'login-ios'])
+})
+
+test('helper-built ids: a new entry is touched, and a renamed one', () => {
+  withHelpers()
+  table.push(['login-empty', 'Both fields empty', 'logInFrames'])
+  assert.deepEqual(helperEdit(LIST, '\n]\n', "\n  errors('empty', 'Both fields empty', () => <LogIn error=\"empty\" />),\n]\n"), ['login-empty'])
+  table[1][1] = 'Filled in'
+  assert.deepEqual(helperEdit(LIST, "'Filled'", "'Filled in'"), ['login-filled'])
+})
+
+test('helper-built ids: a helper body naming the end of the id and the title is not the entry', () => {
+  withHelpers()
+  // as in an email list: the helper makes one frame per device, its title chosen from the device
+  writeFileSync(
+    file(LIST),
+    readFileSync(file(LIST), 'utf8') +
+      "\nconst device = (id: string, d: string): FrameDef => ({ id: `login-${id}-${d}`, title: d === 'phone' ? 'Phone' : 'Tablet', render: () => <LogIn platform={d} /> })\n\nexport const deviceFrames: FrameDef[] = [device('open', 'phone'), device('open', 'tablet')]\n",
+  )
+  activity = createActivity(dir)
+  table.push(['login-open-phone', 'Phone', 'deviceFrames'], ['login-open-tablet', 'Tablet', 'deviceFrames'])
+  assert.deepEqual(helperEdit(LIST, "device('open', 'tablet')]", "device('open', 'tablet'), device('filled', 'phone')]"), ['login-open-phone', 'login-open-tablet'])
+})

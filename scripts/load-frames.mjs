@@ -2,13 +2,17 @@
 // bundled with esbuild and run in Node, including each file's lazy load(). Frames are not rendered. Used for section
 // links and the agents' index; when the project cannot run outside the browser, callers fall back to scanning the
 // source (scripts/frame-spec.mjs).
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+// Each frame also gets its origin: the module and top-level variable that held it first (the frame list it is written
+// in, even when a helper made its id), for the dev server's activity stream (scripts/activity.mjs).
+import { randomUUID } from 'node:crypto'
+import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, sep } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { MODULES, ROOT } from './project.mjs'
 
-const ENTRY = `import project from '@project/project'
+const ENTRY = `import { held } from 'studio:held'
+import project from '@project/project'
 // the screen component a frame renders: render() only creates the element (nothing is drawn); wrappers (divs,
 // fragments, providers) are looked through for the first component
 const componentOf = (render) => {
@@ -38,7 +42,7 @@ export default async function frames() {
     const list = f.load ? await f.load() : f.frames
     for (const fr of list) {
       if (fr.linkedFrom) continue
-      out.push({ file: f.id, id: fr.id, title: fr.title, page: fr.page, section: fr.section, group: fr.group, notes: typeof fr.notes === 'string' ? fr.notes : undefined, component: componentOf(fr.render) })
+      out.push({ file: f.id, id: fr.id, title: fr.title, page: fr.page, section: fr.section, group: fr.group, notes: typeof fr.notes === 'string' ? fr.notes : undefined, component: componentOf(fr.render), origin: held.get(fr) })
     }
   }
   return { name: project.name, parents: project.parents ?? {}, files: project.files.map((f) => ({ id: f.id, name: f.name, parent: f.parent, kind: f.kind, platform: f.platform, targets: f.targets })), frames: out }
@@ -49,16 +53,41 @@ export default async function frames() {
 // in any case, and tif / tiff
 const ASSET = /\.(apng|bmp|png|jpe?g|jfif|pjpeg|pjp|gif|svg|ico|webp|avif|cur|jxl|tiff?|mp4|webm|ogg|mp3|wav|flac|aac|opus|mov|m4a|vtt|woff2?|eot|ttf|otf|webmanifest|pdf|txt)$/i
 
+// frame object -> { path, decl }. Modules run before the modules importing them, so the first top-level variable
+// holding a frame is in the module that made it, not in the lists that gather it (screens/frames.tsx, project.ts).
+const HELD = (key) => `export const held = new WeakMap()
+globalThis[${JSON.stringify(key)}] = (path, vars) => {
+  for (const [decl, v] of Object.entries(vars))
+    if (Array.isArray(v)) for (const fr of v) if (fr && typeof fr === 'object' && typeof fr.id === 'string' && !held.has(fr)) held.set(fr, { path, decl })
+}
+`
+// top-level variables of a module (`const enum` has no value)
+const TOP = /^(?:export\s+)?(?:const|let|var)\s+(?!enum\b)([A-Za-z_$][\w$]*)/gm
+/** The line added to a project module: its top-level variables, handed to the registry once the module has run. */
+const holdLine = (key, path, src) => {
+  const names = [...new Set([...src.matchAll(TOP)].map((m) => m[1]))]
+  if (!names.length) return ''
+  return `\n;globalThis[${JSON.stringify(key)}]?.(${JSON.stringify(path)}, { ${names.map((n) => `${JSON.stringify(n)}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(', ')} })\n`
+}
+
 /**
  * Vite-only syntax made harmless for Node: ?raw / ?url imports, import.meta.glob (import.meta.env is runProject's
  * define, so it is replaced in code only, never in a string). Optional hooks:
  * `asset(path)` is what an imported file (?url, an image, a font) stands for, else an empty string; `css(path)` is
  * called for each imported stylesheet and returns the JS that stands for it; `source(text, path)` rewrites a project
- * source file first.
+ * source file first. With `key`, the entry can import 'studio:held' and modules of the design folder report their
+ * top-level variables to that registry (origins).
  */
-const viteShims = (dir, { asset, css, source } = {}) => ({
+const viteShims = (dir, { asset, css, source, key } = {}) => ({
   name: 'vite-shims',
   setup(build) {
+    // esbuild gives real paths: origins are given under `dir` as the caller wrote it (macOS: /var is /private/var)
+    const real = key ? realpathSync(dir) : dir
+    const own = (p) => (!key ? null : p.startsWith(real + sep) ? join(dir, relative(real, p)) : p.startsWith(dir + sep) ? p : null)
+    if (key) {
+      build.onResolve({ filter: /^studio:held$/ }, () => ({ path: 'held', namespace: 'studio-held' }))
+      build.onLoad({ filter: /.*/, namespace: 'studio-held' }, () => ({ contents: HELD(key), loader: 'js' }))
+    }
     build.onResolve({ filter: /\?(raw|url|inline)$/ }, (a) => {
       const [p, q] = a.path.split('?')
       const base = p.startsWith('@project/') ? join(dir, p.slice(9)) : p.startsWith('@studio/') ? join(ROOT, 'src', p.slice(8)) : join(a.resolveDir, p)
@@ -73,10 +102,14 @@ const viteShims = (dir, { asset, css, source } = {}) => ({
       if (a.path.includes('node_modules')) return undefined
       const text = readFileSync(a.path, 'utf8')
       const src = source ? source(text, a.path) : text
-      if (src === text && !src.includes('import.meta.glob')) return undefined
+      const path = own(a.path)
+      const shim = src !== text || src.includes('import.meta.glob')
+      if (!shim && !path) return undefined
+      const code = src.replace(/import\.meta\.glob(?:<[^>]*>)?\(/g, '((..._a) => ({}))(')
       return {
-        contents: src.replace(/import\.meta\.glob(?:<[^>]*>)?\(/g, '((..._a) => ({}))('),
-        loader: a.path.endsWith('x') ? (a.path.endsWith('.jsx') ? 'jsx' : 'tsx') : 'ts',
+        contents: path ? code + holdLine(key, path, src) : code,
+        // own .js / .mjs files that need no shim keep esbuild's js loader
+        loader: a.path.endsWith('x') ? (a.path.endsWith('.jsx') ? 'jsx' : 'tsx') : !shim && /\.[cm]?js$/.test(a.path) ? 'js' : 'ts',
         resolveDir: dirname(a.path),
       }
     })
@@ -117,14 +150,17 @@ function withBrowserGlobals(fn) {
   })
 }
 
-/** { name, files, frames } of the project in `dir`, or throws (callers fall back). */
-export const loadProjectFrames = (dir) => runProject(dir, ENTRY)
+/** { name, files, frames } of the project in `dir` (each frame with its `origin` when known), or throws (callers fall back). */
+export const loadProjectFrames = (dir) => runProject(dir, ENTRY, { origins: true })
 
 /**
  * Bundles `entry` (TSX that imports '@project/project') with the project and returns what its default export
- * resolves to. `opts` takes viteShims' hooks, and `metafile(meta)` receives esbuild's metafile (the import graph).
+ * resolves to. `opts` takes viteShims' hooks, and `metafile(meta)` receives esbuild's metafile (the import graph);
+ * `origins` gives the entry the 'studio:held' registry of the modules and top-level variables holding each frame.
  */
 export async function runProject(dir, entry, opts) {
+  // one registry per run: runs at the same time keep their own
+  const key = opts?.origins ? `__studioHeld_${randomUUID()}` : undefined
   const { build } = await import(pathToFileURL(join(MODULES, 'esbuild', 'lib', 'main.js')).href).then((m) => m.default ?? m)
   const out = await build({
     stdin: { contents: entry, resolveDir: dir, loader: 'tsx' },
@@ -138,7 +174,7 @@ export async function runProject(dir, entry, opts) {
     logLevel: 'silent',
     alias: { '@studio': join(ROOT, 'src'), '@project': dir },
     nodePaths: [MODULES],
-    plugins: [viteShims(dir, opts), studioDeps()],
+    plugins: [viteShims(dir, { ...opts, key }), studioDeps()],
     loader: { '.md': 'text', '.css': 'empty', '.png': 'empty', '.jpg': 'empty', '.jpeg': 'empty', '.gif': 'empty', '.webp': 'empty', '.svg': 'empty', '.woff': 'empty', '.woff2': 'empty', '.json': 'json' },
     define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': JSON.stringify({ DEV: false, PROD: true, MODE: 'production', BASE_URL: '/' }) },
     metafile: !!opts?.metafile,
@@ -149,6 +185,7 @@ export async function runProject(dir, entry, opts) {
   try {
     return await withBrowserGlobals(async () => (await import(pathToFileURL(tmp).href)).default())
   } finally {
+    if (key) delete globalThis[key]
     rmSync(tmp, { force: true })
   }
 }

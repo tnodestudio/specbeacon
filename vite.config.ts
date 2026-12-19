@@ -233,28 +233,33 @@ function liveActivity(): Plugin {
     configureServer(server) {
       const activity = createActivity(dir)
       const specs = createSpecs(__dirname, project)
-      // frames as the canvas has them (studio file, page), read again after edits; the source scan fills in meanwhile
+      // frames as the canvas has them (studio file, page) and where each is written (origins: the frame list a helper
+      // made it in), read again before each edit is matched; the last good ones stay while the project does not run
       let exact = new Map<string, ActivityFrame>()
-      let later: ReturnType<typeof setTimeout> | undefined
-      const reread = () => {
+      let origins: Record<string, { path: string; decl: string }> = {}
+      const reread = async () => {
         invalidateFrames()
-        frameList(project, '', specs).then(
-          (l) => (exact = new Map(l.frames.map((f) => [f.id, { id: f.id, file: f.file, title: f.title, page: f.page, section: f.section, group: f.group }]))),
-          () => {},
-        )
+        const l = await frameList(project, '', specs).catch(() => null)
+        if (!l?.exact) return
+        exact = new Map(l.frames.map((f) => [f.id, { id: f.id, file: f.file, title: f.title, page: f.page, section: f.section, group: f.group }]))
+        origins = l.origins
       }
-      reread()
+      void reread()
       server.watcher.add(dir)
       const skip = [path.join(dir, 'generated') + path.sep, path.join(dir, 'tokens.json')]
-      server.watcher.on('all', (event, changed) => {
-        const file = path.resolve(changed)
-        if (event !== 'add' && event !== 'change' && event !== 'unlink') return
-        if (!file.startsWith(dir + path.sep) || skip.some((s) => file.startsWith(s)) || !/\.(tsx?|jsx?|mjs|md|json|css|svg|png|jpe?g|webp|gif)$/i.test(file)) return
+      const tell = async (kind: 'add' | 'change' | 'unlink', file: string) => {
         specs.invalidate()
+        await reread()
         let scanned: ReturnType<typeof specs.allFrames> = []
         let ids: string[] = []
         try {
-          ids = activity.change(file, () => (scanned = specs.allFrames()).map((f) => ({ id: f.id, source: f.file })))
+          ids = activity.change(file, () => {
+            scanned = specs.allFrames()
+            // a literal entry (the scan) is found by its id; the origins find the frames helpers made
+            const list = new Map<string, { id: string; source: string; title?: string; decl?: string }>(scanned.map((f) => [f.id, { id: f.id, source: f.file, title: f.title, decl: origins[f.id]?.path === f.file ? origins[f.id].decl : undefined }]))
+            for (const [id, o] of Object.entries(origins)) if (!list.has(id)) list.set(id, { id, source: o.path, title: exact.get(id)?.title, decl: o.decl })
+            return [...list.values()]
+          })
         } catch (e) {
           server.config.logger.warn(`activity: ${(e as Error).message}`, { timestamp: true })
         }
@@ -264,9 +269,15 @@ function liveActivity(): Plugin {
           const s = scanned.find((f) => f.id === id)
           return exact.get(id) ?? { id, file: s ? (fileOf.get(s.file) ?? fileIdFor(__dirname, project, s.file, id, s.list)) : undefined, title: s?.title ?? id, page: s?.page, section: s?.section, group: s?.group }
         })
-        server.ws.send({ type: 'custom', event: 'studio:activity', data: { at: Date.now(), path: path.relative(workspaceRoot(), file), kind: event, frames } satisfies ActivityEvent })
-        clearTimeout(later)
-        later = setTimeout(reread, 1500)
+        server.ws.send({ type: 'custom', event: 'studio:activity', data: { at: Date.now(), path: path.relative(workspaceRoot(), file), kind, frames } satisfies ActivityEvent })
+      }
+      // one edit at a time, in the order they came
+      let queue = Promise.resolve()
+      server.watcher.on('all', (event, changed) => {
+        const file = path.resolve(changed)
+        if (event !== 'add' && event !== 'change' && event !== 'unlink') return
+        if (!file.startsWith(dir + path.sep) || skip.some((s) => file.startsWith(s)) || !/\.(tsx?|jsx?|mjs|md|json|css|svg|png|jpe?g|webp|gif)$/i.test(file)) return
+        queue = queue.then(() => tell(event, file)).catch((e) => server.config.logger.warn(`activity: ${(e as Error).message}`, { timestamp: true }))
       })
     },
   }

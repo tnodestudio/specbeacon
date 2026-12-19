@@ -111,7 +111,8 @@ export const invalidateFrames = () => cache.clear()
 
 /**
  * Frames with their studio file, page, section and link, and their notes by id. Exact (the project run in Node,
- * scripts/load-frames.mjs) when possible, else scanned from the source. `source` comes from the scan.
+ * scripts/load-frames.mjs) when possible, else scanned from the source. `source` comes from the scan; `origins` (exact
+ * only) gives each frame's module and top-level variable.
  */
 export async function frameList(project, origin = '', specs = createSpecs(ROOT, project)) {
   const dir = projectDir(project)
@@ -133,7 +134,9 @@ export async function frameList(project, origin = '', specs = createSpecs(ROOT, 
   const components = Object.fromEntries(raw.filter((f) => f.component).map((f) => [f.id, f.component]))
   // files carry the main files' targets for targetsOf
   const files = loaded?.files ? Object.assign([...loaded.files], { parents: loaded.parents ?? {} }) : undefined
-  return { frames, notes, components, files, exact: !!loaded }
+  // where each frame is written (absolute paths): for the dev server's activity stream, never published
+  const origins = Object.fromEntries((loaded?.frames ?? []).filter((f) => f.origin).map((f) => [f.id, f.origin]))
+  return { frames, notes, components, files, origins, exact: !!loaded }
 }
 
 /** Section markdown straight from the project (dev server, MCP local mode). Null when the section has no frames. */
