@@ -286,8 +286,21 @@ function installDeps(): Plugin {
   }
 }
 
+/** Dev server: says whether this studio runs for the design folder asked about (`specbeacon browse dev`). */
+function whichDesign(): Plugin {
+  return {
+    name: 'which-design',
+    configureServer(server) {
+      server.middlewares.use('/__studio', (req, res) => {
+        res.statusCode = new URLSearchParams(req.url?.split('?')[1]).get('dir') === dir ? 204 : 404
+        res.end()
+      })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [installDeps(), react(), studioIcon(), liveTokens(), liveActivity(), frameLinks()],
+  plugins: [installDeps(), react(), whichDesign(), studioIcon(), liveTokens(), liveActivity(), frameLinks()],
   resolve: {
     alias: {
       '@project': dir,

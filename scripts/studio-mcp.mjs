@@ -662,7 +662,7 @@ if (!REMOTE)
     'publish',
     {
       description:
-        'Build the design and publish it to the team at the hosted studio (specbeacon publish). Only when the user asks. Returns the address of the version. The user signs in once, with specbeacon login in a terminal.',
+        'Build the design and publish it to the team at the hosted studio (specbeacon publish). Only when the user asks. Returns the address of the version. The first time the user runs specbeacon publish in a terminal, to sign in and choose the project.',
       inputSchema: {},
     },
     async () =>

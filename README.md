@@ -37,7 +37,10 @@ design rules to the workspace's `AGENTS.md`, and registers the studio's MCP serv
 | `specbeacon typecheck` | Checks the project |
 | `specbeacon build` | Static site in `.design-studio/dist` |
 | `specbeacon deploy` | Publishes to Cloudflare Pages behind a password, with your Cloudflare login; creates the project and sets the password when needed (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
-| `specbeacon login`, `publish` | Publishes to your team at the hosted studio, https://studio.tnodes.com; nobody outside the team can open it (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
+| `specbeacon publish` | Publishes to your team at the hosted studio, https://studio.tnodes.com; nobody outside the team can open it. The first time it signs you in and lets you pick or create the project (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
+| `specbeacon browse`, `browse dev` | Opens the project at the hosted studio, or the studio on this computer, which it runs if it is not running |
+| `specbeacon status` | Who is signed in to the hosted studio, and how many screens of this branch's newest version are approved |
+| `specbeacon login`, `logout` | Signs in to the hosted studio in the browser, or out of it |
 | `specbeacon mcp` | The MCP server for the BA's and designer's agent, on this workspace: reads the design and writes specs (`get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`) |
 | `specbeacon setup-mcp` | Registers that server in the workspace (Claude Code, Kiro, opencode); `init` already does it. Run it in workspaces made before 0.8.0, and with `--force` in ones made before 0.27.0, whose configs start the command by its old name, `design-studio` |
 | `specbeacon drift` | Specs whose PRD changed since they were written (`--prd <path>` for one PRD, `--json` for agents). Specs record their PRD with the MCP tool `set_spec_source` |

@@ -10,7 +10,8 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { createInterface } from 'node:readline/promises'
+import { ask, inTerminal } from './ask.mjs'
+import { offerRepository } from './git.mjs'
 import { DEFAULT_TARGETS, ROOT, TARGETS } from './project.mjs'
 import { writeWorkspaceTsconfig } from './typecheck.mjs'
 import { setupMcp } from './setup-mcp.mjs'
@@ -51,14 +52,7 @@ if (!name) {
     console.error(`\nspecbeacon init: the project needs a name, and none was given.\nAsk the user what the project should be called, then run:  specbeacon init <name>\n`)
     process.exit(2)
   }
-  const rl = createInterface({ input: process.stdin, output: process.stdout })
-  try {
-    name = (await rl.question('What is the project called? ')).trim()
-  } catch {
-    fail('cancelled. Nothing was created.')
-  } finally {
-    rl.close()
-  }
+  name = await ask('What is the project called? ').catch(() => fail('cancelled. Nothing was created.'))
   if (!name) fail('no name given.')
 }
 const words = name.split(/[^a-zA-Z0-9]+/).filter(Boolean)
@@ -71,6 +65,9 @@ const targets = (opt('targets') ?? DEFAULT_TARGETS.join(',')).split(',').map((t)
 const unknown = targets.filter((t) => !TARGETS.includes(t))
 if (unknown.length || !targets.length) fail(`unknown target ${unknown.join(', ') || '(none)'}: use ${TARGETS.join(', ')}.`)
 if (!/^[a-z][a-z0-9-]*$/.test(prefix)) fail(`the token prefix "${prefix}" must be lowercase letters, digits and hyphens, starting with a letter.`)
+
+// what this command may write, so that a first commit holds only the files it made
+const mine = ['design', 'AGENTS.md', '.gitignore', '.mcp.json', '.kiro/settings/mcp.json', 'opencode.json'].filter((f) => !existsSync(join(workspace, f)))
 
 const template = join(ROOT, 'templates', 'project')
 if (!existsSync(template)) fail('templates/project is missing from the studio install.')
@@ -135,8 +132,14 @@ Next:
   3. build screens in design/screens, frames in screens/frames.tsx, flows in flows.ts, prototypes in prototypes/
   4. delete the example (screens/Example.*) once the first real screen is in
   5. specbeacon typecheck
+  6. commit design/, then specbeacon publish   your team opens it at https://studio.tnodes.com; specbeacon browse opens it for you
   Agents: restart them to load the studio's MCP tools (Claude Code asks once to approve the project's server).
 
 Sample prompts to give your agent (more in design/README.md):
 ${samples}
 `)
+
+if (inTerminal()) {
+  const made = mine.filter((f) => existsSync(join(workspace, f)))
+  await offerRepository(workspace, made, `Start the design of ${title}`, ask).catch((e) => fail(e.message))
+}
