@@ -4,6 +4,10 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.28.0 (2026-12-19)
+- The package no longer installs a design-studio command
+  - **Needs action**: in workspaces made with specbeacon before 0.27.0, run specbeacon setup-mcp --force, because their MCP configs start design-studio. Then restart the agent.
+
 ## 0.27.0 (2026-12-19)
 - The command is specbeacon; design-studio still works
   - **Needs action**: run specbeacon update-rules in each workspace so agents use the new name. In a clone of the studio, run npm link once first.
