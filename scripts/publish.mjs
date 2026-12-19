@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
-import { accessToken, site } from './account.mjs'
+import { accessToken, passing, site } from './account.mjs'
 import { projectSettings } from './project.mjs'
 
 const AT_ONCE = 8
@@ -19,18 +19,22 @@ const gitState = (workspace) => ({
   changes: git(workspace, 'status', '--porcelain').split('\n').filter(Boolean),
 })
 
-/** One call to the API, repeated when the network or the service fails for a moment. */
+async function callOnce(method, path, body) {
+  const headers = { Authorization: `Bearer ${await accessToken()}` }
+  const res = await fetch(`${site()}/api${path}`, { method, body, headers }).catch((e) => ({ status: 0, problem: e.cause?.message ?? e.message }))
+  if (res.status >= 200 && res.status < 300) return res.status === 204 ? null : res.json()
+  const said = res.problem ?? (await res.json().catch(() => ({}))).error ?? ''
+  throw Object.assign(new Error(`${site()} ${res.status ? `answered ${res.status}` : 'is not reachable'}${said && `: ${said}`}`), { status: res.status })
+}
+/** One call to the API, repeated when the network or the service fails for a moment, also while the token is renewed. */
 async function call(method, path, body, pause = 1000) {
   for (let attempt = 1; ; attempt++) {
-    const headers = { Authorization: `Bearer ${await accessToken()}` }
-    const res = await fetch(`${site()}/api${path}`, { method, body, headers }).catch((e) => ({ status: 0, problem: e.cause?.message ?? e.message }))
-    if (res.status >= 200 && res.status < 300) return res.status === 204 ? null : res.json()
-    if (attempt < 4 && (res.status === 0 || res.status === 429 || res.status >= 500)) {
+    try {
+      return await callOnce(method, path, body)
+    } catch (e) {
+      if (attempt === 4 || !passing(e.status)) throw e
       await new Promise((resolve) => setTimeout(resolve, pause * 2 ** (attempt - 1)))
-      continue
     }
-    const said = res.problem ?? (await res.json().catch(() => ({}))).error ?? ''
-    throw Object.assign(new Error(`${site()} ${res.status ? `answered ${res.status}` : 'is not reachable'}${said && `: ${said}`}`), { status: res.status })
   }
 }
 

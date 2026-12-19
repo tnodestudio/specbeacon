@@ -23,6 +23,7 @@ beforeEach(async () => {
     const call = { method: req.method, path: req.url, token: req.headers.authorization, body: Buffer.concat(chunks).toString() }
     calls.push(call)
     const [status, json] = answer(call)
+    if (!status) return req.socket.destroy() // the network fails
     res.writeHead(status, { 'content-type': 'application/json' }).end(json && JSON.stringify(json))
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -111,6 +112,41 @@ test('publish sends the commit, every file, and then completes the version', asy
   assert.deepEqual([...new Set(puts.map((c) => decodeURIComponent(c.path)))].sort(), Object.keys(sizes).map((p) => `/api/versions/v1/files/${p}`).sort())
   assert.equal(calls.at(-1).path, '/api/versions/v1/complete')
   assert.ok(calls.every((c) => c.token === 'Bearer t'))
+})
+
+/** A sign-in whose token has ended, so the next call renews it. */
+function signedInBefore() {
+  mkdirSync(join(ws, 'config/design-studio'), { recursive: true })
+  writeFileSync(join(ws, 'config/design-studio/account.json'), JSON.stringify({ [process.env.STUDIO_SITE]: { access_token: 'old', refresh_token: 'r', expires_at: 0 } }))
+}
+
+test('an upload goes on when renewing the token fails for a moment', async () => {
+  const { dir, dist } = workspace()
+  process.env.STUDIO_TOKEN = 't'
+  const plan = await preparePublish(dir)
+  delete process.env.STUDIO_TOKEN
+  signedInBefore()
+  const renewals = [[0], [429], [503], [200, { access_token: 'new', refresh_token: 'r2', expires_in: 3600 }]]
+  answer = (call) => (call.path === '/oauth/token' ? renewals.shift() : service(call))
+  assert.match(await publish(plan, dist, { pause: 1 }), /\/versions\/v1\/$/)
+  assert.deepEqual(renewals, [])
+  assert.ok(calls.filter((c) => c.path.startsWith('/api/')).every((c) => c.token === 'Bearer new'))
+})
+
+test('only a refused renewal says that nobody is signed in, and it is not repeated', async () => {
+  signedInBefore()
+  answer = () => [429]
+  await assert.rejects(accessToken(), /answered 429/)
+  answer = () => [0]
+  await assert.rejects(accessToken(), /is not reachable/)
+  const { dir, dist } = workspace()
+  process.env.STUDIO_TOKEN = 't'
+  const plan = await preparePublish(dir)
+  delete process.env.STUDIO_TOKEN
+  calls = []
+  answer = () => [400, { error: 'invalid_grant' }]
+  await assert.rejects(publish(plan, dist, { pause: 1 }), /not signed in/)
+  assert.equal(calls.length, 1)
 })
 
 test('a build with uncommitted changes is a draft, also when they or a commit come during the build', async () => {

@@ -24,9 +24,13 @@ function save(account) {
   return account
 }
 
+/** Whether a call with this status can work when it is made again: no answer (0), too many calls, or a fault of the service. */
+export const passing = (status) => status === 0 || status === 429 || status >= 500
+
+/** New tokens, or null when the hosted studio refuses. A failure that can pass is an error with its `status`. */
 async function askForTokens(fields) {
-  const res = await fetch(`${site()}/oauth/token`, { method: 'POST', body: new URLSearchParams({ client_id: CLIENT, ...fields }) })
-  if (res.status >= 500) throw new Error(`${site()} answered ${res.status}. Try again in a minute.`)
+  const res = await fetch(`${site()}/oauth/token`, { method: 'POST', body: new URLSearchParams({ client_id: CLIENT, ...fields }) }).catch((e) => ({ status: 0, problem: e.cause?.message ?? e.message }))
+  if (passing(res.status)) throw Object.assign(new Error(`${site()} ${res.status ? `answered ${res.status}` : `is not reachable: ${res.problem}`}. Try again in a minute.`), { status: res.status })
   if (!res.ok) return null
   const t = await res.json()
   return save({ access_token: t.access_token, refresh_token: t.refresh_token, expires_at: Date.now() + t.expires_in * 1000 })

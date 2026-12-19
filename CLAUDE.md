@@ -78,6 +78,8 @@ specbeacon/
 | `PROJECT` | `scripts/project.mjs` | Which `projects/<name>` to run inside this repo |
 | `STUDIO_URL`, `STUDIO_PASSWORD`, `STUDIO_USER` | MCP server, smoke scripts | Studio to read (default the dev server) and its HTTP Basic credentials |
 | `STUDIO_PASSWORD`, `STUDIO_USERS` (Pages secrets) | `functions/_middleware.ts` | Shared password and/or JSON map of user to password; malformed `STUDIO_USERS` returns 503 |
+| `STUDIO_TOKEN` | `scripts/account.mjs` | Project token for `design-studio publish` in CI, in place of `design-studio login` |
+| `STUDIO_SITE` | `scripts/account.mjs`, `scripts/publish.mjs` | Another copy of the hosted studio for `login` and `publish` (default https://studio.tnodes.com) |
 
 ## Code Style
 
