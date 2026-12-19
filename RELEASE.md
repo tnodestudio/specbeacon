@@ -4,6 +4,10 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.26.0 (2026-12-19)
+- Comment pins from the page around the studio, and the place a person clicks
+- Comment pins no longer restyle a design's own "pin" class
+
 ## 0.25.0 (2026-12-19)
 - Design-studio login and publish, for a team at the hosted studio
   - **Needs action**: run design-studio update-rules to tell agents about publish.
