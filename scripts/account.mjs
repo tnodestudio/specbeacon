@@ -78,6 +78,7 @@ export async function login({ open = openBrowser } = {}) {
       client_id: CLIENT,
       redirect_uri: back,
       scope: 'publish',
+      resource: `${site()}/api`, // the hosted studio also signs agents in, to other parts of it
       state,
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
       code_challenge_method: 'S256',

@@ -72,6 +72,7 @@ test('login takes the code only from the hosted studio, and renews the token onc
     open: async (address) => {
       const asked = new URL(address).searchParams
       challenge = asked.get('code_challenge')
+      assert.equal(asked.get('resource'), `${process.env.STUDIO_SITE}/api`)
       const back = (q) => fetch(`${asked.get('redirect_uri')}?${new URLSearchParams({ state: asked.get('state'), iss: process.env.STUDIO_SITE, ...q })}`)
       refused.push((await back({ code: 'bad', state: 'x' })).status, (await back({ code: 'bad', iss: 'https://evil.example' })).status)
       await back({ code: 'good' })
