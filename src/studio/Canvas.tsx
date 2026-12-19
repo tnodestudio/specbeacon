@@ -349,7 +349,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.button !== 1) return
     // controls floating over the canvas handle their own clicks
-    if ((e.target as Element).closest('.zoom-hud, .pin')) return
+    if ((e.target as Element).closest('.zoom-hud, .host-pin')) return
     drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   }
@@ -370,7 +370,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     setHover(targetInFrame(el ?? null))
   }
   const onPointerUp = (e: React.PointerEvent) => {
-    if ((e.target as Element).closest('.zoom-hud, .pin')) return
+    if ((e.target as Element).closest('.zoom-hud, .host-pin')) return
     const d = drag.current
     drag.current = null
     if (d && !d.moved) {
@@ -547,7 +547,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
                 const s = sizeOf(f)
                 const at = (v: number | null, max = 0) => Math.max(0, Math.min(v ?? 0, max))
                 return (
-                  <button key={pin.id} className="pin" style={{ left: at(pin.x, s?.w), top: at(pin.y, s?.h) }} onClick={() => onPin?.(pin.id)} aria-label={`Comment ${pin.label}`}>
+                  <button key={pin.id} className="host-pin" style={{ left: at(pin.x, s?.w), top: at(pin.y, s?.h) }} onClick={() => onPin?.(pin.id)} aria-label={`Comment ${pin.label}`}>
                     {pin.label}
                   </button>
                 )

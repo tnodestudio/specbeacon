@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readPins } from '../src/studio/pins.ts'
 
-test('a message gives its pins, and nothing that is not one', () => {
+// pins.ts is TypeScript; Node strips its types from 22.18 / 23.6 on. Older Node skips this test.
+const typescript = !!process.features.typescript
+const { readPins } = typescript ? await import('../src/studio/pins.ts') : {}
+
+test('a message gives its pins, and nothing that is not one', { skip: !typescript }, () => {
   const pin = { id: 'a', label: '1', file: 'site', frame: 'home', x: 10, y: 20.5 }
   assert.deepEqual(readPins([pin, { ...pin, id: 'b', x: null, y: null }, { ...pin, extra: 'text' }]), [pin, { ...pin, id: 'b', x: null, y: null }, pin])
   assert.deepEqual(readPins([{ ...pin, x: NaN }, { ...pin, y: '20' }, { ...pin, x: undefined }]), Array(3).fill({ ...pin, x: null, y: null }))
