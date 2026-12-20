@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.32.0 (2026-12-20)
+- Sb is the specbeacon command for short
+
 ## 0.31.0 (2026-12-20)
 - MCP server lists new frames at once, and screenshots say why they fail
 - Links to a prototype flow open that flow
