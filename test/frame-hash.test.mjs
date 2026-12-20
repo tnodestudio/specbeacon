@@ -418,3 +418,53 @@ test('a frame with a part that throws, or that does not finish in time, gets no 
   )
   assert.deepEqual([...(await frameHashes(dir, { timeout: 300 })).keys()], ['app/fine'])
 })
+
+test('a rule counts for the frames that have the elements, parts and attributes its selector names', async () => {
+  const rule = async (selector) => {
+    write('style.css', `${selector} { color: red; }\n`)
+    return (await changedBy(() => write('style.css', `${selector} { color: blue; }\n`))).map((k) => k.slice(4)).join(' ')
+  }
+  frames(
+    "import './style.css'",
+    ['form', '<form className="ui"><input type="file" required aria-label="a b" /></form>'],
+    ['fold', '<details className="ui"><summary className="tab">More</summary></details>'],
+    ['list', '<ul className="ui thẻ [&>li]:p"><li aria-current="page"><svg><linearGradient /></svg></li></ul>'],
+  )
+  const all = 'fold form list'
+  for (const [selector, has] of [
+    ['p', ''],
+    ['.ui li', 'list'],
+    ['body div > .ui', all],
+    ['* + *', all],
+    ['.ui linearGradient', 'list'],
+    ['svg|a, *|li', 'list'],
+    ['::file-selector-button', 'form'],
+    ['.ui ::-webkit-details-marker', 'fold'],
+    ['input[type="checkbox"]', ''],
+    ['input[type=FILE i]', 'form'],
+    ['.ui [aria-label="a b"][required]', 'form'],
+    ['.ui [aria-label="a\\20 b"]', 'form'],
+    ['.ui::before', all],
+    ['li[aria-current="page"]', 'list'],
+    ['.ui [aria-keyshortcuts="a]"]::after', ''],
+    // the page may set an attribute on what is around the frame
+    ['[data-theme="dark"] .ui', all],
+    ['[data-theme="dark"]', all],
+    [':root[data-theme="dark"]', all],
+    ['body[data-theme] > div[data-theme]', all],
+    [':is([data-theme], .none) .ui', all],
+    ['.ui:is(.none, .tab)', 'fold'],
+    ['.ui:has(> .tab, li)', 'fold list'],
+    ['.ui:has(.none)', ''],
+    ['.ui:not(.none)', all],
+    ['.none, summary', 'fold'],
+    ['.ui #any', all],
+    ['.thẻ', 'list'],
+    ['.\\[\\&\\>li\\]\\:p', 'list'],
+  ])
+    assert.equal(await rule(selector), has, selector)
+
+  const list = (selector) => write('style.css', `${selector} { color: red; }\n`)
+  list('.ui li, .gone')
+  assert.deepEqual(await changedBy(() => list('.ui li, .other > p')), [])
+})

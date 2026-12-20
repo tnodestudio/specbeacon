@@ -5,9 +5,9 @@
 //     imported ?url or ?inline: for its rules and the files they load)
 //   - its artboard: width, height, bare
 //   - the rules of the project's stylesheets (in the order the canvas loads them) that can apply to it: those whose
-//     selectors name only classes its markup or the canvas around it has, or no class at all, with their @media,
-//     @supports, @layer and @import conditions; the @font-face, @keyframes and @property blocks it refers to; the
-//     bytes of the files those load
+//     selectors name only classes, elements and attributes that its markup or the canvas around it has (mayApply),
+//     without the other selectors of the same rule, and with their @media, @supports, @layer and @import conditions;
+//     the @font-face, @keyframes and @property blocks it refers to; the bytes of the files those load
 //   - every rule that sets a CSS variable it uses, token files included (generated/tokens.css), followed through
 //     variables that use variables
 // So a change to a rule, token, image or font changes the hash of the frames that use it, and of no other frame.
@@ -77,6 +77,7 @@ export default async function frames() {
 
 // the studio draws each frame inside these (src/App.tsx, src/studio/Canvas.tsx), so rules may name them as ancestors
 const CANVAS = ['studio', 'canvas', 'world', 'frame', 'frame-body']
+const CANVAS_TAGS = ['html', 'body', 'div']
 
 const sha = (data) => createHash('sha256').update(data).digest('hex')
 const squash = (s) => s.replace(/\s+/g, ' ').trim()
@@ -120,8 +121,11 @@ export async function frameHashes(dir, { timeout = 10000 } = {}) {
   for (const f of frames) {
     const key = `${f.file}/${f.id}`
     if (f.markup === undefined || seen.get(key) > 1) continue
-    const classes = new Set([...CANVAS, ...(f.bare ? ['is-bare'] : []), ...[...f.markup.matchAll(/\sclass=(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)].flatMap((m) => (m[1] ?? m[2] ?? m[3]).split(/\s+/))])
-    const rules = blocks.filter((b) => b.kind === 'rule' && b.selectors.some((s) => s.every((c) => classes.has(c))))
+    const has = namesIn(f.markup, f.bare)
+    const rules = blocks.flatMap((b) => {
+      const on = b.kind === 'rule' ? b.selectors.filter((s) => mayApply(s.need, has)) : []
+      return on.length ? [{ text: b.textFor(on.map((s) => s.text)), files: b.files }] : []
+    })
     // variables and the @font-face / @keyframes / @property blocks named so far, until nothing new turns up
     let refs = []
     let vars = []
@@ -351,7 +355,7 @@ function globRegex(pattern) {
 }
 
 /**
- * The blocks of the stylesheets, their @imports followed: style rules (with the class lists of their selectors, and
+ * The blocks of the stylesheets, their @imports followed: style rules (with what their selectors need, and
  * the variables they set apart), @font-face, @keyframes, @property and other at-rule blocks (with the name they are
  * referred to by), and statements such as @layer orders. Each block's text carries the conditions around it.
  */
@@ -392,10 +396,12 @@ function parseSheets(files, dir) {
           .replace(/;(\s*;)+/g, ';')
           .replace(/^[\s;]+|[\s;]+$/g, '')
         const where = [...context, prelude]
+        const textFor = (selectors) => squash([...context, selectors.join(', '), `{ ${decls} }`].join(' '))
         out.push({
           // a rule that only sets variables draws nothing itself: it counts for the frames that use them
           kind: decls ? 'rule' : 'vars',
-          selectors: splitTop(prelude, ',').map(classesOf),
+          selectors: splitTop(prelude, ',').map((s) => ({ text: squash(s), need: needsOf(s) })),
+          textFor,
           text: squash([...where, `{ ${decls} }`].join(' ')),
           files: urls(decls, file),
           sets: set.map((m) => ({ name: m[1], value: m[2], text: squash([...where, `{ ${m[1]}: ${m[2]} }`].join(' ')), files: urls(m[2], file) })),
@@ -470,17 +476,90 @@ function exportsTarget(exports, key, conditions) {
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/**
- * Classes a selector needs on the frame's elements (or the canvas around them). The arguments of :is(), :not(),
- * :has() and the like, and attribute selectors, are left out: they never add a class the frame must have.
- */
-function classesOf(selector) {
-  let s = selector.replace(/\[[^\]]*\]/g, '')
-  for (let prev; prev !== s; ) {
-    prev = s
-    s = s.replace(/:[\w-]+\([^()]*\)/g, '')
+/** The classes, element names and attributes in a frame's markup, and those of the canvas around it. A word too many does no harm. */
+function namesIn(markup, bare) {
+  const text = (s) => s.replace(/&(?:amp|lt|gt|quot|#x27);/g, (e) => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'" })[e])
+  return {
+    classes: new Set([...CANVAS, ...(bare ? ['is-bare'] : []), ...[...markup.matchAll(/\sclass=(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].flatMap((m) => text(m[1] ?? m[2] ?? m[3]).split(/\s+/))]),
+    tags: new Set([...CANVAS_TAGS, ...[...markup.matchAll(/<([a-z][^\s/>]*)/gi)].map((m) => m[1].toLowerCase())]),
+    attrs: new Set(
+      [...markup.matchAll(/\s([^\s=/"'<>]+)(?=\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))|[\s/>])/g)].flatMap(([, name, a, b, c]) => [name, `${name}=${text(a ?? b ?? c ?? '')}`].map((s) => s.toLowerCase())),
+    ),
   }
-  return [...s.matchAll(/\.((?:\\[0-9a-fA-F]{1,6}\s?|\\.|[\w-])+)/g)].map((m) => m[1].replace(/\\([0-9a-fA-F]{1,6})\s?|\\(.)/g, (_, hex, ch) => (hex ? String.fromCodePoint(parseInt(hex, 16)) : ch)))
+}
+
+// the elements that have these parts
+const PART_OF = { 'file-selector-button': ['input[type=file]'], placeholder: ['input', 'textarea'], 'details-content': ['details'], 'details-marker': ['summary'] }
+
+/**
+ * What a selector needs to apply: `classes`, `tags` and `attrs` (`name` or `name=value`) that are all there, and one
+ * of each list in `any` (the arguments of :is(), :where() and :has(), the elements that have a ::part). Left out, so
+ * the rule counts: ids, the arguments of :not() and the like, and the attributes that the page may have set on what is
+ * around the frame, such as a theme on <html>: those of any element but the last, and all of them in a selector that
+ * names nothing of the frame's own.
+ */
+function needsOf(selector) {
+  selector = selector.trim()
+  const need = { classes: [], tags: [], attrs: [], any: [] }
+  const loosen = (n) => {
+    n.attrs = []
+    n.any.flat().forEach(loosen)
+  }
+  const name = /(?:\\[0-9a-f]{1,6}\s?|\\.|[\w-]|[^\x00-\x7f])+/iy
+  const nameAt = (i) => {
+    name.lastIndex = i
+    return name.exec(selector)?.[0] ?? ''
+  }
+  const plain = (s) => s.replace(/\\([0-9a-f]{1,6})\s?|\\(.)/gi, (_, hex, ch) => (hex ? String.fromCodePoint(parseInt(hex, 16)) : ch))
+  for (let i = 0; i < selector.length; ) {
+    const ch = selector[i]
+    if (ch === '[') {
+      const end = closing(selector, i)
+      const [, attr, a, b, c] = selector.slice(i + 1, end).match(/^\s*(?:[^\s|=]*\|(?!=))?([^\s~|^$*=]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/) ?? []
+      const value = a ?? b ?? c
+      // a value with an escape in it is left out, so the attribute is enough
+      if (attr) need.attrs.push((value === undefined || value.includes('\\') ? plain(attr) : `${plain(attr)}=${value}`).toLowerCase())
+      i = end + 1
+    } else if (ch === ':') {
+      const start = i + (selector[i + 1] === ':' ? 2 : 1)
+      const of = nameAt(start).toLowerCase()
+      i = start + of.length
+      if (selector[i] === '(') {
+        const end = closing(selector, i)
+        if (/^(is|where|has|matches|-webkit-any|-moz-any)$/.test(of)) need.any.push(splitTop(selector.slice(i + 1, end), ',').map(needsOf))
+        i = end + 1
+      }
+      const tags = PART_OF[of.replace(/^-(webkit|moz)-/, '')]
+      if (tags) need.any.push(tags.map(needsOf))
+    } else if (/[\s>+~]/.test(ch)) {
+      loosen(need)
+      i++
+    } else {
+      const named = nameAt(/[.#]/.test(ch) ? i + 1 : i)
+      i += named.length + (named && !/[.#]/.test(ch) ? 0 : 1)
+      if (!named || ch === '#' || (selector[i] === '|' && ch !== '.')) continue // `svg|a` names a namespace first
+      if (ch === '.') need.classes.push(plain(named))
+      else need.tags.push(plain(named).toLowerCase())
+    }
+  }
+  if (need.classes.every((c) => CANVAS.includes(c)) && need.tags.every((t) => CANVAS_TAGS.includes(t))) need.attrs = []
+  return need
+}
+
+/** Whether a rule whose selector needs this can apply to a frame that has those names. */
+const mayApply = (need, has) =>
+  need.classes.every((c) => has.classes.has(c)) && need.tags.every((t) => has.tags.has(t)) && need.attrs.every((a) => has.attrs.has(a)) && need.any.every((list) => list.some((n) => mayApply(n, has)))
+
+/** Index of the bracket that closes the one at `i` (strings and escapes skipped). */
+function closing(s, i) {
+  let depth = 0
+  for (let j = i; j < s.length; j++) {
+    if (s[j] === '\\') j++
+    else if (s[j] === '"' || s[j] === "'") j = stringEnd(s, j)
+    else if ('(['.includes(s[j])) depth++
+    else if (')]'.includes(s[j]) && --depth === 0) return j
+  }
+  return s.length
 }
 
 /** CSS without comments (strings kept whole). */
