@@ -77,7 +77,7 @@ Per tool:
 ## Designers: the workspace's own design
 
 Install the studio once (see the README) and keep `specbeacon dev` running in the workspace; `screenshot_frame`,
-`export_node` and `list_assets` with a frame render frames from it. `specbeacon init` registers the server for Claude Code (`.mcp.json`), Kiro
+`export_node` and `list_assets` with a frame render frames from it. When another project's studio holds port 5173, run `specbeacon dev --port 5174` and set `STUDIO_URL` to that address; the screenshot tools say so when the port shows another project. `specbeacon init` registers the server for Claude Code (`.mcp.json`), Kiro
 (`.kiro/settings/mcp.json`) and opencode (`opencode.json`); in an older workspace run `specbeacon setup-mcp`. Other agents: the blocks below. The server finds the workspace's `design/` folder from the directory the agent starts in:
 
 ```

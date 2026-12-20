@@ -150,6 +150,9 @@ function withBrowserGlobals(fn) {
   })
 }
 
+// one project runs at a time: the browser globals are shared, and the first run to finish would take them from the others
+let turn = Promise.resolve()
+
 /** { name, files, frames } of the project in `dir` (each frame with its `origin` when known), or throws (callers fall back). */
 export const loadProjectFrames = (dir) => runProject(dir, ENTRY, { origins: true })
 
@@ -180,10 +183,12 @@ export async function runProject(dir, entry, opts) {
     metafile: !!opts?.metafile,
   })
   opts?.metafile?.(out.metafile)
-  const tmp = join(tmpdir(), `design-studio-frames-${process.pid}-${Date.now()}.mjs`)
+  const tmp = join(tmpdir(), `design-studio-frames-${process.pid}-${randomUUID()}.mjs`)
   writeFileSync(tmp, out.outputFiles[0].text)
   try {
-    return await withBrowserGlobals(async () => (await import(pathToFileURL(tmp).href)).default())
+    const run = turn.then(() => withBrowserGlobals(async () => (await import(pathToFileURL(tmp).href)).default()))
+    turn = run.catch(() => {})
+    return await run
   } finally {
     if (key) delete globalThis[key]
     rmSync(tmp, { force: true })

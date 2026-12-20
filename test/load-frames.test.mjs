@@ -55,3 +55,16 @@ test('frameList hands the origins on, and leaves them out of the frames it lists
     else process.env.STUDIO_PROJECT_DIR = prev
   }
 })
+
+test('runs that overlap each keep the browser globals the design reads', async () => {
+  const own = mkdtempSync(join(tmpdir(), 'ds-load-overlap-'))
+  // each run reads localStorage 20 ms later than the one before, so the first is done while the others still need it
+  writeFileSync(join(own, 'project.ts'), "export default { name: 'T', files: [{ id: 'app', name: 'App', kind: 'platform', platform: 'web', frames: [], load: async () => { await new Promise((r) => setTimeout(r, (globalThis.__overlap = (globalThis.__overlap ?? 0) + 20))); return [{ id: localStorage.getItem('x') ?? 'home', title: 'Home', render: () => null }] } }] }\n")
+  try {
+    const runs = await Promise.allSettled([1, 2, 3].map(() => loadProjectFrames(own)))
+    assert.deepEqual(runs.map((r) => r.reason?.message ?? r.value.frames.map((f) => f.id)), [['home'], ['home'], ['home']])
+  } finally {
+    delete globalThis.__overlap
+    rmSync(own, { recursive: true, force: true })
+  }
+})

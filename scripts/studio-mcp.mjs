@@ -15,7 +15,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assetList, readAsset, saveTarget, sha256, svgKey } from './assets.mjs'
@@ -61,18 +61,28 @@ function localSource() {
   const project = activeProject()
   const dir = projectDir(project)
   const specs = createSpecs(workspaceRoot(), project)
+  const fresh = () => {
+    specs.invalidate()
+    invalidateFrames()
+  }
   return {
     url: STUDIO_URL,
     where: 'local design/',
-    index: () => buildIndex({ project, origin: STUDIO_URL }),
+    index: () => {
+      fresh()
+      return buildIndex({ project, origin: STUDIO_URL })
+    },
     components: async () => componentRows(dir),
     tokens: async () => JSON.parse(readFileSync(join(dir, 'generated', 'tokens.index.json'), 'utf8')),
     tokenFile: async (name) => (existsSync(join(dir, 'generated', name)) ? readFileSync(join(dir, 'generated', name), 'utf8') : null),
     assets: async () => assetList(dir),
     asset: async (name) => readAsset(dir, name),
-    section: async (file, path) => sectionSpecFor(project, file, path, STUDIO_URL, specs),
+    section: async (file, path) => {
+      fresh()
+      return sectionSpecFor(project, file, path, STUDIO_URL, specs)
+    },
     spec: async (file, frame) => {
-      specs.invalidate()
+      fresh()
       return (await frameSpecFor(project, file, frame, STUDIO_URL, specs))?.markdown ?? null
     },
   }
@@ -89,11 +99,38 @@ function open({ link }) {
 const server = new McpServer({ name: 'design-studio', version: '1.1.0' })
 registerReadTools(server, { open, frameAssets, save })
 
+const sameFolder = (a, b) => {
+  const [x, y] = [a, b].map((p) => statSync(p, { throwIfNoEntry: false }))
+  // a folder that is not on this machine (a dev server elsewhere) cannot be compared
+  return !x || !y || (x.dev === y.dev && x.ino === y.ino)
+}
+/** Fails with the reason when the studio cannot show the frame, before a browser opens and waits for it. */
+async function checkShown(t) {
+  const start = 'Start this workspace\u2019s studio with specbeacon dev; when the port is taken, use specbeacon dev --port <free port> and set STUDIO_URL to that address for this MCP server.'
+  let res
+  let page
+  try {
+    res = await fetch(`${STUDIO_URL}/f/${encodeURIComponent(t.file)}/${encodeURIComponent(t.frame)}`, { headers: { Accept: 'text/html', ...(PASSWORD ? { Authorization: `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}` } : {}) } })
+    page = await res.text()
+  } catch (e) {
+    throw new Fail(`Studio not reachable at ${STUDIO_URL}${REMOTE ? '' : ' (start it with specbeacon dev)'}: ${e.cause?.code || e.message}`)
+  }
+  if (res.status === 401) throw new Fail(PASSWORD ? 'The studio rejected the user name or password (STUDIO_USER, STUDIO_PASSWORD).' : 'The studio needs a password: set STUDIO_PASSWORD.')
+  const shown = decodeURIComponent(res.headers.get('x-design-studio-project') ?? '')
+  if (!REMOTE && shown && !sameFolder(shown, projectDir(activeProject()))) throw new Fail(`The studio at ${STUDIO_URL} shows another project (${shown}), not this workspace\u2019s (${projectDir(activeProject())}). ${start}`)
+  // a frame's page carries its spec (injectSpec in frame-spec.mjs); another app, or a site without the frame, can
+  // answer with a page of its own
+  if (res.status !== 404 && (REMOTE || !res.ok || page.includes('id="frame-spec"'))) return
+  if (!REMOTE && (await src.index()).frames.some((f) => f.id === t.frame && f.file === t.file)) throw new Fail(`Frame "${t.frame}" of file "${t.file}" is in this workspace, but ${STUDIO_URL} does not have it: another project or app runs there, or it is a deployed site from before the frame. ${start}`)
+  throw new Fail(`No frame "${t.frame}" in file "${t.file}". Use list_frames.`)
+}
+
 /**
  * Renders a frame in a browser and calls fn(page, root): the frame copied onto a blank page at 1:1 (no canvas zoom),
  * `scale` device pixels per CSS pixel, and a locator of its design root. Uses Chrome or Playwright's Chromium.
  */
 async function withFrame(t, scale, fn) {
+  await checkShown(t)
   let chromium
   try {
     ;({ chromium } = await import('playwright-core'))
@@ -112,8 +149,9 @@ async function withFrame(t, scale, fn) {
     const page = await ctx.newPage()
     const res = await page.goto(`${STUDIO_URL}/f/${t.file}/${encodeURIComponent(t.frame)}`).catch((e) => e)
     if (res instanceof Error) throw new Fail(`Studio not reachable at ${STUDIO_URL}${REMOTE ? '' : ' (start it with specbeacon dev)'}: ${res.message}`)
-    if (res?.status() === 401) throw new Fail(PASSWORD ? 'The studio rejected the user name or password (STUDIO_USER, STUDIO_PASSWORD).' : 'The studio needs a password: set STUDIO_PASSWORD.')
-    await page.waitForFunction(() => window.__studio && window.__studio.frames().length > 0, null, { timeout: 30000 })
+    await page.waitForFunction(() => window.__studio && window.__studio.frames().length > 0, null, { timeout: 30000 }).catch(() => {
+      throw new Fail(`The page at ${STUDIO_URL} did not open as a design studio with frames in 30 seconds.${REMOTE ? '' : ' The design may not compile: run check.'}`)
+    })
     const ok = await page.evaluate((id) => {
       if (!window.__studio.frames().some((f) => f.id === id)) return false
       window.__studio.renderOnly(id)
