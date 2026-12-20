@@ -1,6 +1,6 @@
 {
   "name": "@tnodestudio/specbeacon",
-  "version": "0.29.1",
+  "version": "0.30.0",
   "type": "module",
   "scripts": {
     "tokens": "node scripts/build-tokens.mjs",
