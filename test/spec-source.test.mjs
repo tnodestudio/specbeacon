@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { compareVersions, driftReport, formatDrift, parseSource, prdInfo, setSpecSource } from '../scripts/spec-source.mjs'
+import { compareVersions, driftReport, formatDrift, formatUpgrade, parseSource, prdInfo, setSpecSource, upgradeSources } from '../scripts/spec-source.mjs'
 
 const PRD = 'docs/prd/sign-up.md'
 const SPEC = 'design/screens/sign-up/SignUp.md'
@@ -14,7 +14,7 @@ const write = (path, text) => {
   writeFileSync(join(ws, path), text)
 }
 const read = (path) => readFileSync(join(ws, path), 'utf8')
-const prd = ({ rows = [['1.0', 'Initial document creation']], rule = 'Up to 50 characters.', clickup = '', designs = '' } = {}) =>
+const prd = ({ rows = [['1.0', 'Initial document creation']], rule = 'Up to 50 characters.', name = 'Yes', more = '', clickup = '', designs = '' } = {}) =>
   `---
 clickup-page: ${clickup}
 ---
@@ -37,11 +37,12 @@ ${rule}
 
 | Field | Required |
 |---|---|
-| Name | Yes |
-${designs}`
+| Name | ${name} |
+${more}${designs}`
 const report = (opts) => driftReport(join(ws, 'design'), opts)
 const statusOf = (opts) => report(opts).specs.map((s) => s.status)
-const mark = (sections = ['Sign-Up Form']) => setSpecSource(join(ws, SPEC), { workspace: ws, prd: PRD, sections })
+/** mark() records one section; mark(undefined) leaves the sections out, as a call without them. */
+const mark = (...args) => setSpecSource(join(ws, SPEC), { workspace: ws, prd: PRD, sections: args.length ? args[0] : ['Sign-Up Form'] })
 
 beforeEach(() => {
   ws = mkdtempSync(join(tmpdir(), 'studio-source-'))
@@ -150,10 +151,97 @@ test('--prd keeps only that PRD, given relative or absolute', () => {
 
 test('the text report names stale specs, their sections and the changes', () => {
   mark()
-  write(PRD, prd({ rows: [['1.0', 'Initial'], ['1.1', 'Names take 100 characters']] }))
+  write(PRD, prd({ rows: [['1.0', 'Initial'], ['1.1', 'Names take 100 characters']], rule: 'Up to 100 characters.' }))
   const text = formatDrift(report())
   assert.match(text, /## Stale \(1\)/)
-  assert.match(text, /SignUp\.md.*1\.0.*1\.1/)
-  assert.match(text, /Sign-Up Form/)
+  assert.match(text, /SignUp\.md.*1\.0.*1\.1.*Changed: Sign-Up Form\./)
   assert.match(text, /Names take 100 characters/)
+})
+
+test('a change in a section the spec does not use is a note, not a stale spec', () => {
+  mark()
+  write(PRD, prd({ rows: [['1.0', 'Initial'], ['1.1', 'The name is optional']], name: 'No' }))
+  const [s] = report().specs
+  assert.equal(s.status, 'current')
+  assert.deepEqual(s.elsewhere.map((c) => c.version), ['1.1'])
+  const text = formatDrift(report())
+  assert.match(text, /1 of 1 current/)
+  assert.doesNotMatch(text, /## Stale/)
+  assert.match(text, /not the sections these specs use \(1\)[\s\S]*SignUp\.md[\s\S]*The name is optional/)
+  mark(undefined)
+  assert.equal(report().specs[0].elsewhere, undefined)
+})
+
+test('only the changed sections are named; a renamed one is reported as gone', () => {
+  mark(['Sign-Up Form', 'Form Fields'])
+  write(PRD, prd({ name: 'No' }))
+  assert.deepEqual(report().specs[0].changedSections, [{ name: 'Form Fields', change: 'edited' }])
+  write(PRD, prd().replace('### Form Fields', '### Fields'))
+  assert.deepEqual(report().specs[0].changedSections, [{ name: 'Form Fields', change: 'gone' }])
+  assert.match(formatDrift(report()), /No longer in the PRD: Form Fields/)
+})
+
+test('a heading used twice stands for both sections, and not for the one under Designs', () => {
+  const rules = (text) => `\n## Business Rules\n\n### Sign-Up Form\n\n${text}\n`
+  const designs = (link) => `\n## Designs\n\n### Sign-Up Form\n${link}\n\n### Error Screens\n${link}\n`
+  write(PRD, prd({ more: rules('One account per email.'), designs: designs('https://x.pages.dev/s/app/a') }))
+  mark()
+  write(PRD, prd({ more: rules('One account per email.'), designs: designs('https://x.pages.dev/s/app/b') }))
+  assert.deepEqual(statusOf(), ['current'])
+  write(PRD, prd({ more: rules('Two accounts per email.'), designs: designs('https://x.pages.dev/s/app/b') }))
+  assert.deepEqual(report().specs[0].changedSections, [{ name: 'Sign-Up Form', change: 'edited' }])
+  assert.throws(() => mark(['Error Screens']), /no section "Error Screens"/)
+})
+
+test('a new version with the same requirements does not make a spec stale', () => {
+  mark([])
+  write(PRD, prd({ rows: [['1.0', 'Initial'], ['1.1', 'Link the prototype']] }))
+  assert.deepEqual(statusOf(), ['current'])
+})
+
+test('a spec without sections is compared with the whole PRD', () => {
+  mark([])
+  write(PRD, prd({ name: 'No' }))
+  const [s] = report().specs
+  assert.deepEqual([s.status, s.changedSections], ['stale', undefined])
+})
+
+test('recording again without sections keeps the ones recorded before', () => {
+  mark(['Form Fields'])
+  write(PRD, prd({ name: 'No' }))
+  mark(undefined)
+  assert.deepEqual(parseSource(read(SPEC))[0].sections, ['Form Fields'])
+  assert.deepEqual(statusOf(), ['current'])
+  write(PRD, prd().replace('### Form Fields', '### Fields'))
+  assert.throws(() => mark(undefined), /no section "Form Fields"/)
+})
+
+/** The Source section as studios before 0.31 wrote it. */
+const asBefore = (path = SPEC) => write(path, read(path).replace(/^- Section content:.*\n/m, ''))
+
+test('a record from before section hashes is compared with the whole PRD, until upgraded', () => {
+  mark()
+  asBefore()
+  assert.match(formatDrift(report()), /1 record compares with the whole PRD.*drift --upgrade/)
+  write(PRD, prd({ name: 'No' }))
+  assert.deepEqual(statusOf(), ['stale'])
+  // not what the spec was written from any more: nothing is claimed about its sections
+  const refused = upgradeSources(join(ws, 'design'))
+  assert.deepEqual(refused, { upgraded: [], left: [{ spec: SPEC, prd: PRD }] })
+  assert.match(formatUpgrade(refused), /Not upgraded[\s\S]*SignUp\.md/)
+
+  write(PRD, prd())
+  const before = read(SPEC)
+  assert.deepEqual(upgradeSources(join(ws, 'design')), { upgraded: [SPEC], left: [] })
+  assert.equal(read(SPEC).replace(/^- Section content:.*\n/m, ''), before)
+  write(PRD, prd({ name: 'No' }))
+  assert.deepEqual(statusOf(), ['current'])
+  assert.deepEqual(upgradeSources(join(ws, 'design')), { upgraded: [], left: [] })
+})
+
+test('section hashes that no longer fit the sections are ignored', () => {
+  mark()
+  write(SPEC, read(SPEC).replace('- Sections: Sign-Up Form', '- Sections: Sign-Up Form; Form Fields'))
+  assert.equal(parseSource(read(SPEC))[0].sectionHashes, null)
+  assert.deepEqual(statusOf(), ['current'])
 })

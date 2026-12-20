@@ -15,7 +15,8 @@
 //   specbeacon login, logout         sign in to the hosted studio in the browser, or out of it
 //   specbeacon mcp                   the studio's MCP server (stdio) for agents, on this workspace's design/
 //   specbeacon mcp --url <site>      the MCP server on a deployed studio (for developers; STUDIO_PASSWORD, STUDIO_USER in env)
-//   specbeacon drift [--prd <path>] [--json]   specs whose PRD changed since they were written
+//   specbeacon drift [--prd <path>] [--json]   specs whose PRD sections changed since they were written
+//   specbeacon drift --upgrade       add section hashes to the sources recorded before 0.31
 //   specbeacon setup-mcp             register the MCP server for Claude Code, Kiro and opencode in this workspace
 //   specbeacon stack [--refresh]     the developer stack (libraries and versions); --refresh looks up newer releases
 //   specbeacon update-rules          refresh the design rules in this workspace's AGENTS.md (after a studio update)
@@ -52,7 +53,8 @@ const usage = `specbeacon <command>
   mcp              the studio's MCP server for agents (stdio), on this workspace's design/
   mcp --url <site> the MCP server on a deployed studio, for developers (password in STUDIO_PASSWORD; user name in
                    STUDIO_USER when the site gives each person their own)
-  drift            specs whose PRD changed since they were written (--prd <path> for one PRD, --json for agents)
+  drift            specs whose PRD sections changed since they were written (--prd <path> for one PRD, --json for
+                   agents; --upgrade once: adds section hashes to the sources recorded before 0.31)
   setup-mcp        register the MCP server in this workspace (.mcp.json for Claude Code, .kiro/settings/mcp.json for Kiro,
                    opencode.json for opencode)
   stack            the developer stack per target (studio.json "stack"); --refresh looks up newer releases (--yes applies)

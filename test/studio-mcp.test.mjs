@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -84,4 +84,27 @@ test('screenshot when the port shows another project: names both folders, also w
   const r = await call('screenshot_frame', { file: 'app', frame: 'home' })
   assert.equal(r.error, true)
   assert.ok(r.text.includes(other) && r.text.includes(dir), r.text)
+})
+
+test('set_spec_source records several specs in one call, and says which ones it could not', async () => {
+  const prd = '# P\n\n## Version History\n\n| Version | Date | Changes |\n|---|---|---|\n| 1.0 | 2026-12-15 | Initial |\n\n## Rules\n\n### Form\n\nOne field.\n\n### Errors\n\nNone.\n'
+  mkdirSync(join(ws, 'docs'), { recursive: true })
+  writeFileSync(join(ws, 'docs', 'p.md'), prd)
+  for (const s of ['A', 'B', 'C']) write(`screens/${s}.md`, `# ${s}\n`)
+  const r = await call('set_spec_source', {
+    prd: 'docs/p.md',
+    records: [
+      { path: 'screens/A.md', sections: ['Form'] },
+      { path: 'design/screens/B.md', sections: ['Form', 'Errors'] },
+      { path: 'screens/C.md', sections: ['Nope'] },
+    ],
+  })
+  assert.equal(r.error, true)
+  assert.match(r.text, /Not recorded: screens\/C\.md: docs\/p\.md has no section "Nope"/)
+  assert.match(r.text, /design\/screens\/A\.md: source docs\/p\.md, version 1\.0, sections Form\./)
+  assert.match(readFileSync(join(dir, 'screens/B.md'), 'utf8'), /- Sections: Form; Errors/)
+  assert.doesNotMatch(readFileSync(join(dir, 'screens/C.md'), 'utf8'), /## Source/)
+  const one = await call('set_spec_source', { path: 'screens/C.md', prd: 'docs/p.md', sections: ['Errors'] })
+  assert.deepEqual([one.error, one.text], [false, 'design/screens/C.md: source docs/p.md, version 1.0, sections Errors.'])
+  assert.match((await call('set_spec_source', { path: 'screens/C.md' })).text, /Give prd/)
 })

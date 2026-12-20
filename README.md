@@ -40,7 +40,7 @@ design rules to the workspace's `AGENTS.md`, and registers the studio's MCP serv
 | `specbeacon deploy` | Publishes to Cloudflare Pages behind a password, with your Cloudflare login; creates the project and sets the password when needed (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
 | `specbeacon mcp` | The MCP server for the BA's and designer's agent, on this workspace: reads the design and writes specs (`get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`) |
 | `specbeacon setup-mcp` | Registers that server in the workspace (Claude Code, Kiro, opencode); `init` already does it. Run it in workspaces made before 0.8.0, and with `--force` in ones made before 0.27.0, whose configs start the command by its old name, `design-studio` |
-| `specbeacon drift` | Specs whose PRD changed since they were written (`--prd <path>` for one PRD, `--json` for agents). Specs record their PRD with the MCP tool `set_spec_source` |
+| `specbeacon drift` | Specs whose PRD sections changed since they were written (`--prd <path>` for one PRD, `--json` for agents). Specs record their PRD and its sections with the MCP tool `set_spec_source`; `--upgrade` adds section hashes to records from before 0.31 |
 | `specbeacon stack` | The developer stack: framework and library per job, per target, with versions (`--refresh` looks up newer releases; `--yes` applies them) |
 | `specbeacon update-rules` | Refreshes the design rules in the workspace's `AGENTS.md` to the installed studio version (only the design-studio section; `--dry-run` previews). Run it after `specbeacon update` |
 

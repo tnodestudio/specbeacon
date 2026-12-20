@@ -42,11 +42,11 @@ Designs are code. The `design/` folder holds the design project; the design stud
 Each screen's spec is `<Screen>.md` beside its component; its frames show it as `notes` (`import notes from './<Screen>.md?raw'`). Use the studio's MCP tools instead of searching for files:
 - `get_spec_target` (frame link or id): which spec file the frame uses, the frames that share it, its text, and what is missing.
 - `update_spec`: write one section (`## Acceptance criteria`, `## API (expected)`, `## Implementation`, …); the rest of the file stays. It creates the file when needed.
-- `set_spec_source`: after writing a spec from a PRD, record that PRD and its sections. The tool adds the PRD's current version and a content hash to the spec's `## Source`. Never type that section by hand, and never call the tool before the spec matches the PRD.
+- `set_spec_source`: after writing a spec from a PRD, record that PRD and every section of it the screen is built from: the spec goes stale when one of them changes. The tool adds the PRD's current version and content hashes to the spec's `## Source`. For several specs, make one call with `records`. Never type that section by hand, and never call the tool before the spec matches the PRD.
 - `check_specs`: everything missing across the design, and specs whose PRD changed since they were written. Run it after writing specs and before `specbeacon deploy`.
 A complete spec has the sections in `design/studio.json` `"spec"` (default: API and Acceptance criteria required; Layout and Behaviour recommended) and one implementation note per target. Write only what the PRD says; put guesses under "Open points".
 
-**When a PRD changes:** run `specbeacon drift --prd <path>`. For each stale spec, read what changed in the PRD, update the spec and its screens, then call `set_spec_source` again. A field, state, rule or text the design needs and the PRD lacks goes to the PRD first.
+**When a PRD changes:** run `specbeacon drift --prd <path>`. For each stale spec, read the changed sections it names, update the spec and its screens, then call `set_spec_source` again (one call with `records`; without `sections` it keeps the recorded ones). Specs listed under "not the sections these specs use" are current: check once that no new rule belongs on their screens, then record them again. A field, state, rule or text the design needs and the PRD lacks goes to the PRD first.
 
 
 <!-- /design-studio -->

@@ -615,28 +615,39 @@ if (!REMOTE) {
     }),
   )
 
+  const sourceSections = z.array(z.string()).optional().describe('headings of the PRD the screen is built from, exactly as written there. Left out: the sections recorded before; []: the whole PRD')
   server.registerTool(
     'set_spec_source',
     {
       description:
-        'BA / design: record which PRD a screen\u2019s spec was written from ("## Source": path, sections, and the PRD\u2019s current version and content hash, which this tool reads itself). Call it after writing the spec from the PRD, and again after bringing the spec up to date with a changed PRD. Never before: it marks the spec as matching the PRD. Call once per PRD. Target a frame (link, or file + frame) or the spec path.',
+        'BA / design: record which PRD a screen\u2019s spec was written from ("## Source": path, sections, and the PRD\u2019s current version and content hashes, which this tool reads itself). Call it after writing the spec from the PRD, and again after bringing the spec up to date with a changed PRD. Never before: it marks the spec as matching the PRD. The spec goes stale when one of its sections changes, so name every section the screen is built from. Target a frame (link, or file + frame) or the spec path; for several specs or PRDs, pass records and call it once.',
       inputSchema: {
         ...target,
         path: z.string().optional().describe('spec file in design/, e.g. screens/sign-up/SignUpMethod.md'),
-        prd: z.string().describe('PRD path in the workspace, e.g. docs/prd/01-sign-up.md'),
-        sections: z.array(z.string()).optional().describe('headings of the PRD the screen is built from, exactly as written there'),
+        prd: z.string().optional().describe('PRD path in the workspace, e.g. docs/prd/01-sign-up.md; with records, the PRD of those that name none'),
+        sections: sourceSections,
+        records: z
+          .array(z.object({ ...target, path: z.string().optional(), prd: z.string().optional(), sections: sourceSections }))
+          .optional()
+          .describe('several at once: each names its spec (path, link, or file + frame), and its own prd and sections when they differ'),
       },
     },
-    tool(async ({ prd, sections, ...where }) => {
-      const t = await resolveSpec(where)
-      let r
-      try {
-        r = setSpecSource(t.specFile, { workspace: workspaceRoot(), prd, sections, title: t.frame?.title })
-      } catch (e) {
-        throw new Fail(e.message)
+    tool(async ({ records, ...one }) => {
+      const done = []
+      const failed = []
+      for (const { prd = one.prd, sections, ...where } of records?.length ? records : [one]) {
+        const name = where.path ?? where.link ?? [where.file, where.frame].filter(Boolean).join('/')
+        try {
+          if (!prd) throw new Fail('Give prd: the PRD path in the workspace.')
+          const t = await resolveSpec(where)
+          const { entry } = setSpecSource(t.specFile, { workspace: workspaceRoot(), prd, sections, title: t.frame?.title })
+          done.push(`${rel(t.specFile)}: source ${entry.prd}, version ${entry.version}${entry.sections.length ? `, sections ${entry.sections.join('; ')}` : ', the whole PRD'}.`)
+        } catch (e) {
+          failed.push(records?.length ? `Not recorded: ${name}: ${e.message}` : e.message)
+        }
       }
       invalidateFrames()
-      return text(`${rel(t.specFile)}: source ${r.entry.prd}, version ${r.entry.version}${r.entry.sections.length ? `, sections ${r.entry.sections.join('; ')}` : ''}.`)
+      return (failed.length ? fail : text)([...failed, ...done].join('\n'))
     }),
   )
 

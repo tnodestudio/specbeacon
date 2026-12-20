@@ -209,10 +209,15 @@ of the files that use it (no notes for platforms the file does not target).
 **After a PRD changes**
 > The PRD <path> changed. Run specbeacon drift for it, update the stale specs and their screens, then record the source again.
 
-`specbeacon drift` compares each spec's `## Source` (PRD path, sections, version and content hash, written by
-`set_spec_source`) with the PRD as it is now. A spec is stale when the PRD has a newer version, or was edited inside the
-same version. Changes to the PRD's front matter, version history, `## Flows` and `## Designs` do not count. Specs that
-name a PRD only in their text are listed as "version not recorded".
+`specbeacon drift` compares each spec's `## Source` (PRD path, sections, version and content hashes, written by
+`set_spec_source`) with the PRD as it is now. A spec is stale when a section it was written from changed, was renamed or
+was removed; the report names those sections. Other changes of that PRD are a note: the spec stays current, but a new
+rule can belong on its screen, so read them once. Changes to the PRD's front matter, version history, `## Flows` and
+`## Designs` do not count. Specs that name a PRD only in their text are listed as "version not recorded", and a source
+without sections is compared with the whole PRD.
+
+Sources recorded before 0.31 have no section hashes, so any edit of the PRD still makes those specs stale. Run
+`specbeacon drift --upgrade` once per workspace: it adds the hashes where the PRD has not changed since.
 
 **Check before sharing**
 > Run check_specs and fill in what is missing, from the PRD only; list what the PRD does not answer as open points.
