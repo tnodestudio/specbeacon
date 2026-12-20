@@ -20,12 +20,22 @@ import { LivePlayer } from './proto/live/LivePlayer'
 
 type Mode = 'design' | 'prototype'
 
+/** The flow a #prototype/<flowId> link names; `fileId` (the path's file) decides when two files have a flow with that id. */
+function flowFromHash(fileId?: string): FlowDef | undefined {
+  const id = location.hash.match(/^#prototype\/(.+)$/)?.[1]
+  const named = (project.flows ?? []).filter((f) => (f.id === id || encodeURIComponent(f.id) === id) && project.files.some((x) => x.id === f.file))
+  return named.find((f) => f.file === fileId) ?? named[0]
+}
+
 export function App() {
   // /f/<fileId>/<frameId> (a copied frame link) opens that frame; /s/<fileId>/<section path> a section
   const linked = useRef(location.pathname.match(/^\/f\/([^/]+)\/([^/]+?)\/?$/)?.slice(1).map(decodeURIComponent) as [string, string] | undefined)
   // /s/<fileId> opens a file; /s/<fileId>/<path> a page or section of it
   const linkedSection = useRef(location.pathname.match(/^\/s\/([^/]+)(?:\/(.+?))?\/?$/)?.slice(1).map((x) => x ?? '') as [string, string] | undefined)
+  // #prototype/<flowId> opens that flow: its file and page win over the path's, which can be of a file opened before
+  const linkedFlow = useRef(flowFromHash(linked.current?.[0] ?? linkedSection.current?.[0]))
   const [fileId, setFileId] = useState(() => {
+    if (linkedFlow.current) return linkedFlow.current.file
     const want = linked.current?.[0] ?? (linkedSection.current && decodeURIComponent(linkedSection.current[0]))
     return want && project.files.some((f) => f.id === want) ? want : project.files[0].id
   })
@@ -33,7 +43,7 @@ export function App() {
   const [savedFormat, setFormat] = useState<Format>(() => localStorage.getItem('format') as Format)
   const canvas = useRef<CanvasHandle>(null)
   const [mode, setMode] = useState<Mode>(() => (location.hash.startsWith('#prototype') ? 'prototype' : 'design'))
-  const [flowId, setFlowId] = useState<string | null>(null)
+  const [flowId, setFlowId] = useState<string | null>(() => linkedFlow.current?.id ?? null)
   const [playing, setPlaying] = useState<{ from?: string } | null>(null)
   // the panel that shows over the canvas in a narrow window, where both are folded (studio.css, "narrow windows")
   const [open, setOpen] = useState<'files' | 'inspect' | null>(null)
@@ -114,6 +124,13 @@ export function App() {
     },
     [file, page, openPage],
   )
+  // finish opening a flow link: switch to the page the flow is listed on
+  useEffect(() => {
+    const f = linkedFlow.current
+    if (!f || f.file !== file.id || !file.frames.length) return
+    linkedFlow.current = linked.current = linkedSection.current = undefined
+    openPage(flowPageRef.current(f))
+  }, [file, openPage])
   // finish opening a frame link: switch to its page, zoom to it, select it once rendered
   useEffect(() => {
     const l = linked.current
@@ -187,7 +204,7 @@ export function App() {
     return m
   }, [file.id, page])
   useEffect(() => {
-    history.replaceState(null, '', liveId ? `#play/${liveId}` : mode === 'prototype' ? `#prototype${flow ? `/${flow.id}` : ''}` : location.pathname)
+    history.replaceState(null, '', liveId ? `#play/${liveId}` : mode === 'prototype' ? `#prototype${flow ? `/${encodeURIComponent(flow.id)}` : ''}` : location.pathname)
   }, [mode, flow, liveId])
 
   const tokenIndex = useMemo<TokenIndex>(() => buildTokenIndex(tokenRecords as unknown as TokenRecord[]), [])
