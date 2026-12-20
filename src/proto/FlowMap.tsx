@@ -18,8 +18,8 @@ interface Arrow {
 }
 
 /** Lays a flow's screens out left to right and draws its links. */
-export const FlowMap = forwardRef<CanvasHandle, { flow: FlowDef; file: FileDef; selected: Element | null; onSelect: (el: Element | null, k: number) => void }>(function FlowMap(
-  { flow, file, selected, onSelect },
+export const FlowMap = forwardRef<CanvasHandle, { flow: FlowDef; file: FileDef; selected: Element | null; onSelect: (el: Element | null, k: number) => void; onAt?: (frame: string) => void }>(function FlowMap(
+  { flow, file, selected, onSelect, onAt },
   ref,
 ) {
   const frames = useMemo<FrameDef[]>(() => {
@@ -41,6 +41,7 @@ export const FlowMap = forwardRef<CanvasHandle, { flow: FlowDef; file: FileDef; 
       fileKey={`flow:${flow.id}`}
       selected={selected}
       onSelect={onSelect}
+      onAt={onAt}
       worldOverlay={({ world, k, positions }) => <Arrows flow={flow} frames={frames} world={world} k={k} positions={positions} />}
     />
   )

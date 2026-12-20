@@ -2,15 +2,41 @@ import type { FileDef, FlowDef } from '../types'
 import { hotspotLabel } from './hotspots'
 import { fullTitle } from '../studio/pages'
 
+interface Props {
+  flow: FlowDef | null
+  file: FileDef
+  /** Every flow of the file with the page that lists it, for a page that has none. */
+  others: { flow: FlowDef; page: string }[]
+  onFlow: (flow: FlowDef) => void
+  onPlay: (from?: string) => void
+  onFocus: (screen: string) => void
+}
+
 /** Right panel in prototype mode: the flow's steps and links, with Play. */
-export function FlowPanel({ flow, file, onPlay, onFocus }: { flow: FlowDef | null; file: FileDef; onPlay: (from?: string) => void; onFocus: (screen: string) => void }) {
+export function FlowPanel({ flow, file, others, onFlow, onPlay, onFocus }: Props) {
   if (!flow) {
     return (
       <aside className="panel inspector" aria-label="Flow">
         <div className="insp-empty">
-          <p className="insp-lead">No prototype flows for {file.name} yet.</p>
-          <p className="muted">Flows live in projects/&lt;project&gt;/flows.ts. Ask the AI to add one: name the screens in order and what each tap does.</p>
+          <p className="insp-lead">{others.length ? 'No flow starts on this page.' : `No prototype flows for ${file.name} yet.`}</p>
+          {/* a published design is read by people who cannot change it */}
+          {!others.length && import.meta.env.DEV && <p className="muted">Flows live in design/flows.ts. Ask your agent to add one: name the screens in order and what each tap does.</p>}
         </div>
+        {others.length > 0 && (
+          <section>
+            <h4 className="flow-h">Flows on other pages</h4>
+            <ol className="flow-steps">
+              {others.map(({ flow: f, page }) => (
+                <li key={f.id}>
+                  <button className="flow-step" onClick={() => onFlow(f)}>
+                    <span className="flow-name">{f.name}</span>
+                    <span className="flow-page">{page}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
       </aside>
     )
   }

@@ -241,6 +241,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 .flow-step:hover { background: var(--hover); }
 .flow-num { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 999px; background: var(--ink); color: var(--panel); font: 500 11px/1 var(--font-mono); }
 .flow-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-page { flex: none; margin-left: auto; font-weight: 400; color: var(--muted); }
 .flow-link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 0 32px; font-size: 12px; }
 .flow-link .token { margin: 0; }
 .flow-note { margin: 6px 0 0 32px; font-size: 12px; line-height: 1.5; color: var(--muted); }
@@ -420,14 +421,21 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 
 /* ---------- narrow windows (a phone, a tablet held upright): the panels fold behind a button each, one opens at a time ---------- */
 .canvas { --fit-left: 280px; --fit-right: 360px; } /* what Canvas keeps free for the panels when it fits frames */
-.panel-toggle { display: none; }
+.panel-toggle { position: absolute; top: var(--s-3); z-index: 4; display: none; height: 36px; padding: 0 10px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow-sm); font-size: var(--t-label); font-weight: 500; color: var(--ink-2); }
+.panel-toggle.is-files { left: var(--s-2); }
+.panel-toggle.is-inspect { right: var(--s-2); }
+.panel-toggle.has-layer { color: var(--accent-text); }
+.panel-toggle[aria-expanded="true"] { background: var(--ink); color: var(--panel); }
+/* beside a panel of the page around the studio, such as its comments: the inspector folds earlier, and the files stay */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .is-framed .canvas { --fit-right: 16px; }
+  .is-framed .panel-toggle.is-inspect { display: block; }
+  .is-framed .inspector { display: none; top: 56px; }
+  .is-framed[data-open="inspect"] .inspector { display: flex; }
+}
 @media (max-width: 900px) {
   .canvas { --fit-left: 16px; --fit-right: 16px; }
-  .panel-toggle { position: absolute; top: var(--s-3); z-index: 4; display: block; height: 36px; padding: 0 10px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow-sm); font-size: var(--t-label); font-weight: 500; color: var(--ink-2); }
-  .panel-toggle.is-files { left: var(--s-2); }
-  .panel-toggle.is-inspect { right: var(--s-2); }
-  .panel-toggle.has-layer { color: var(--accent-text); }
-  .panel-toggle[aria-expanded="true"] { background: var(--ink); color: var(--panel); }
+  .panel-toggle { display: block; }
   .mode-switch button { padding: 0 10px; }
   .panel { display: none; top: 56px; }
   .studio[data-open="files"] .sidebar, .studio[data-open="inspect"] .inspector { display: flex; }

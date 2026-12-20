@@ -21,6 +21,9 @@ import { LivePlayer } from './proto/live/LivePlayer'
 
 type Mode = 'design' | 'prototype'
 
+/** In the page of a service that hosts the design, which may have a panel of its own beside it. */
+const framed = window.parent !== window
+
 /** The flow a #prototype/<flowId> link names; `fileId` (the path's file) decides when two files have a flow with that id. */
 function flowFromHash(fileId?: string): FlowDef | undefined {
   const id = location.hash.match(/^#prototype\/(.+)$/)?.[1]
@@ -293,6 +296,11 @@ export function App() {
     [host.picking, host.send, file.id],
   )
 
+  const onAt = useCallback((id: string) => host.setAt(file.id, id), [host.setAt, file.id])
+  useEffect(() => {
+    if (frame) onAt(frame.id)
+  }, [frame, onAt])
+
   const flowGroups = useMemo(() => {
     const m = new Map<string, FlowDef[]>()
     for (const f of flows) m.set(f.group ?? 'Flows', [...(m.get(f.group ?? 'Flows') ?? []), f])
@@ -300,7 +308,7 @@ export function App() {
   }, [flows])
 
   return (
-    <div className="studio" data-open={open ?? undefined}>
+    <div className={framed ? 'studio is-framed' : 'studio'} data-open={open ?? undefined}>
       <main>
         {loading && <div className="loading">Loading {file.name}</div>}
         {loadError && (
@@ -309,9 +317,9 @@ export function App() {
           </div>
         )}
         {mode === 'design' || !flow ? (
-          <Canvas ref={canvas} frames={visibleFrames} fileKey={`${file.id}::${only ? 'only' : page}`} focusOnOpen={focusOnOpen} linkFor={linkFor} sectionLinkFor={sectionLinkFor} figmaLinkFor={figmaLinkFor} selected={selected?.el ?? null} onSelect={onSelect} pulse={pulse} pins={pins} onPin={onPin} onPick={onPick} />
+          <Canvas ref={canvas} frames={visibleFrames} fileKey={`${file.id}::${only ? 'only' : page}`} focusOnOpen={focusOnOpen} linkFor={linkFor} sectionLinkFor={sectionLinkFor} figmaLinkFor={figmaLinkFor} selected={selected?.el ?? null} onSelect={onSelect} pulse={pulse} pins={pins} onPin={onPin} onPick={onPick} onAt={onAt} />
         ) : (
-          <FlowMap ref={canvas} flow={flow} file={file} selected={selected?.el ?? null} onSelect={onSelect} />
+          <FlowMap ref={canvas} flow={flow} file={file} selected={selected?.el ?? null} onSelect={onSelect} onAt={onAt} />
         )}
         {activity.live && (
           <ActivityPanel
@@ -410,7 +418,7 @@ export function App() {
         ) : undefined}
       </Sidebar>
       {mode === 'prototype' && !selected ? (
-        <FlowPanel flow={flow} file={file} onPlay={(from) => setPlaying({ from })} onFocus={(id) => { setOpen(null); canvas.current?.focusFrame(id) }} />
+        <FlowPanel flow={flow} file={file} others={fileFlows.map((f) => ({ flow: f, page: pageLabel(flowPage(f)) }))} onFlow={(f) => { openPage(flowPage(f)); setFlowId(f.id); setOpen(null) }} onPlay={(from) => setPlaying({ from })} onFocus={(id) => { setOpen(null); canvas.current?.focusFrame(id) }} />
       ) : (
         <Inspector
           spec={spec}
