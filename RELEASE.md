@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.30.1 (2026-12-20)
+- Point to the docs at studio.tnodes.com and cut what they cover
+
 ## 0.30.0 (2026-12-20)
 - Two fingers zoom the canvas on a touch screen
 - The side panels fold in a narrow window, so a phone shows the design
