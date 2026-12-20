@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.33.2 (2026-12-20)
+- A screen counts as changed only for the rules that can reach it
+
 ## 0.33.1 (2026-12-20)
 - The studio opens in a project that has vite 8
 
