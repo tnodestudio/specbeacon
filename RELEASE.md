@@ -4,6 +4,11 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.33.0 (2026-12-20)
+- A framed studio says which frame is in view, and folds the inspector earlier
+- Find a hotspot on a summary too
+- A merge during a release no longer stops the releases after it
+
 ## 0.32.0 (2026-12-20)
 - Sb is the specbeacon command for short
 
