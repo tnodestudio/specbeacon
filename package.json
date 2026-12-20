@@ -84,7 +84,7 @@
     "type": "git",
     "url": "git+https://github.com/tnodestudio/specbeacon.git"
   },
-  "homepage": "https://github.com/tnodestudio/specbeacon#readme",
+  "homepage": "https://studio.tnodes.com/docs",
   "bugs": {
     "url": "https://github.com/tnodestudio/specbeacon/issues"
   }

@@ -1,5 +1,7 @@
 # Using the AI-first Design Studio
 
+Start with https://studio.tnodes.com/docs. This guide goes further into targets, specs and a site of your own.
+
 Designs are code. You describe a change to an AI agent, the agent edits the code, and everyone (tech, BA, QA,
 client) sees the same rendered result: the screens on a canvas, a spec for each screen, and a clickable prototype.
 There is no Figma step. Developers' agents then read the deployed design to build the app in React, Next.js,
@@ -219,27 +221,17 @@ name a PRD only in their text are listed as "version not recorded".
 
 ### With your team, at the hosted studio
 
-```
-specbeacon publish       # the first time it signs you in, and lets you pick or create the project
-specbeacon browse        # opens the project there
-specbeacon status        # who is signed in, and the approvals and comments of this branch's newest version
-```
+`specbeacon publish` sends the design to https://studio.tnodes.com, where only your team can open it, comment on it and
+approve it. It only runs when you run it. How it goes, versions and drafts, CI: https://studio.tnodes.com/docs/publish.
 
-This publishes the studio to https://studio.tnodes.com, where the members of your team open it and nobody else can.
-It only runs when you run it.
+Beyond that page:
 
-- **The first time**, in a terminal, `publish` opens the browser to sign in, then lists your teams' projects: pick one, or
-  create one. It keeps the project's id as `"publish"` in `design/studio.json` (`--project <id>` overrides it), and offers
-  to commit that line alone. It never commits without asking, and never pushes.
-- **An agent** is asked nothing and creates no project: run `specbeacon publish` once yourself.
-- `specbeacon login` signs in by itself, and `specbeacon logout` signs this computer out.
-
-- Each version names the branch and commit it was built from. Publishing a commit again returns the version it already has.
-- With uncommitted changes in `design/` the version is marked as a draft, and the command lists them. Changes elsewhere in the workspace (PRDs, notes) are not in the build and do not count.
-- **In CI** there is nobody to sign in: an owner creates a project token on the project's page. Store it as a secret
-  and give it to the command as `STUDIO_TOKEN`, with the project's id in `design/studio.json`. When CI checks out a commit instead of a branch, the branch comes from
-  GitHub's or GitLab's environment; elsewhere pass `--branch <name>`.
-- Agents have the MCP tool `publish`, which does the same.
+- `--project <id>` overrides the project in `design/studio.json`.
+- An agent is asked nothing and creates no project: run `specbeacon publish` once yourself. After that it can use the MCP
+  tool `publish`, which does the same.
+- Only changes in `design/` make a version a draft. Changes elsewhere in the workspace (PRDs, notes) are not in the build.
+- When CI checks out a commit instead of a branch, the branch comes from GitHub's or GitLab's environment; elsewhere pass
+  `--branch <name>`.
 
 ### On your own Cloudflare account
 

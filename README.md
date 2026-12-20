@@ -4,8 +4,9 @@ A Figma-like canvas where designs are React code driven by design tokens. Agents
 view them, inspect them and click through the prototypes. Developers' agents read the deployed design (specs,
 screenshots, flows, tokens) to build the app in React, Next.js, React Native, Flutter or SwiftUI.
 
-**New here? Read [docs/USAGE.md](docs/USAGE.md)**: how to run it, design with an agent, share it, build from it, and
-test it. Agents: [AGENTS.md](AGENTS.md). MCP setup: [docs/mcp-setup.md](docs/mcp-setup.md).
+**New here? Read https://studio.tnodes.com/docs**: install it, design with your agent, share the design with your team,
+and connect a developer's agent. What that leaves out is here: [docs/USAGE.md](docs/USAGE.md) for targets, specs and a
+site of your own, [docs/mcp-setup.md](docs/mcp-setup.md) for each agent's setup, [AGENTS.md](AGENTS.md) for agents.
 
 ## Install
 
@@ -37,16 +38,13 @@ design rules to the workspace's `AGENTS.md`, and registers the studio's MCP serv
 | `specbeacon typecheck` | Checks the project |
 | `specbeacon build` | Static site in `.design-studio/dist` |
 | `specbeacon deploy` | Publishes to Cloudflare Pages behind a password, with your Cloudflare login; creates the project and sets the password when needed (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
-| `specbeacon publish` | Publishes to your team at the hosted studio, https://studio.tnodes.com; nobody outside the team can open it. The first time it signs you in and lets you pick or create the project (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
-| `specbeacon browse`, `browse dev` | Opens the project at the hosted studio, or the studio on this computer, which it runs if it is not running |
-| `specbeacon status` | Who is signed in to the hosted studio, and how many screens of this branch's newest version are approved |
-| `specbeacon login`, `logout` | Signs in to the hosted studio in the browser, or out of it |
 | `specbeacon mcp` | The MCP server for the BA's and designer's agent, on this workspace: reads the design and writes specs (`get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`) |
 | `specbeacon setup-mcp` | Registers that server in the workspace (Claude Code, Kiro, opencode); `init` already does it. Run it in workspaces made before 0.8.0, and with `--force` in ones made before 0.27.0, whose configs start the command by its old name, `design-studio` |
 | `specbeacon drift` | Specs whose PRD changed since they were written (`--prd <path>` for one PRD, `--json` for agents). Specs record their PRD with the MCP tool `set_spec_source` |
 | `specbeacon stack` | The developer stack: framework and library per job, per target, with versions (`--refresh` looks up newer releases; `--yes` applies them) |
 | `specbeacon update-rules` | Refreshes the design rules in the workspace's `AGENTS.md` to the installed studio version (only the design-studio section; `--dry-run` previews). Run it after `specbeacon update` |
-| `specbeacon help`, `--version`, `update` | |
+
+Publishing to your team (`publish`, `browse`, `status`, `login`) and keeping up to date: https://studio.tnodes.com/docs/commands.
 
 In the studio: pan by scrolling or dragging, zoom with pinch or ⌘/Ctrl-scroll. Click any element to inspect it; hold
 Alt and hover another element for distances. Right-click a frame, a section, or a file, page or group in the sidebar to copy its link (it opens the studio
@@ -54,6 +52,9 @@ on it, and agents read its spec from it). The inspector copies the element as co
 (React, CSS and Tailwind for `react` / `nextjs`; React Native; Flutter; SwiftUI; Email), using token names where a value matches a token.
 
 ## Developers: build the app from the deployed design
+
+A design at the hosted studio needs no password: https://studio.tnodes.com/docs/agents. This section is about a site that
+`specbeacon deploy` made.
 
 The deployed studio also publishes an index for agents (screens, specs, flows, components, token files), behind the
 same password. Install the package and add the MCP server to your agent, with the password in your user-level config:
@@ -133,38 +134,7 @@ not support (box-shadow, gap, animation).
 
 ## Sample prompts for designers
 
-Also printed by `init` and kept in `design/README.md`. Replace the <…> parts. Give a copied frame link (right-click a
-frame > Copy link) wherever a screen is meant.
-
-**Set up the brand**
-> Put our brand into design/tokens.json: primary <#hex>, secondary <#hex>, font <family>, radius 8 and 16, our neutral greys. Run specbeacon tokens and check the Foundations pages.
-
-**Create a concept** (a real, clickable page to agree layout and style first)
-> Create a concept for <feature, e.g. "booking a delivery"> from <path to the PRD or section>. Two pages: the form and a confirmation. Use only the tokens; make the micro-interactions real.
-
-**Change the concept**
-> In the <feature> concept: rounder fields, move <control> into <field>, denser cards.
-
-**Confirm a concept and create the design**
-> The <feature> concept is confirmed. Create the design screens from it: one frame per state (default, filled, errors, loading, empty), the notes, the fake data and the prototype flow.
-
-**Create a design from the PRD**
-> Read <PRD path> and design the <module>: every screen with its states, notes for developers, and one flow through the main journey.
-
-**Create a page**
-> Add a page "<Settings>" to the App file: <what is on it>. Draw it as frames (default and empty), with notes and a hotspot from Home.
-
-**Create a subpage**
-> Add a subpage "<Change password>" to <Settings> (`<link>`): opened from its "<Change password>" row, with back. Fields: <…>. Validation: <…>. Add it to the flow and give it a spec.
-
-**Add a state**
-> `<link>` Add the "<no results>" state: <what shows> and a "<Retry>" button.
-
-**Change a flow or prototype**
-> In the <onboarding> flow, after <Verified> go to a new "<Bank details>" screen. Check every hotspot on the flow map.
-
-**Review and hand-off**
-> Read the spec of `<link>` and list missing states and edge cases. Then list the API calls the screen needs, with request and response shapes.
+From setting up the brand to the hand-off: [docs/USAGE.md](docs/USAGE.md#prompts-for-a-new-project).
 
 ## Working on the studio itself
 

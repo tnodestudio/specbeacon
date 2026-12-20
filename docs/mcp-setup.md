@@ -5,6 +5,9 @@ The studio's MCP server gives an agent the design: `read_design_link` (start her
 `list_assets`, `get_asset`, `export_node`, `list_components`, `list_tokens`, `get_token_file`. In the designer's workspace (local mode) it also writes specs:
 `get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`, and runs `check` (typecheck) and `publish` (section 6 of [USAGE](USAGE.md#6-share-the-studio)). Developers' servers (remote mode) only read the design; `get_asset` and `export_node` can save a file into your own project (`save_to`).
 
+A design at the hosted studio has a server of its own, with sign-in instead of a password:
+https://studio.tnodes.com/docs/agents. This page is about the server in the `specbeacon` command.
+
 It runs in two modes:
 
 | Who | Mode | Server command |
