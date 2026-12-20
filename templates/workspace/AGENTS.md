@@ -6,8 +6,8 @@ Designs are code. The `design/` folder holds the design project; the design stud
 ## Commands (run in this workspace)
 - `specbeacon dev` starts the studio (http://localhost:5173); leave it running while you work.
 - `specbeacon tokens` regenerates `design/generated/` after `tokens.json` changes (`build` does it too, and a running `dev` on every save of `tokens.json`).
-- `specbeacon typecheck` after every change. `specbeacon build` makes the static site; `specbeacon publish` sends it to the team's project at https://studio.tnodes.com (the user runs it in a terminal the first time, to sign in and choose the project), and `specbeacon deploy` uploads it to the Cloudflare Pages project in `design/studio.json` (each only when the user asks).
-- `specbeacon mcp` is the studio's MCP server (list and read frames, sections, screenshots, assets, components, tokens, typecheck), registered in `.mcp.json` (Claude Code), `.kiro/settings/mcp.json` (Kiro) and `opencode.json` (opencode). **If its tools (`screenshot_frame`, `get_frame_spec`, …) are not available to you, do not write your own screenshot or spec scripts: ask the user to run `specbeacon setup-mcp` here and restart the agent.**
+- `specbeacon typecheck` after every change. `specbeacon check` when a feature is done and before `publish` or `deploy`: it clicks through every flow and prototype and lists dead hotspots, buttons and branches, wrong frame heights (`--fix` corrects them) and broken studio links in the PRDs and specs (`--match <text>` for one feature). Do not write your own click-through scripts. `specbeacon build` makes the static site; `specbeacon publish` sends it to the team's project at https://studio.tnodes.com (the user runs it in a terminal the first time, to sign in and choose the project), and `specbeacon deploy` uploads it to the Cloudflare Pages project in `design/studio.json` (each only when the user asks).
+- `specbeacon mcp` is the studio's MCP server (list and read frames, sections, screenshots, assets, components, tokens, `check`), registered in `.mcp.json` (Claude Code), `.kiro/settings/mcp.json` (Kiro) and `opencode.json` (opencode). **If its tools (`screenshot_frame`, `get_frame_spec`, …) are not available to you, do not write your own screenshot or spec scripts: ask the user to run `specbeacon setup-mcp` here and restart the agent.**
 
 ## Layout of design/
 - `tokens.json` source of truth for tokens. Edit this, never `generated/` (`tokens.css`, `tailwind.css`, `tokens.dart`, `tokens.swift`, `tokens.index.json`).
@@ -15,7 +15,7 @@ Designs are code. The `design/` folder holds the design project; the design stud
 - `studio.json` title, token prefix (`--__PREFIX__-color-…`, Flutter and Swift `<Prefix>Colors`), Cloudflare Pages project, `targets` (the platforms developers build in: `react`, `nextjs`, `react-native`, `flutter`, `swift`, `email`, `hono`). Optional `icon`: the project's logo for the browser tab and the sidebar, a path relative to `design/` (`"icon": "assets/logo.svg"`, square); without it the studio's icon is used.
 - `master/ds.ts` token helpers: `c()`, `radius()`, `text()`, `shadow()`, `alpha()`, `asset()`, `meta()`. `master/Foundations.tsx` the token pages. `master/live.tsx` the prototype player's toast and dialog.
 - `screens/` screens as components (`<Screen>.tsx`), developer notes next to them (`<Screen>.md`), canvas frames in `frames.tsx`.
-- `flows.ts` prototype flows: ordered steps (frame ids) and hotspots (`text` = visible label, `component`, `selector`, `closest`, `after`, `to` = frame id or 'back'). Check that every hotspot resolves on the Prototype tab's flow map.
+- `flows.ts` prototype flows: ordered steps (frame ids) and hotspots (`text` = visible label, `component`, `selector`, `closest`, `after`, `to` = frame id or 'back'). `specbeacon check` finds hotspots that resolve to nothing.
 - `prototypes/` interactive prototypes over the same screens. `assets/` images. `project.ts` lists the studio files.
 
 ## Concepts, designs, pages, subpages
@@ -30,7 +30,7 @@ Designs are code. The `design/` folder holds the design project; the design stud
 3. Every `FrameDef` gets `notes` for developers: states, behaviour, token usage, API and acceptance criteria, and how to build it on each target in `studio.json` (React / Next.js elements, React Native components, Flutter widgets, SwiftUI views); skip targets the project does not ship on.
 4. Each screen is one component whose props set its state; `<Screen>.md` is its spec (purpose, states, fields and validation, actions, API, acceptance criteria, an Implementation section per target). Keep it current with the code.
 5. Mobile screens render at 390px wide and set `platform: 'mobile'` on the file.
-6. After changes: `specbeacon typecheck`; for visual checks use the MCP `screenshot_frame` tool while `specbeacon dev` runs.
+6. After changes: `specbeacon typecheck`; for visual checks use the MCP `screenshot_frame` tool while `specbeacon dev` runs. When the feature is done: `specbeacon check`.
 
 ## Developers building from the deployed design
 `specbeacon deploy` publishes the design with an index for agents (`/spec/`: frames, flows, components, tokens, token files). Developers connect their agent with `specbeacon mcp --url <deployed site>` and `STUDIO_PASSWORD`; see the studio's `docs/mcp-setup.md`. Keep specs complete: that is what their agent reads.

@@ -5,6 +5,7 @@
 //   specbeacon build                 static site in .design-studio/dist
 //   specbeacon tokens                regenerate design/generated from design/tokens.json
 //   specbeacon typecheck             tsc over design/
+//   specbeacon check [--only flows,links] [--match <text>] [--fix]   types, flows, prototypes, frame heights, links
 //   specbeacon deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
 //   specbeacon publish [--project <id>] [--branch <name>]   build, then publish to your team at the hosted studio,
 //                                    https://studio.tnodes.com (only when you run it; the first time, in a terminal, it
@@ -41,6 +42,10 @@ const usage = `specbeacon <command>
   build            build the static site (.design-studio/dist)
   tokens           regenerate design/generated from design/tokens.json
   typecheck        typecheck design/
+  check            everything that can break without a type error: every flow hotspot, every branch and button of the
+                   interactive prototypes, frame heights (--fix corrects them), and studio links in the PRDs and specs;
+                   and the typecheck. --only types,flows,prototypes,heights,links for some, --match <text> for one
+                   feature, --json for agents
   deploy           publish to Cloudflare Pages behind a password (logs in, creates the project and sets the password
                    when needed; project: "deploy" in design/studio.json, --project <name> to override)
   publish          build, then publish to your team at the hosted studio, https://studio.tnodes.com. The first time, in a
@@ -100,7 +105,7 @@ if (cmd === 'init') {
   process.exit(r.status ?? 1)
 }
 
-const known = ['dev', 'browse', 'build', 'tokens', 'typecheck', 'deploy', 'publish', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
+const known = ['dev', 'browse', 'build', 'tokens', 'typecheck', 'check', 'deploy', 'publish', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
 if (!known.includes(cmd)) {
   console.error(`specbeacon: unknown command "${cmd}".\n\n${usage}`)
   process.exit(1)
@@ -149,6 +154,7 @@ if (cmd === 'setup-mcp') {
 }
 if (cmd === 'tokens') node(script('build-tokens.mjs'), [], env)
 else if (cmd === 'typecheck') node(script('typecheck.mjs'), [], env)
+else if (cmd === 'check') node(script('check.mjs'), rest, env)
 else if (cmd === 'dev' || cmd === 'browse') {
   const port = rest.includes('--port') ? [rest[rest.indexOf('--port') + 1]] : []
   if (cmd === 'browse') {

@@ -12,9 +12,10 @@ import { useHostPins } from './studio/pins'
 import { inSection, sectionPath } from './studio/sections'
 import { buildTokenIndex, type TokenIndex, type TokenRecord } from './inspect/tokens'
 import { formatsFor, inspectElement, type Format } from './inspect/spec'
-import type { FileDef, FlowDef, FrameDef } from './types'
+import type { FileDef, FlowDef, FrameDef, Hotspot } from './types'
 import { FlowMap } from './proto/FlowMap'
 import { FlowPanel } from './proto/FlowPanel'
+import { findHotspot, hotspotLabel } from './proto/hotspots'
 import { Player } from './proto/Player'
 import { LivePlayer } from './proto/live/LivePlayer'
 
@@ -79,7 +80,15 @@ export function App() {
     ;(window as unknown as Record<string, unknown>).__studio = {
       frameIdForNode: (nodeId: string) => file.frames.find((f) => f.figmaNodeId === nodeId)?.id,
       renderOnly: (id: string | null) => setOnly(id),
-      frames: () => file.frames.map((f) => ({ id: f.id, node: f.figmaNodeId, title: f.title })),
+      frames: () => file.frames.map((f) => ({ id: f.id, node: f.figmaNodeId, title: f.title, height: f.height, linkedFrom: f.linkedFrom })),
+      /** Hotspots of this file's flows that find nothing in a frame, as `renderOnly` draws it (`specbeacon check`). */
+      lostHotspots: (id: string) => {
+        const body = document.querySelector(`[data-frame-body][data-frame-id="${CSS.escape(id)}"]`)
+        const timed = (h: Hotspot) => h.after !== undefined && !h.text && !h.component && !h.selector
+        return (project.flows ?? [])
+          .filter((f) => f.file === file.id)
+          .flatMap((f) => f.steps.filter((s) => s.screen === id).flatMap((s) => (s.hotspots ?? []).filter((h) => !timed(h) && !(body && findHotspot(body, h))).map((h) => ({ flow: f.id, hotspot: h.text ?? h.selector ?? h.component ?? hotspotLabel(h) }))))
+      },
       /** Open an interactive prototype by id, or by part of its name (and group), wherever it is listed. */
       play: (name: string, group?: string) => {
         // by id, else by name (case-insensitive): exact, then starts with, then contains

@@ -5,7 +5,8 @@
 // element of a frame (a logo, icon, illustration) rendered as PNG at 1x-4x or as SVG.
 //
 // Two modes:
-//   local   specbeacon mcp                    in a workspace with design/ (designers and their agents); also `check`, `publish`
+//   local   specbeacon mcp                    in a workspace with design/ (designers and their agents); also the spec
+//                                             tools, `check` and `publish`
 //   remote  specbeacon mcp --url <site>       a deployed studio (developers building the app); reads /spec/* and
 //                                             /f/<file>/<frame>.md, sends STUDIO_USER and STUDIO_PASSWORD as HTTP Basic auth
 // env: STUDIO_URL (the studio: dev server or deployed site), STUDIO_PASSWORD (deployed site's password: the shared one,
@@ -19,6 +20,8 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assetList, readAsset, saveTarget, sha256, svgKey } from './assets.mjs'
+import { launchBrowser } from './browser.mjs'
+import { PARTS } from './check.mjs'
 import { createSpecs } from './frame-spec.mjs'
 import { activeProject, projectDir, targetsInUseIn, workspaceRoot } from './project.mjs'
 import { builtDesign, Fail, fail, INLINE_IMAGE, INLINE_SVG, kb, parseTarget, px, registerReadTools, target, text, tool } from './read-tools.mjs'
@@ -131,18 +134,11 @@ async function checkShown(t) {
  */
 async function withFrame(t, scale, fn) {
   await checkShown(t)
-  let chromium
-  try {
-    ;({ chromium } = await import('playwright-core'))
-  } catch {
-    throw new Fail('playwright-core is not installed.')
-  }
-  const exe = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((p) => existsSync(p))
   let browser
   try {
-    browser = await chromium.launch(exe ? { executablePath: exe } : {})
+    browser = await launchBrowser()
   } catch (e) {
-    throw new Fail(`No browser for screenshots: install Google Chrome (or run npx playwright install chromium). ${e.message.split('\n')[0]}`)
+    throw new Fail(e.message)
   }
   try {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: scale, ...(PASSWORD ? { httpCredentials: { username: USER, password: PASSWORD, origin: new URL(STUDIO_URL).origin } } : {}) })
@@ -699,10 +695,21 @@ if (!REMOTE) {
 if (!REMOTE)
   server.registerTool(
     'check',
-    { description: 'Typecheck the design project (specbeacon typecheck). Run after editing screens or components.', inputSchema: {} },
-    async () =>
+    {
+      description:
+        'Checks the design (specbeacon check): types; flows (every step and hotspot resolves); prototypes (clicks through every branch, button and link of the interactive prototypes: errors, ways to screens that do not exist, branches it could not try); heights (declared frame height against the real one); links (studio links in the PRDs and specs). It opens a studio and a browser of its own, so do not write scripts for this. After each edit run only: ["types"] (seconds); the rest when a feature is done, with match for that feature alone.',
+      inputSchema: {
+        only: z.array(z.enum(PARTS)).optional().describe('some of the checks; all when left out'),
+        match: z.string().optional().describe('only flows, prototypes, frames and links that contain this text, e.g. log-in'),
+        fix: z.boolean().optional().describe('heights: write the real height into the frames that state it as a number'),
+      },
+    },
+    async ({ only, match, fix }) =>
       new Promise((resolve) =>
-        execFile(process.execPath, [join(STUDIO, 'scripts', 'typecheck.mjs')], { cwd: workspaceRoot(), timeout: 300000 }, (err, stdout, stderr) => resolve(err ? fail((stdout + stderr).trim().slice(0, 8000) || String(err)) : text('Typecheck passed.'))),
+        execFile(process.execPath, [join(STUDIO, 'scripts', 'check.mjs'), ...(only?.length ? ['--only', only.join(',')] : []), ...(match ? ['--match', match] : []), ...(fix ? ['--fix'] : [])], { cwd: workspaceRoot(), timeout: 300000 }, (err, stdout, stderr) => {
+          if (fix) invalidateFrames()
+          resolve((err ? fail : text)((stdout.trim() || stderr.trim() || String(err)).slice(0, 12000)))
+        }),
       ),
   )
 

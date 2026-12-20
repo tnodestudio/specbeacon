@@ -184,7 +184,7 @@ Ask for one change at a time and check it before asking for the next.
 
 The studio has an MCP server, so agents can see the design as well as edit its files: open a studio link, list files,
 frames and flows, read a frame's spec, take a screenshot of a frame, list components and tokens, fetch the token files,
-and run the typecheck. It runs in two modes:
+and run the checks of section 9. It runs in two modes:
 
 - **BA and designers:** `specbeacon mcp` in the workspace (with `specbeacon dev` running) reads `design/` and
   writes specs: `get_spec_target` (where a frame's spec is and what it lacks), `update_spec` (write one section),
@@ -360,16 +360,31 @@ one screen; a section link (right-click a section > Copy section link) at a page
 | **BA / client** | The Prototype tab, and each spec's flow, rules and acceptance criteria. |
 | **QA** | Each spec's acceptance criteria, the canvas states, and the checks below. |
 
-## 9. Checks (with `specbeacon dev` running)
+## 9. Checks
 
 | Command | What it does |
 |---|---|
 | `specbeacon typecheck` | TypeScript check of the project. |
-| `node scripts/live-smoke/flowmaps.mjs` | Checks that every hotspot of every flow resolves on the flow map. |
-| `node scripts/live-smoke/crawl.mjs` | Taps every button on every prototype screen and reports taps that do nothing, missing screens and errors. |
-| `node scripts/shot.mjs <frame-id> out.png` | Screenshot of one frame. |
+| `specbeacon check` | The typecheck and the other four parts below, on the whole design. Needs Chrome or Chromium; `specbeacon dev` need not run. |
+| `specbeacon drift` | Specs whose PRD changed since they were written (section 5). |
 
-(The smoke scripts are in the studio install; set `STUDIO_PROJECT_DIR` to the workspace's `design/` and `STUDIO_URL` to the running studio.)
+`specbeacon check` clicks through the design and lists what is broken, with the file or screen to open:
+
+| Part | Broken means |
+|---|---|
+| `types` | The typecheck fails. |
+| `flows` | A step has no frame, or a hotspot finds no element or leads nowhere. |
+| `prototypes` | A button, link or branch of an interactive prototype throws, or leads to a screen that does not exist. |
+| `heights` | A frame's `height` is not its real one, so it overlaps its neighbour or leaves a gap. `--fix` writes the right number; a height that code computes is listed for you to change. |
+| `links` | A studio link in a PRD, spec or other document of the workspace opens nothing. |
+
+`--only flows,links` runs some parts, `--match <text>` only the flows, prototypes, frames and links whose name, id, page or address has that text, `--json` is for agents. It exits 1 when something is broken, so it can run in CI or before `publish` or `deploy`.
+
+Notes are worth a look but do not fail the check: a button that does nothing, or a screen no tap reached. A form that stays closed because the check does not know a valid entry gets one from the screen's `steps`:
+
+```ts
+steps: { fill: { 'Postal code': '520123' } } // label of the field: what the check types into it
+```
 
 ## 10. Rules worth keeping
 

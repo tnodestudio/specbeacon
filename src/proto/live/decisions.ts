@@ -36,6 +36,11 @@ export interface LiveSteps {
   next?: readonly Onward[]
   /** Entries worth typing, or what to look for. */
   hints?: readonly string[]
+  /**
+   * Entries the screen's form accepts, by field label ({ 'Postal code': '238801' }). `specbeacon check` types them;
+   * needed only for a field with a format of its own, the others get a likely entry for their type.
+   */
+  fill?: Readonly<Record<string, string>>
   /** Shows an iOS / Android switch, for screens that look different on each. Read it with `scenario('Platform')`. */
   platform?: boolean
 }

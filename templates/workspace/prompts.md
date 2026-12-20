@@ -25,7 +25,7 @@ Replace the <…> parts. Give a copied frame link (right-click a frame > Copy li
 > `<link>` Add the "<no results>" state: <what shows> and a "<Retry>" button.
 
 **Change a flow or prototype**
-> In the <onboarding> flow, after <Verified> go to a new "<Bank details>" screen. Check every hotspot on the flow map.
+> In the <onboarding> flow, after <Verified> go to a new "<Bank details>" screen. Run specbeacon check on it.
 
 **Review and hand-off**
 > Read the spec of `<link>` and list missing states and edge cases. Then list the API calls the screen needs, with request and response shapes.
