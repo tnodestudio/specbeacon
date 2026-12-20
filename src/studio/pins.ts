@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 // A page that frames the studio can keep comments on its frames. It sends the pins to draw, and the studio tells it
-// which place or pin a person clicked. The comments' text stays with that page. Messages, all plain objects:
+// which place or pin a person clicked, and which frame they are at. The comments' text stays with that page. Messages,
+// all plain objects:
 //   page to studio: { type: 'studio:hello' }, { type: 'studio:pins', pins: Pin[], picking: boolean },
 //                   { type: 'studio:show', file, frame }
 //   studio to page: { type: 'studio:ready' } (once it listens, and after each hello), { type: 'studio:pin', id },
-//                   { type: 'studio:place', file, frame, x, y }, { type: 'studio:cancel' } (Escape while picking)
+//                   { type: 'studio:place', file, frame, x, y }, { type: 'studio:cancel' } (Escape while picking),
+//                   { type: 'studio:at', file, frame } (each time it is another one, and after each hello)
 
 export interface Pin {
   id: string
@@ -38,11 +40,23 @@ export function useHostPins(onShow: (file: string, frame: string) => void) {
   show.current = onShow
   // '*', because a build does not know which host serves it. What is sent names a place and no content.
   const send = useCallback((message: object) => window.parent !== window && window.parent.postMessage(message, '*'), [])
+  const at = useRef<{ file: string; frame: string } | null>(null)
+  const setAt = useCallback(
+    (file: string, frame: string) => {
+      if (at.current?.file === file && at.current.frame === frame) return
+      at.current = { file, frame }
+      send({ type: 'studio:at', file, frame })
+    },
+    [send],
+  )
   useEffect(() => {
     if (window.parent === window) return
     const on = (e: MessageEvent) => {
       if (e.source !== window.parent) return
-      if (e.data?.type === 'studio:hello') send({ type: 'studio:ready' })
+      if (e.data?.type === 'studio:hello') {
+        send({ type: 'studio:ready' })
+        if (at.current) send({ type: 'studio:at', ...at.current })
+      }
       if (e.data?.type === 'studio:pins') setState({ pins: readPins(e.data.pins), picking: e.data.picking === true })
       if (e.data?.type === 'studio:show' && text(e.data.file) && text(e.data.frame)) show.current(e.data.file, e.data.frame)
     }
@@ -50,5 +64,5 @@ export function useHostPins(onShow: (file: string, frame: string) => void) {
     send({ type: 'studio:ready' })
     return () => window.removeEventListener('message', on)
   }, [send])
-  return { ...state, send }
+  return { ...state, send, setAt }
 }

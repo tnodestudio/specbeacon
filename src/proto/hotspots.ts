@@ -13,7 +13,7 @@ export function findHotspot(screen: Element, h: Hotspot): Element | null {
   } else if (h.text) {
     const want = norm(h.text)
     // deepest elements whose own visible text is exactly the wanted text
-    matches = [...screen.querySelectorAll('span, div, p, a, button, label')].filter((e) => norm(e.textContent) === want && ![...e.children].some((c) => norm(c.textContent) === want))
+    matches = [...screen.querySelectorAll('span, div, p, a, button, label, summary')].filter((e) => norm(e.textContent) === want && ![...e.children].some((c) => norm(c.textContent) === want))
   }
   const el = matches[h.nth ?? 0]
   if (!el) return null

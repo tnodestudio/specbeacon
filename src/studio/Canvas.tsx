@@ -3,7 +3,7 @@ import type { FrameDef } from '../types'
 import { Draw, FrameBoundary } from './FrameBoundary'
 import type { Pin } from './pins'
 import { absoluteLinks, inSection, sectionKey, sectionPath } from './sections'
-import { MIN_K, pinched, zoomed, type Point, type View } from './view'
+import { MIN_K, nearest, pinched, zoomed, type Point, type View } from './view'
 
 export interface CanvasHandle {
   focusFrame: (id: string) => void
@@ -51,10 +51,12 @@ interface Props {
   onPin?: (id: string) => void
   /** While set, a click gives the place it hits in a frame instead of selecting, and Escape gives null. */
   onPick?: (at: { frame: string; x: number; y: number } | null) => void
+  /** The frame in the middle of the view, told each time the view comes to rest. */
+  onAt?: (frame: string) => void
   worldOverlay?: (ctx: { world: HTMLDivElement | null; k: number; positions: Record<string, { x: number; y: number }> }) => React.ReactNode
 }
 
-export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, onPin, onPick }, ref) {
+export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, onPin, onPick, onAt }, ref) {
   const [menu, setMenu] = useState<{ x: number; y: number; id: string; section?: string } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const say = (msg: string) => {
@@ -211,13 +213,15 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     [frames, positions, sizeOf],
   )
 
+  // The floating panels on both sides take room: studio.css says how much, because it folds them in a narrow window.
+  const panels = (c: HTMLElement) => {
+    const room = getComputedStyle(c)
+    return { padL: parseFloat(room.getPropertyValue('--fit-left')), padR: parseFloat(room.getPropertyValue('--fit-right')) }
+  }
   const fitRect = useCallback((r: { x: number; y: number; w: number; h: number }, maxK = 1) => {
     const c = container.current
     if (!c) return
-    // leave room for the floating panels on both sides: studio.css says how much, because it folds them in a narrow window
-    const room = getComputedStyle(c)
-    const padL = parseFloat(room.getPropertyValue('--fit-left'))
-    const padR = parseFloat(room.getPropertyValue('--fit-right'))
+    const { padL, padR } = panels(c)
     const padY = 72
     const w = c.clientWidth - padL - padR
     const h = c.clientHeight - padY * 2
@@ -236,6 +240,15 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
       fitted.current = fileKey
     }
   }, [bounds, fileKey, fitRect, focusOnOpen, frames, sizeOf])
+
+  useEffect(() => {
+    const c = container.current
+    if (!onAt || !c || moving || fitted.current !== fileKey) return
+    const { padL, padR } = panels(c)
+    const boxes = frames.flatMap((f) => (positions[f.id] && sizeOf(f) ? [{ id: f.id, ...positions[f.id], ...sizeOf(f)! }] : []))
+    const at = nearest(view, { x: (padL + c.clientWidth - padR) / 2, y: c.clientHeight / 2 }, boxes)
+    if (at) onAt(at.id)
+  }, [fileKey, frames, moving, onAt, positions, sizeOf, view])
 
   useImperativeHandle(ref, () => ({
     focusFrame: (id) => {

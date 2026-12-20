@@ -25,3 +25,11 @@ export function pinched(v: View, from: [Point, Point], to: [Point, Point]): View
   const middle = ([a, b]: [Point, Point]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
   return zoomed(v, apart(to) / apart(from), middle(from), middle(to))
 }
+
+/** The box nearest to a point of the window, or the first of those that are as near. Its own box is at no distance. */
+export function nearest<T extends { x: number; y: number; w: number; h: number }>(v: View, p: Point, boxes: T[]): T | undefined {
+  const x = (p.x - v.x) / v.k
+  const y = (p.y - v.y) / v.k
+  const away = (b: T) => Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h))
+  return boxes.reduce<T | undefined>((best, b) => (best && away(best) <= away(b) ? best : b), undefined)
+}
