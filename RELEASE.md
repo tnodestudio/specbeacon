@@ -4,6 +4,18 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.31.0 (2026-12-20)
+- MCP server lists new frames at once, and screenshots say why they fail
+- Links to a prototype flow open that flow
+- --help after a command prints the help instead of running it
+- Web prototypes say browser window instead of phone
+- A spec goes stale only when the PRD sections it uses change
+  - **Needs action**: run `specbeacon drift --upgrade` once in each workspace, so the sources recorded before this version are compared by section too.
+- Specbeacon check clicks through the whole design and lists what is broken
+- Design review before a screen is shown, and the answer to "PRD or spec?"
+  - **Needs action**: run `specbeacon update-rules` in each workspace, so its agents follow the design review and use `specbeacon check`.
+- Publish and live-tokens tests pass whatever runs beside them
+
 ## 0.30.1 (2026-12-20)
 - Point to the docs at studio.tnodes.com and cut what they cover
 
