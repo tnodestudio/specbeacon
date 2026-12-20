@@ -21,10 +21,11 @@ test('a new workspace gets the server for Claude Code, Kiro and opencode', () =>
   assert.deepEqual(read('opencode.json').mcp.servers['design-studio'], opencodeEntry)
 })
 
-// not design-studio too: another package has a command of that name, and npm does not install the two side by side then
-test('the package installs one command, the one the configs start', () => {
+// not design-studio too: another package has a command of that name, and npm does not install the two side by side then.
+// Storybook's sb package has that effect on sb, which docs/USAGE.md answers.
+test('the package installs the command the configs start, and sb for short', () => {
   const { bin } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-  assert.deepEqual(Object.keys(bin), [SERVER.command])
+  assert.deepEqual(Object.keys(bin), [SERVER.command, 'sb'])
 })
 
 test('opencode: other servers and settings are kept; a plain-JSON opencode.jsonc is used instead of a new file', () => {

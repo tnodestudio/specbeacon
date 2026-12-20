@@ -11,7 +11,7 @@ site of your own, [docs/mcp-setup.md](docs/mcp-setup.md) for each agent's setup,
 ## Install
 
 ```
-npm install -g @tnodestudio/specbeacon               # gives the specbeacon command
+npm install -g @tnodestudio/specbeacon               # gives the specbeacon command, and sb for short
 specbeacon update                                    # later: install the latest version, show what changed
 specbeacon update-rules                              # then, in each workspace: refresh the design rules in AGENTS.md
 ```

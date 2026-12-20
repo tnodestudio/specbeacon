@@ -15,6 +15,9 @@ Install the studio once:
 npm install -g @tnodestudio/specbeacon
 ```
 
+`sb` is the same command, shorter: `sb dev`, `sb publish`. If npm stops with `EEXIST` at `bin/sb`, another package already
+installed a command of that name, such as Storybook's `sb`. Remove that one (`npm uninstall -g sb`) and install again.
+
 Then, in each PRD workspace:
 
 ```
