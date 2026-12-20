@@ -65,7 +65,8 @@ const stop = (e) => {
   process.exit(1)
 }
 
-if (!cmd || cmd === '-h' || cmd === '--help' || cmd === 'help') {
+// also after a command (specbeacon dev --help): the help only, the command does not run
+if (!cmd || cmd === 'help' || process.argv.slice(2).some((a) => a === '-h' || a === '--help')) {
   console.log(usage)
   process.exit(0)
 }
