@@ -48,6 +48,9 @@ export interface Met {
 
 export const PLATFORM: Decision = { key: 'Platform', title: 'Phone', choices: [{ label: 'iOS', leads: '' }, { label: 'Android', leads: '' }] }
 
+/** Where the tester acts, for the panels' texts: the phone, or the browser window that a web prototype is drawn in. */
+export const actIn = (platform: 'mobile' | 'web') => (platform === 'mobile' ? { tap: 'tap', place: 'the phone' } : { tap: 'click', place: 'the browser window' })
+
 /** The same decision for another role, with its own ticks. */
 export const forRole = (d: Decision, role: string): Decision => ({ ...d, key: `${d.key} (${role})` })
 

@@ -212,7 +212,7 @@ export function LivePlayer({ project, entry, onClose }: Props) {
         </div>
         <aside className="live-side">
           {def?.notes && <p>{def.notes}</p>}
-          {steps && <StepsNow steps={steps} onward={here.find((d) => !steps.decisions?.includes(d))} state={stepsState} />}
+          {steps && <StepsNow steps={steps} onward={here.find((d) => !steps.decisions?.includes(d))} state={stepsState} on={entry.platform} />}
           {entry.scenarios?.map((sc) => (
             <label key={sc.key} className="live-scenario">
               <span>{sc.key}</span>

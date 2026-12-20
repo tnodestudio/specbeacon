@@ -42,3 +42,8 @@ test('a first decision starts the list over', { skip: !typescript }, () => {
 test('the ticks of two roles are kept apart', { skip: !typescript }, () => {
   assert.notEqual(d.tryKey(d.forRole(sing, 'Admin'), 'Ok'), d.tryKey(d.forRole(sing, 'User'), 'Ok'))
 })
+
+test('the panels name the phone on a mobile prototype and the browser window on a web one', { skip: !typescript }, () => {
+  assert.deepEqual(d.actIn('mobile'), { tap: 'tap', place: 'the phone' })
+  assert.deepEqual(d.actIn('web'), { tap: 'click', place: 'the browser window' })
+})
