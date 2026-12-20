@@ -416,3 +416,25 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 .frame:has(.frame-pulse) .frame-title { color: var(--accent); }
 @keyframes frame-pulse { 0% { opacity: 0; } 12%, 65% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .frame-pulse, .activity-dot.is-fresh { animation: none; } .switch, .switch::after, .activity-chevron { transition: none; } }
+
+/* ---------- narrow windows (a phone, a tablet held upright): the panels fold behind a button each, one opens at a time ---------- */
+.canvas { --fit-left: 280px; --fit-right: 360px; } /* what Canvas keeps free for the panels when it fits frames */
+.panel-toggle { display: none; }
+@media (max-width: 900px) {
+  .canvas { --fit-left: 16px; --fit-right: 16px; }
+  .panel-toggle { position: absolute; top: var(--s-3); z-index: 4; display: block; height: 36px; padding: 0 10px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow-sm); font-size: var(--t-label); font-weight: 500; color: var(--ink-2); }
+  .panel-toggle.is-files { left: var(--s-2); }
+  .panel-toggle.is-inspect { right: var(--s-2); }
+  .panel-toggle.has-layer { color: var(--accent-text); }
+  .panel-toggle[aria-expanded="true"] { background: var(--ink); color: var(--panel); }
+  .mode-switch button { padding: 0 10px; }
+  .panel { display: none; top: 56px; }
+  .studio[data-open="files"] .sidebar, .studio[data-open="inspect"] .inspector { display: flex; }
+  .sidebar { width: min(340px, 100% - var(--s-2) * 2); }
+  /* the lower half only: the layer it describes stays in sight */
+  .inspector { top: auto; left: var(--s-2); width: auto; max-width: 420px; max-height: max(50%, 240px); margin-left: auto; }
+  .activity { left: var(--s-2); bottom: 64px; max-width: calc(100% - var(--s-2) * 2); }
+  .activity-list { max-width: calc(100vw - var(--s-2) * 2); }
+}
+/* no pointer to hover with: Copy always shows, and the mouse and keyboard hints do not */
+@media (hover: none) { .copy { opacity: 1; } .keys { display: none; } }

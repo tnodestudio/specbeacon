@@ -214,9 +214,10 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
   const fitRect = useCallback((r: { x: number; y: number; w: number; h: number }, maxK = 1) => {
     const c = container.current
     if (!c) return
-    // leave room for the floating panels on both sides
-    const padL = 280
-    const padR = 360
+    // leave room for the floating panels on both sides: studio.css says how much, because it folds them in a narrow window
+    const room = getComputedStyle(c)
+    const padL = parseFloat(room.getPropertyValue('--fit-left'))
+    const padR = parseFloat(room.getPropertyValue('--fit-right'))
     const padY = 72
     const w = c.clientWidth - padL - padR
     const h = c.clientHeight - padY * 2
