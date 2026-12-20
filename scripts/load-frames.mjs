@@ -45,7 +45,10 @@ export default async function frames() {
       out.push({ file: f.id, id: fr.id, title: fr.title, page: fr.page, section: fr.section, group: fr.group, notes: typeof fr.notes === 'string' ? fr.notes : undefined, component: componentOf(fr.render), origin: held.get(fr) })
     }
   }
-  return { name: project.name, parents: project.parents ?? {}, files: project.files.map((f) => ({ id: f.id, name: f.name, parent: f.parent, kind: f.kind, platform: f.platform, targets: f.targets })), frames: out }
+  return { name: project.name, parents: project.parents ?? {}, files: project.files.map((f) => ({ id: f.id, name: f.name, parent: f.parent, kind: f.kind, platform: f.platform, targets: f.targets })), frames: out,
+    flows: (project.flows ?? []).map((f) => ({ id: f.id, name: f.name, file: f.file, group: f.group, steps: f.steps.map((s) => ({ screen: s.screen, to: (s.hotspots ?? []).map((h) => h.to) })) })),
+    entries: (project.live?.entries ?? []).map((e) => ({ id: e.id, name: e.name, start: e.start, files: e.files, pages: e.pages, scenarios: e.scenarios, platform: e.platform })),
+    concepts: (project.concepts ?? []).map((c) => ({ id: c.id, pages: Object.keys(c.pages ?? {}) })) }
 }
 `
 
@@ -150,7 +153,10 @@ function withBrowserGlobals(fn) {
   })
 }
 
-/** { name, files, frames } of the project in `dir` (each frame with its `origin` when known), or throws (callers fall back). */
+// one project runs at a time: the browser globals are shared, and the first run to finish would take them from the others
+let turn = Promise.resolve()
+
+/** { name, files, frames, flows, entries, concepts } of the project in `dir` (each frame with its `origin` when known), or throws (callers fall back). */
 export const loadProjectFrames = (dir) => runProject(dir, ENTRY, { origins: true })
 
 /**
@@ -180,10 +186,12 @@ export async function runProject(dir, entry, opts) {
     metafile: !!opts?.metafile,
   })
   opts?.metafile?.(out.metafile)
-  const tmp = join(tmpdir(), `design-studio-frames-${process.pid}-${Date.now()}.mjs`)
+  const tmp = join(tmpdir(), `design-studio-frames-${process.pid}-${randomUUID()}.mjs`)
   writeFileSync(tmp, out.outputFiles[0].text)
   try {
-    return await withBrowserGlobals(async () => (await import(pathToFileURL(tmp).href)).default())
+    const run = turn.then(() => withBrowserGlobals(async () => (await import(pathToFileURL(tmp).href)).default()))
+    turn = run.catch(() => {})
+    return await run
   } finally {
     if (key) delete globalThis[key]
     rmSync(tmp, { force: true })

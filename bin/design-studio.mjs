@@ -5,6 +5,7 @@
 //   specbeacon build                 static site in .design-studio/dist
 //   specbeacon tokens                regenerate design/generated from design/tokens.json
 //   specbeacon typecheck             tsc over design/
+//   specbeacon check [--only flows,links] [--match <text>] [--fix]   types, flows, prototypes, frame heights, links
 //   specbeacon deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
 //   specbeacon publish [--project <id>] [--branch <name>]   build, then publish to your team at the hosted studio,
 //                                    https://studio.tnodes.com (only when you run it; the first time, in a terminal, it
@@ -15,7 +16,8 @@
 //   specbeacon login, logout         sign in to the hosted studio in the browser, or out of it
 //   specbeacon mcp                   the studio's MCP server (stdio) for agents, on this workspace's design/
 //   specbeacon mcp --url <site>      the MCP server on a deployed studio (for developers; STUDIO_PASSWORD, STUDIO_USER in env)
-//   specbeacon drift [--prd <path>] [--json]   specs whose PRD changed since they were written
+//   specbeacon drift [--prd <path>] [--json]   specs whose PRD sections changed since they were written
+//   specbeacon drift --upgrade       add section hashes to the sources recorded before 0.31
 //   specbeacon setup-mcp             register the MCP server for Claude Code, Kiro and opencode in this workspace
 //   specbeacon stack [--refresh]     the developer stack (libraries and versions); --refresh looks up newer releases
 //   specbeacon update-rules          refresh the design rules in this workspace's AGENTS.md (after a studio update)
@@ -40,6 +42,10 @@ const usage = `specbeacon <command>
   build            build the static site (.design-studio/dist)
   tokens           regenerate design/generated from design/tokens.json
   typecheck        typecheck design/
+  check            everything that can break without a type error: every flow hotspot, every branch and button of the
+                   interactive prototypes, frame heights (--fix corrects them), and studio links in the PRDs and specs;
+                   and the typecheck. --only types,flows,prototypes,heights,links for some, --match <text> for one
+                   feature, --json for agents
   deploy           publish to Cloudflare Pages behind a password (logs in, creates the project and sets the password
                    when needed; project: "deploy" in design/studio.json, --project <name> to override)
   publish          build, then publish to your team at the hosted studio, https://studio.tnodes.com. The first time, in a
@@ -52,7 +58,8 @@ const usage = `specbeacon <command>
   mcp              the studio's MCP server for agents (stdio), on this workspace's design/
   mcp --url <site> the MCP server on a deployed studio, for developers (password in STUDIO_PASSWORD; user name in
                    STUDIO_USER when the site gives each person their own)
-  drift            specs whose PRD changed since they were written (--prd <path> for one PRD, --json for agents)
+  drift            specs whose PRD sections changed since they were written (--prd <path> for one PRD, --json for
+                   agents; --upgrade once: adds section hashes to the sources recorded before 0.31)
   setup-mcp        register the MCP server in this workspace (.mcp.json for Claude Code, .kiro/settings/mcp.json for Kiro,
                    opencode.json for opencode)
   stack            the developer stack per target (studio.json "stack"); --refresh looks up newer releases (--yes applies)
@@ -65,7 +72,8 @@ const stop = (e) => {
   process.exit(1)
 }
 
-if (!cmd || cmd === '-h' || cmd === '--help' || cmd === 'help') {
+// also after a command (specbeacon dev --help): the help only, the command does not run
+if (!cmd || cmd === 'help' || process.argv.slice(2).some((a) => a === '-h' || a === '--help')) {
   console.log(usage)
   process.exit(0)
 }
@@ -97,7 +105,7 @@ if (cmd === 'init') {
   process.exit(r.status ?? 1)
 }
 
-const known = ['dev', 'browse', 'build', 'tokens', 'typecheck', 'deploy', 'publish', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
+const known = ['dev', 'browse', 'build', 'tokens', 'typecheck', 'check', 'deploy', 'publish', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
 if (!known.includes(cmd)) {
   console.error(`specbeacon: unknown command "${cmd}".\n\n${usage}`)
   process.exit(1)
@@ -146,6 +154,7 @@ if (cmd === 'setup-mcp') {
 }
 if (cmd === 'tokens') node(script('build-tokens.mjs'), [], env)
 else if (cmd === 'typecheck') node(script('typecheck.mjs'), [], env)
+else if (cmd === 'check') node(script('check.mjs'), rest, env)
 else if (cmd === 'dev' || cmd === 'browse') {
   const port = rest.includes('--port') ? [rest[rest.indexOf('--port') + 1]] : []
   if (cmd === 'browse') {

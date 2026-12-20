@@ -21,6 +21,8 @@ beforeEach(async () => {
   ws = mkdtempSync(join(tmpdir(), 'publish-'))
   calls = []
   server = createServer(async (req, res) => {
+    // runningStudio() in hosted.test.mjs, which runs beside this file, asks the ports after its own: one can be this server's
+    if (req.url.startsWith('/__studio')) return res.writeHead(404).end()
     const chunks = []
     for await (const c of req) chunks.push(c)
     const call = { method: req.method, path: req.url, token: req.headers.authorization, body: Buffer.concat(chunks).toString() }

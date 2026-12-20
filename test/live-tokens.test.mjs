@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer as createHttp } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, before, test } from 'node:test'
@@ -38,7 +39,8 @@ before(async () => {
 after(async () => {
   await server?.close()
   delete process.env.STUDIO_PROJECT_DIR
-  rmSync(workspace, { recursive: true, force: true })
+  // a token build that was still running when the server closed can write once more
+  rmSync(workspace, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 test('an edited tokens.json regenerates the tokens', async () => {
@@ -73,4 +75,17 @@ test('the last of several quick edits wins', async () => {
     await new Promise((r) => setTimeout(r, 30))
   }
   await until(() => primary() === '#666666', 'the last colour in tokens.css')
+})
+
+test('the dev server says which project it shows (the MCP server checks it before a screenshot)', async () => {
+  const http = createHttp(server.middlewares)
+  await new Promise((r) => http.listen(0, '127.0.0.1', r))
+  try {
+    const res = await fetch(`http://127.0.0.1:${http.address().port}/f/app/app-home.md`)
+    await res.text()
+    assert.equal(res.status, 200)
+    assert.equal(decodeURIComponent(res.headers.get('x-design-studio-project')), join(workspace, 'design'))
+  } finally {
+    http.close()
+  }
 })

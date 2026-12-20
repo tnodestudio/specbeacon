@@ -131,7 +131,7 @@ Replace the <…> parts. Give a copied frame link (right-click a frame > Copy li
 | **Sidebar** | The files of the project: the master (tokens, colour / type / spacing pages), one file per app or role, and Concepts once there is one; below them the pages of the open file. Right-click a file, a page, or a section or group in the screen list for **Copy link** / **Copy spec**. |
 | **Canvas** | Every screen, once per state (default, filled, errors and so on), grouped by page into labelled sections. Click a frame's label to select it. Right-click a frame for **Copy link** / **Copy spec**, or a section (its label or its empty area) for **Copy section link** / **Copy spec**: the link opens the studio zoomed to that section. |
 | **Inspector** (click a frame or a layer) | The component and its variant, the tokens used, and the frame's **spec**: states, behaviour, expected API calls, acceptance criteria and how to build it on each target. Copy any element as code for the open file's targets: **React**, **CSS** and **Tailwind** (`react` / `nextjs` / `hono`), **React Native** (StyleSheet with `tokens.native.ts` names), **Flutter**, **SwiftUI** (view modifiers with `tokens.swift` names) and **Email** (an inline `style="…"` with resolved values). The tabs at the top pick the format, each with its framework's mark; with more than three, only the chosen one shows its name (hover or focus a mark to name it and preview the selected layer's code in it; arrow keys switch). The choice is kept. |
-| **Prototype tab** | Clickable flows that run on fake data. Beside the phone the player shows what can be decided on the screen that shows (see below), and the switches, shortcuts and test data of the whole prototype. The flow map shows the screens and links of each flow. |
+| **Prototype tab** | Clickable flows that run on fake data. Beside the phone the player shows what can be decided on the screen that shows (see below), and the switches, shortcuts and test data of the whole prototype. The flow map shows the screens and links of each flow. The address names the open flow (`#prototype/<flow id>`): copy it to link to that flow; `#play/<prototype id>` opens an interactive prototype. |
 
 In a narrow window (a phone, a tablet held upright) the two side panels are folded, so the design has the window. **Files** at the top left opens the sidebar and folds again once you pick a screen. **Inspect** at the top right (**Flow** in the Prototype tab) opens the inspector over the lower half, and turns blue while a layer is selected. On a touch screen, drag to pan, pinch to zoom and tap to select.
 
@@ -174,7 +174,7 @@ a function of the session also works, for choices that are off depending on earl
 
 1. On the canvas, right-click the frame and choose **Copy link** (or right-click a section for **Copy section link**, to ask about a whole page or group of screens).
 2. Paste the link into your agent (Kiro, Claude Code, Cursor and so on) with what you want.
-3. The agent follows the workspace's `AGENTS.md`: tokens and shared components only, the screen in `design/screens/`, the spec in the `.md` beside it, then `specbeacon typecheck`.
+3. The agent follows the workspace's `AGENTS.md`: tokens and shared components only, the screen in `design/screens/`, the spec in the `.md` beside it, then `specbeacon typecheck`. Before it shows you a new or visibly changed screen, it reviews its own screenshots (the "Design review" of `AGENTS.md`) and fixes what is weak.
 4. Look at the result on the canvas, then click through it in the Prototype tab.
 5. Commit when it is right (you can ask the agent to commit).
 
@@ -184,7 +184,7 @@ Ask for one change at a time and check it before asking for the next.
 
 The studio has an MCP server, so agents can see the design as well as edit its files: open a studio link, list files,
 frames and flows, read a frame's spec, take a screenshot of a frame, list components and tokens, fetch the token files,
-and run the typecheck. It runs in two modes:
+and run the checks of section 9. It runs in two modes:
 
 - **BA and designers:** `specbeacon mcp` in the workspace (with `specbeacon dev` running) reads `design/` and
   writes specs: `get_spec_target` (where a frame's spec is and what it lacks), `update_spec` (write one section),
@@ -192,6 +192,14 @@ and run the typecheck. It runs in two modes:
 - **Developers:** `specbeacon mcp --url <deployed site>` with `STUDIO_PASSWORD` reads the deployed design (section 7).
 
 Setup for Kiro, Claude Code, Claude Desktop, Cursor, VS Code, Codex and opencode: [`mcp-setup.md`](mcp-setup.md).
+
+### PRD or spec?
+
+**The PRD holds the rules, and it wins.** It says what the product does and why, for everyone: roles, fields, limits, messages, what happens when something fails.
+
+**The spec says how to build one screen.** It is written from the PRD, for the developer of that screen: its states, layout, API calls, acceptance criteria and notes per platform.
+
+When they differ, follow the PRD and correct the spec. A rule that is only in the spec belongs in the PRD first. `specbeacon drift` (below) lists the specs whose PRD changed after they were written.
 
 ### Writing specs (BA and design)
 
@@ -209,10 +217,15 @@ of the files that use it (no notes for platforms the file does not target).
 **After a PRD changes**
 > The PRD <path> changed. Run specbeacon drift for it, update the stale specs and their screens, then record the source again.
 
-`specbeacon drift` compares each spec's `## Source` (PRD path, sections, version and content hash, written by
-`set_spec_source`) with the PRD as it is now. A spec is stale when the PRD has a newer version, or was edited inside the
-same version. Changes to the PRD's front matter, version history, `## Flows` and `## Designs` do not count. Specs that
-name a PRD only in their text are listed as "version not recorded".
+`specbeacon drift` compares each spec's `## Source` (PRD path, sections, version and content hashes, written by
+`set_spec_source`) with the PRD as it is now. A spec is stale when a section it was written from changed, was renamed or
+was removed; the report names those sections. Other changes of that PRD are a note: the spec stays current, but a new
+rule can belong on its screen, so read them once. Changes to the PRD's front matter, version history, `## Flows` and
+`## Designs` do not count. Specs that name a PRD only in their text are listed as "version not recorded", and a source
+without sections is compared with the whole PRD.
+
+Sources recorded before 0.31 have no section hashes, so any edit of the PRD still makes those specs stale. Run
+`specbeacon drift --upgrade` once per workspace: it adds the hashes where the PRD has not changed since.
 
 **Check before sharing**
 > Run check_specs and fill in what is missing, from the PRD only; list what the PRD does not answer as open points.
@@ -355,16 +368,31 @@ one screen; a section link (right-click a section > Copy section link) at a page
 | **BA / client** | The Prototype tab, and each spec's flow, rules and acceptance criteria. |
 | **QA** | Each spec's acceptance criteria, the canvas states, and the checks below. |
 
-## 9. Checks (with `specbeacon dev` running)
+## 9. Checks
 
 | Command | What it does |
 |---|---|
 | `specbeacon typecheck` | TypeScript check of the project. |
-| `node scripts/live-smoke/flowmaps.mjs` | Checks that every hotspot of every flow resolves on the flow map. |
-| `node scripts/live-smoke/crawl.mjs` | Taps every button on every prototype screen and reports taps that do nothing, missing screens and errors. |
-| `node scripts/shot.mjs <frame-id> out.png` | Screenshot of one frame. |
+| `specbeacon check` | The typecheck and the other four parts below, on the whole design. Needs Chrome or Chromium; `specbeacon dev` need not run. |
+| `specbeacon drift` | Specs whose PRD changed since they were written (section 5). |
 
-(The smoke scripts are in the studio install; set `STUDIO_PROJECT_DIR` to the workspace's `design/` and `STUDIO_URL` to the running studio.)
+`specbeacon check` clicks through the design and lists what is broken, with the file or screen to open:
+
+| Part | Broken means |
+|---|---|
+| `types` | The typecheck fails. |
+| `flows` | A step has no frame, or a hotspot finds no element or leads nowhere. |
+| `prototypes` | A button, link or branch of an interactive prototype throws, or leads to a screen that does not exist. |
+| `heights` | A frame's `height` is not its real one, so it overlaps its neighbour or leaves a gap. `--fix` writes the right number; a height that code computes is listed for you to change. |
+| `links` | A studio link in a PRD, spec or other document of the workspace opens nothing. |
+
+`--only flows,links` runs some parts, `--match <text>` only the flows, prototypes, frames and links whose name, id, page or address has that text, `--json` is for agents. It exits 1 when something is broken, so it can run in CI or before `publish` or `deploy`.
+
+Notes are worth a look but do not fail the check: a button that does nothing, or a screen no tap reached. A form that stays closed because the check does not know a valid entry gets one from the screen's `steps`:
+
+```ts
+steps: { fill: { 'Postal code': '520123' } } // label of the field: what the check types into it
+```
 
 ## 10. Rules worth keeping
 

@@ -3,7 +3,7 @@
 The studio's MCP server gives an agent the design: `read_design_link` (start here with any studio link),
 `get_overview`, `list_files`, `list_frames`, `list_flows`, `get_section`, `get_frame_spec`, `screenshot_frame`,
 `list_assets`, `get_asset`, `export_node`, `list_components`, `list_tokens`, `get_token_file`. In the designer's workspace (local mode) it also writes specs:
-`get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`, and runs `check` (typecheck) and `publish` (section 6 of [USAGE](USAGE.md#6-share-the-studio)). Developers' servers (remote mode) only read the design; `get_asset` and `export_node` can save a file into your own project (`save_to`).
+`get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`, and runs `check` (the typecheck, flows, prototypes, frame heights and studio links; `only` for some of them, `match` for one feature) and `publish` (section 6 of [USAGE](USAGE.md#6-share-the-studio)). Developers' servers (remote mode) only read the design; `get_asset` and `export_node` can save a file into your own project (`save_to`).
 
 A design at the hosted studio has a server of its own, with sign-in instead of a password:
 https://studio.tnodes.com/docs/agents. This page is about the server in the `specbeacon` command.
@@ -77,7 +77,7 @@ Per tool:
 ## Designers: the workspace's own design
 
 Install the studio once (see the README) and keep `specbeacon dev` running in the workspace; `screenshot_frame`,
-`export_node` and `list_assets` with a frame render frames from it. `specbeacon init` registers the server for Claude Code (`.mcp.json`), Kiro
+`export_node` and `list_assets` with a frame render frames from it. When another project's studio holds port 5173, run `specbeacon dev --port 5174` and set `STUDIO_URL` to that address; the screenshot tools say so when the port shows another project. `specbeacon init` registers the server for Claude Code (`.mcp.json`), Kiro
 (`.kiro/settings/mcp.json`) and opencode (`opencode.json`); in an older workspace run `specbeacon setup-mcp`. Other agents: the blocks below. The server finds the workspace's `design/` folder from the directory the agent starts in:
 
 ```

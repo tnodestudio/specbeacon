@@ -6,6 +6,19 @@ import { CodeScreen } from './CodeScreen'
 import type { LiveEntry } from './types'
 import { PLATFORM, chosenLabel, decisionsOf, earlier, meet, tryKey, type Decision, type LiveSteps, type Met } from './decisions'
 import { StepsEarlier, StepsNow, type StepsState } from './StepsPanel'
+import type { LiveHook } from './explore'
+
+/** A copy that later changes do not reach; what cannot be cloned (a function, an element) is shared. */
+const copy = (s: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(s).map(([k, v]) => {
+      try {
+        return [k, structuredClone(v)]
+      } catch {
+        return [k, v]
+      }
+    }),
+  )
 
 /** Room for a column of earlier steps on each side of the phone; narrower, they go under the panel on the right. */
 const WIDE = '(min-width: 1180px)'
@@ -124,10 +137,33 @@ export function LivePlayer({ project, entry, onClose }: Props) {
   useEffect(() => {
     viewport.current?.scrollTo(0, 0)
   }, [current])
-  // hook for scripts/live-smoke/sweep.mjs: open any screen of this prototype directly
+  // hook for scripts: open any screen of this prototype directly, or walk it (explore.ts, `specbeacon check`)
   useEffect(() => {
-    ;(window as unknown as Record<string, unknown>).__live = { go, screens: () => [...Object.keys(live.components ?? {}), ...live.screens.map((x) => x.id)] }
-  }, [go, live])
+    const hook: LiveHook = {
+      go,
+      screens: () => [...Object.keys(live.components ?? {}), ...live.screens.map((x) => x.id)],
+      now: () => ({ id: current.id, nav: current.n, title: def?.title ?? current.id, loading: !frames, missing: !!frames && !def, decisions: here, next: steps?.next ?? [], fill: steps?.fill, tried: [...tries.current] }),
+      pick: stepsState.pick,
+      restart,
+      stored: () => {
+        try {
+          return JSON.stringify(Object.entries(session.current).filter(([k]) => k !== 'scenario'))
+        } catch {
+          return Object.keys(session.current).join() // holds something JSON cannot
+        }
+      },
+      leave: (n) => stepsState.leave(here.find((d) => d.choices.some((c) => c.label === n.label) && !steps?.decisions?.includes(d)), n),
+      save: () => {
+        const kept = { stack, met: metRef.current, session: copy(session.current) }
+        return () => {
+          metRef.current = kept.met
+          session.current = copy(kept.session)
+          setStack([...kept.stack.slice(0, -1), { id: kept.stack[kept.stack.length - 1].id, n: ++nav.current }])
+        }
+      },
+    }
+    ;(window as unknown as Record<string, unknown>).__live = hook
+  })
 
   useEffect(() => {
     const onResize = () => setVp({ w: window.innerWidth, h: window.innerHeight })
@@ -212,7 +248,7 @@ export function LivePlayer({ project, entry, onClose }: Props) {
         </div>
         <aside className="live-side">
           {def?.notes && <p>{def.notes}</p>}
-          {steps && <StepsNow steps={steps} onward={here.find((d) => !steps.decisions?.includes(d))} state={stepsState} />}
+          {steps && <StepsNow steps={steps} onward={here.find((d) => !steps.decisions?.includes(d))} state={stepsState} on={entry.platform} />}
           {entry.scenarios?.map((sc) => (
             <label key={sc.key} className="live-scenario">
               <span>{sc.key}</span>

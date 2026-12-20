@@ -5,7 +5,8 @@
 // element of a frame (a logo, icon, illustration) rendered as PNG at 1x-4x or as SVG.
 //
 // Two modes:
-//   local   specbeacon mcp                    in a workspace with design/ (designers and their agents); also `check`, `publish`
+//   local   specbeacon mcp                    in a workspace with design/ (designers and their agents); also the spec
+//                                             tools, `check` and `publish`
 //   remote  specbeacon mcp --url <site>       a deployed studio (developers building the app); reads /spec/* and
 //                                             /f/<file>/<frame>.md, sends STUDIO_USER and STUDIO_PASSWORD as HTTP Basic auth
 // env: STUDIO_URL (the studio: dev server or deployed site), STUDIO_PASSWORD (deployed site's password: the shared one,
@@ -15,10 +16,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assetList, readAsset, saveTarget, sha256, svgKey } from './assets.mjs'
+import { launchBrowser } from './browser.mjs'
+import { PARTS } from './check.mjs'
 import { createSpecs } from './frame-spec.mjs'
 import { activeProject, projectDir, targetsInUseIn, workspaceRoot } from './project.mjs'
 import { builtDesign, Fail, fail, INLINE_IMAGE, INLINE_SVG, kb, parseTarget, px, registerReadTools, target, text, tool } from './read-tools.mjs'
@@ -61,18 +64,28 @@ function localSource() {
   const project = activeProject()
   const dir = projectDir(project)
   const specs = createSpecs(workspaceRoot(), project)
+  const fresh = () => {
+    specs.invalidate()
+    invalidateFrames()
+  }
   return {
     url: STUDIO_URL,
     where: 'local design/',
-    index: () => buildIndex({ project, origin: STUDIO_URL }),
+    index: () => {
+      fresh()
+      return buildIndex({ project, origin: STUDIO_URL })
+    },
     components: async () => componentRows(dir),
     tokens: async () => JSON.parse(readFileSync(join(dir, 'generated', 'tokens.index.json'), 'utf8')),
     tokenFile: async (name) => (existsSync(join(dir, 'generated', name)) ? readFileSync(join(dir, 'generated', name), 'utf8') : null),
     assets: async () => assetList(dir),
     asset: async (name) => readAsset(dir, name),
-    section: async (file, path) => sectionSpecFor(project, file, path, STUDIO_URL, specs),
+    section: async (file, path) => {
+      fresh()
+      return sectionSpecFor(project, file, path, STUDIO_URL, specs)
+    },
     spec: async (file, frame) => {
-      specs.invalidate()
+      fresh()
       return (await frameSpecFor(project, file, frame, STUDIO_URL, specs))?.markdown ?? null
     },
   }
@@ -89,31 +102,52 @@ function open({ link }) {
 const server = new McpServer({ name: 'design-studio', version: '1.1.0' })
 registerReadTools(server, { open, frameAssets, save })
 
+const sameFolder = (a, b) => {
+  const [x, y] = [a, b].map((p) => statSync(p, { throwIfNoEntry: false }))
+  // a folder that is not on this machine (a dev server elsewhere) cannot be compared
+  return !x || !y || (x.dev === y.dev && x.ino === y.ino)
+}
+/** Fails with the reason when the studio cannot show the frame, before a browser opens and waits for it. */
+async function checkShown(t) {
+  const start = 'Start this workspace\u2019s studio with specbeacon dev; when the port is taken, use specbeacon dev --port <free port> and set STUDIO_URL to that address for this MCP server.'
+  let res
+  let page
+  try {
+    res = await fetch(`${STUDIO_URL}/f/${encodeURIComponent(t.file)}/${encodeURIComponent(t.frame)}`, { headers: { Accept: 'text/html', ...(PASSWORD ? { Authorization: `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}` } : {}) } })
+    page = await res.text()
+  } catch (e) {
+    throw new Fail(`Studio not reachable at ${STUDIO_URL}${REMOTE ? '' : ' (start it with specbeacon dev)'}: ${e.cause?.code || e.message}`)
+  }
+  if (res.status === 401) throw new Fail(PASSWORD ? 'The studio rejected the user name or password (STUDIO_USER, STUDIO_PASSWORD).' : 'The studio needs a password: set STUDIO_PASSWORD.')
+  const shown = decodeURIComponent(res.headers.get('x-design-studio-project') ?? '')
+  if (!REMOTE && shown && !sameFolder(shown, projectDir(activeProject()))) throw new Fail(`The studio at ${STUDIO_URL} shows another project (${shown}), not this workspace\u2019s (${projectDir(activeProject())}). ${start}`)
+  // a frame's page carries its spec (injectSpec in frame-spec.mjs); another app, or a site without the frame, can
+  // answer with a page of its own
+  if (res.status !== 404 && (REMOTE || !res.ok || page.includes('id="frame-spec"'))) return
+  if (!REMOTE && (await src.index()).frames.some((f) => f.id === t.frame && f.file === t.file)) throw new Fail(`Frame "${t.frame}" of file "${t.file}" is in this workspace, but ${STUDIO_URL} does not have it: another project or app runs there, or it is a deployed site from before the frame. ${start}`)
+  throw new Fail(`No frame "${t.frame}" in file "${t.file}". Use list_frames.`)
+}
+
 /**
  * Renders a frame in a browser and calls fn(page, root): the frame copied onto a blank page at 1:1 (no canvas zoom),
  * `scale` device pixels per CSS pixel, and a locator of its design root. Uses Chrome or Playwright's Chromium.
  */
 async function withFrame(t, scale, fn) {
-  let chromium
-  try {
-    ;({ chromium } = await import('playwright-core'))
-  } catch {
-    throw new Fail('playwright-core is not installed.')
-  }
-  const exe = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((p) => existsSync(p))
+  await checkShown(t)
   let browser
   try {
-    browser = await chromium.launch(exe ? { executablePath: exe } : {})
+    browser = await launchBrowser()
   } catch (e) {
-    throw new Fail(`No browser for screenshots: install Google Chrome (or run npx playwright install chromium). ${e.message.split('\n')[0]}`)
+    throw new Fail(e.message)
   }
   try {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: scale, ...(PASSWORD ? { httpCredentials: { username: USER, password: PASSWORD, origin: new URL(STUDIO_URL).origin } } : {}) })
     const page = await ctx.newPage()
     const res = await page.goto(`${STUDIO_URL}/f/${t.file}/${encodeURIComponent(t.frame)}`).catch((e) => e)
     if (res instanceof Error) throw new Fail(`Studio not reachable at ${STUDIO_URL}${REMOTE ? '' : ' (start it with specbeacon dev)'}: ${res.message}`)
-    if (res?.status() === 401) throw new Fail(PASSWORD ? 'The studio rejected the user name or password (STUDIO_USER, STUDIO_PASSWORD).' : 'The studio needs a password: set STUDIO_PASSWORD.')
-    await page.waitForFunction(() => window.__studio && window.__studio.frames().length > 0, null, { timeout: 30000 })
+    await page.waitForFunction(() => window.__studio && window.__studio.frames().length > 0, null, { timeout: 30000 }).catch(() => {
+      throw new Fail(`The page at ${STUDIO_URL} did not open as a design studio with frames in 30 seconds.${REMOTE ? '' : ' The design may not compile: run check.'}`)
+    })
     const ok = await page.evaluate((id) => {
       if (!window.__studio.frames().some((f) => f.id === id)) return false
       window.__studio.renderOnly(id)
@@ -577,28 +611,39 @@ if (!REMOTE) {
     }),
   )
 
+  const sourceSections = z.array(z.string()).optional().describe('headings of the PRD the screen is built from, exactly as written there. Left out: the sections recorded before; []: the whole PRD')
   server.registerTool(
     'set_spec_source',
     {
       description:
-        'BA / design: record which PRD a screen\u2019s spec was written from ("## Source": path, sections, and the PRD\u2019s current version and content hash, which this tool reads itself). Call it after writing the spec from the PRD, and again after bringing the spec up to date with a changed PRD. Never before: it marks the spec as matching the PRD. Call once per PRD. Target a frame (link, or file + frame) or the spec path.',
+        'BA / design: record which PRD a screen\u2019s spec was written from ("## Source": path, sections, and the PRD\u2019s current version and content hashes, which this tool reads itself). Call it after writing the spec from the PRD, and again after bringing the spec up to date with a changed PRD. Never before: it marks the spec as matching the PRD. The spec goes stale when one of its sections changes, so name every section the screen is built from. Target a frame (link, or file + frame) or the spec path; for several specs or PRDs, pass records and call it once.',
       inputSchema: {
         ...target,
         path: z.string().optional().describe('spec file in design/, e.g. screens/sign-up/SignUpMethod.md'),
-        prd: z.string().describe('PRD path in the workspace, e.g. docs/prd/01-sign-up.md'),
-        sections: z.array(z.string()).optional().describe('headings of the PRD the screen is built from, exactly as written there'),
+        prd: z.string().optional().describe('PRD path in the workspace, e.g. docs/prd/01-sign-up.md; with records, the PRD of those that name none'),
+        sections: sourceSections,
+        records: z
+          .array(z.object({ ...target, path: z.string().optional(), prd: z.string().optional(), sections: sourceSections }))
+          .optional()
+          .describe('several at once: each names its spec (path, link, or file + frame), and its own prd and sections when they differ'),
       },
     },
-    tool(async ({ prd, sections, ...where }) => {
-      const t = await resolveSpec(where)
-      let r
-      try {
-        r = setSpecSource(t.specFile, { workspace: workspaceRoot(), prd, sections, title: t.frame?.title })
-      } catch (e) {
-        throw new Fail(e.message)
+    tool(async ({ records, ...one }) => {
+      const done = []
+      const failed = []
+      for (const { prd = one.prd, sections, ...where } of records?.length ? records : [one]) {
+        const name = where.path ?? where.link ?? [where.file, where.frame].filter(Boolean).join('/')
+        try {
+          if (!prd) throw new Fail('Give prd: the PRD path in the workspace.')
+          const t = await resolveSpec(where)
+          const { entry } = setSpecSource(t.specFile, { workspace: workspaceRoot(), prd, sections, title: t.frame?.title })
+          done.push(`${rel(t.specFile)}: source ${entry.prd}, version ${entry.version}${entry.sections.length ? `, sections ${entry.sections.join('; ')}` : ', the whole PRD'}.`)
+        } catch (e) {
+          failed.push(records?.length ? `Not recorded: ${name}: ${e.message}` : e.message)
+        }
       }
       invalidateFrames()
-      return text(`${rel(t.specFile)}: source ${r.entry.prd}, version ${r.entry.version}${r.entry.sections.length ? `, sections ${r.entry.sections.join('; ')}` : ''}.`)
+      return (failed.length ? fail : text)([...failed, ...done].join('\n'))
     }),
   )
 
@@ -650,10 +695,21 @@ if (!REMOTE) {
 if (!REMOTE)
   server.registerTool(
     'check',
-    { description: 'Typecheck the design project (specbeacon typecheck). Run after editing screens or components.', inputSchema: {} },
-    async () =>
+    {
+      description:
+        'Checks the design (specbeacon check): types; flows (every step and hotspot resolves); prototypes (clicks through every branch, button and link of the interactive prototypes: errors, ways to screens that do not exist, branches it could not try); heights (declared frame height against the real one); links (studio links in the PRDs and specs). It opens a studio and a browser of its own, so do not write scripts for this. After each edit run only: ["types"] (seconds); the rest when a feature is done, with match for that feature alone.',
+      inputSchema: {
+        only: z.array(z.enum(PARTS)).optional().describe('some of the checks; all when left out'),
+        match: z.string().optional().describe('only flows, prototypes, frames and links that contain this text, e.g. log-in'),
+        fix: z.boolean().optional().describe('heights: write the real height into the frames that state it as a number'),
+      },
+    },
+    async ({ only, match, fix }) =>
       new Promise((resolve) =>
-        execFile(process.execPath, [join(STUDIO, 'scripts', 'typecheck.mjs')], { cwd: workspaceRoot(), timeout: 300000 }, (err, stdout, stderr) => resolve(err ? fail((stdout + stderr).trim().slice(0, 8000) || String(err)) : text('Typecheck passed.'))),
+        execFile(process.execPath, [join(STUDIO, 'scripts', 'check.mjs'), ...(only?.length ? ['--only', only.join(',')] : []), ...(match ? ['--match', match] : []), ...(fix ? ['--fix'] : [])], { cwd: workspaceRoot(), timeout: 300000 }, (err, stdout, stderr) => {
+          if (fix) invalidateFrames()
+          resolve((err ? fail : text)((stdout.trim() || stderr.trim() || String(err)).slice(0, 12000)))
+        }),
       ),
   )
 

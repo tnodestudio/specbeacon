@@ -3,7 +3,7 @@
 // Left (StepsEarlier): the decisions of the earlier steps, which can no longer be changed, with a tick at every
 // branch that was tried, so the missed ones stand out. The player (LivePlayer.tsx) holds the state.
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
-import { PLATFORM, chosenLabel, type Choice, type Decision, type LiveSteps, type Met, type Onward } from './decisions'
+import { PLATFORM, actIn, chosenLabel, type Choice, type Decision, type LiveSteps, type Met, type Onward } from './decisions'
 
 export interface StepsState {
   /** The picked label of a decision (before the fallback to the first one that is on). */
@@ -37,8 +37,9 @@ const Label = ({ label, leads, off, tried }: Choice & { tried?: boolean }) => (
   </>
 )
 
-export function StepsNow({ steps, onward, state }: { steps: LiveSteps; onward?: Decision; state: StepsState }) {
+export function StepsNow({ steps, onward, state, on }: { steps: LiveSteps; onward?: Decision; state: StepsState; on: 'mobile' | 'web' }) {
   const id = useId()
+  const { tap, place } = actIn(on)
   const { decisions = [], next = [], hints = [], platform } = steps
   const radio = (d: Decision, c: Choice) => {
     const chosen = chosenLabel(d, state.picked(d.key)) === c.label
@@ -49,11 +50,11 @@ export function StepsNow({ steps, onward, state }: { steps: LiveSteps; onward?: 
       </label>
     )
   }
-  if (!decisions.length && !next.length && !hints.length && !platform) return <p className="steps-none">Nothing to decide on this step. Go on in the phone.</p>
+  if (!decisions.length && !next.length && !hints.length && !platform) return <p className="steps-none">Nothing to decide on this step. Go on in {place}.</p>
   return (
     <div className="steps">
       {decisions.map((d) => (
-        <Branches key={d.key} title={d.title} how={d.button ? `Pick one, then tap "${d.button}" in the phone.` : 'Pick what happens, then do it in the phone.'}>
+        <Branches key={d.key} title={d.title} how={d.button ? `Pick one, then ${tap} "${d.button}" in ${place}.` : `Pick what happens, then do it in ${place}.`}>
           {d.choices.map((c) => (
             <li key={c.label}>{radio(d, c)}</li>
           ))}

@@ -31,6 +31,11 @@ function frameLinks(): Plugin {
       isBuild = c.command === 'build'
     },
     configureServer(server) {
+      // which project this is: the MCP server's screenshots check it (another project's studio can hold the port)
+      server.middlewares.use((_req, res, next) => {
+        res.setHeader('X-Design-Studio-Project', encodeURIComponent(dir))
+        next()
+      })
       server.watcher.on('change', () => {
         specs.invalidate()
         invalidateFrames()
