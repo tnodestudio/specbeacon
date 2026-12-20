@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// specbeacon: install once (npm link in the studio repo), run in any workspace.
+// specbeacon, or sb for short: install once (npm link in the studio repo), run in any workspace.
 //   specbeacon init [name]           create design/ in this workspace
 //   specbeacon dev [--port N]        the studio on http://localhost:5173
 //   specbeacon build                 static site in .design-studio/dist
@@ -35,7 +35,7 @@ const node = (file, args = [], env = {}) => {
   const r = spawnSync(process.execPath, [file, ...args], { stdio: 'inherit', cwd: ROOT, env: { ...process.env, ...env } })
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
-const usage = `specbeacon <command>
+const usage = `specbeacon <command>, or sb <command> for short
 
   init [name]      create design/ in this workspace (asks for the name when none is given)
   dev [--port N]   run the studio
