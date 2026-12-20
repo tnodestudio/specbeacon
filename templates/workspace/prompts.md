@@ -24,6 +24,9 @@ Replace the <…> parts. Give a copied frame link (right-click a frame > Copy li
 **Add a state**
 > `<link>` Add the "<no results>" state: <what shows> and a "<Retry>" button.
 
+**Review a design**
+> Do the design review of AGENTS.md on `<link>`: look at its screenshots, say what is weak, fix it and show me before and after.
+
 **Change a flow or prototype**
 > In the <onboarding> flow, after <Verified> go to a new "<Bank details>" screen. Run specbeacon check on it.
 

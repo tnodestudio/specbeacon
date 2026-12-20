@@ -31,6 +31,19 @@ Designs are code. The `design/` folder holds the design project; the design stud
 4. Each screen is one component whose props set its state; `<Screen>.md` is its spec (purpose, states, fields and validation, actions, API, acceptance criteria, an Implementation section per target). Keep it current with the code.
 5. Mobile screens render at 390px wide and set `platform: 'mobile'` on the file.
 6. After changes: `specbeacon typecheck`; for visual checks use the MCP `screenshot_frame` tool while `specbeacon dev` runs. When the feature is done: `specbeacon check`.
+7. Never show the user a new or visibly changed screen before its design review (below).
+
+## Design review (before the user sees a screen)
+The checks say that a design works, not that it is good. Do this for every new screen or concept, and for every change someone can see; skip it for changes to notes or wording only.
+1. **Look.** `screenshot_frame` of the default state, the fullest state and an error or empty one. Judge the pictures, not the code.
+2. **Ask, and answer honestly:**
+   - Is it clear at a glance what this screen is for, and is its main action the first thing the eye finds?
+   - Could it be any other product's screen if the logo were gone? Log-in, sign-up, welcome, confirmation and empty screens most often are: give them something of this brand (a picture, its colour, its shapes), not a form on a blank page.
+   - Is an area empty for no reason, or crowded?
+   - Is the control right for the job? Do the main task once in the prototype and count taps. Long lists to scroll, a sheet that opens from a sheet, or typing what could be picked mean the control needs another design, not another style.
+   - Do the longest real texts fit, do edges line up, is the spacing even, are touch targets at least 44px on mobile?
+3. **Use a design skill if you have one** (for example `design-taste-frontend`): for this review, and before the first version of a log-in or welcome page or an unusual control (time, calendar, map, range). The PRD, the tokens and the shared components win over its advice.
+4. **Fix what you found and take the screenshots again.** Then show the user, and say in a line or two what the review changed and what you are still not sure about.
 
 ## Developers building from the deployed design
 `specbeacon deploy` publishes the design with an index for agents (`/spec/`: frames, flows, components, tokens, token files). Developers connect their agent with `specbeacon mcp --url <deployed site>` and `STUDIO_PASSWORD`; see the studio's `docs/mcp-setup.md`. Keep specs complete: that is what their agent reads.

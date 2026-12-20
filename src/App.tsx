@@ -425,6 +425,7 @@ export function App() {
           frameFileKey={frame?.figmaFileKey ?? file.figmaFileKey ?? project.figmaFileKey}
           frameSelected={!!selected?.el.hasAttribute('data-frame-body')}
           frameLink={frame ? linkFor(frame.id) : undefined}
+          isScreen={file.kind === 'platform'}
         />
       )}
       {liveEntry && <LivePlayer project={project} entry={liveEntry} onClose={() => setLiveId(null)} />}

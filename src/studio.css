@@ -206,6 +206,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 .copy-all:active { transform: translateY(1px) scale(0.985); transition-duration: var(--press); }
 .notes { border-top: 1px solid var(--line); padding-bottom: var(--s-4); }
 .notes h4 { padding: var(--s-4) var(--s-4) var(--s-2); }
+.notes-role { margin: 0 var(--s-4) var(--s-3); font-size: var(--t-label); line-height: 1.5; color: var(--muted); }
 .notes pre { margin: 0 var(--s-4); white-space: pre-wrap; font: 400 var(--t-label)/1.6 var(--font-text); color: var(--ink-2); }
 
 @media (prefers-reduced-motion: reduce) {

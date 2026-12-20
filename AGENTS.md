@@ -63,5 +63,5 @@ A page that shows the studio in an iframe can keep comments on its frames: it se
 5. Mobile screens render at 390px wide and set `platform: 'mobile'` on the file so the inspector prefers mobile typography.
 6. Motion is component micro-interactions only (ripple, state layer, focus, field message, toggle, dialog, toast, expand, spin); screens do not animate between each other. Use recipes from `tokens.json › motion` (helpers `transition()`, `animation()`, `motion()` in `master/ds.ts`); no raw ms or cubic-bezier.
 7. The canvas draws frames at rest: a cover takes the pointer (no hover or ripple) and animations settle. Only motion demos set `live: true` on the `FrameDef`; motion is seen in the Prototype tab.
-8. After changes: `specbeacon typecheck`; when a feature is done, `specbeacon check`. For visual checks use `screenshot_frame` or `node scripts/shot.mjs <frame-id> out.png` while the studio runs.
+8. After changes: `specbeacon typecheck`; when a feature is done, `specbeacon check`. For visual checks use `screenshot_frame` or `node scripts/shot.mjs <frame-id> out.png` while the studio runs. A new or visibly changed screen gets the design review of `templates/workspace/AGENTS.md` ("Design review") before the user sees it.
 9. Never invent fields, rules or copy that are not in the PRD; ask instead.

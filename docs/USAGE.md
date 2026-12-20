@@ -174,7 +174,7 @@ a function of the session also works, for choices that are off depending on earl
 
 1. On the canvas, right-click the frame and choose **Copy link** (or right-click a section for **Copy section link**, to ask about a whole page or group of screens).
 2. Paste the link into your agent (Kiro, Claude Code, Cursor and so on) with what you want.
-3. The agent follows the workspace's `AGENTS.md`: tokens and shared components only, the screen in `design/screens/`, the spec in the `.md` beside it, then `specbeacon typecheck`.
+3. The agent follows the workspace's `AGENTS.md`: tokens and shared components only, the screen in `design/screens/`, the spec in the `.md` beside it, then `specbeacon typecheck`. Before it shows you a new or visibly changed screen, it reviews its own screenshots (the "Design review" of `AGENTS.md`) and fixes what is weak.
 4. Look at the result on the canvas, then click through it in the Prototype tab.
 5. Commit when it is right (you can ask the agent to commit).
 
@@ -192,6 +192,14 @@ and run the checks of section 9. It runs in two modes:
 - **Developers:** `specbeacon mcp --url <deployed site>` with `STUDIO_PASSWORD` reads the deployed design (section 7).
 
 Setup for Kiro, Claude Code, Claude Desktop, Cursor, VS Code, Codex and opencode: [`mcp-setup.md`](mcp-setup.md).
+
+### PRD or spec?
+
+**The PRD holds the rules, and it wins.** It says what the product does and why, for everyone: roles, fields, limits, messages, what happens when something fails.
+
+**The spec says how to build one screen.** It is written from the PRD, for the developer of that screen: its states, layout, API calls, acceptance criteria and notes per platform.
+
+When they differ, follow the PRD and correct the spec. A rule that is only in the spec belongs in the PRD first. `specbeacon drift` (below) lists the specs whose PRD changed after they were written.
 
 ### Writing specs (BA and design)
 

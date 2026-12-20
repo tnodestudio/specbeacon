@@ -18,6 +18,8 @@ interface Props {
   frameSelected?: boolean
   /** Shareable link to the selected frame. */
   frameLink?: string
+  /** True for a frame of an app's file: its notes are a screen's spec (the master's pages have notes only). */
+  isScreen?: boolean
 }
 
 function useCopy() {
@@ -32,7 +34,7 @@ function useCopy() {
   }
 }
 
-export function Inspector({ spec, frame, format, formats = FORMATS, onFormat, figmaFileKey, frameFileKey, frameSelected, frameLink }: Props) {
+export function Inspector({ spec, frame, format, formats = FORMATS, onFormat, figmaFileKey, frameFileKey, frameSelected, frameLink, isScreen }: Props) {
   const frameKey = frameFileKey ?? figmaFileKey
   const { done, copy } = useCopy()
   const groups: SpecRow['group'][] = ['Layout', 'Appearance', 'Text', 'Motion']
@@ -51,7 +53,7 @@ export function Inspector({ spec, frame, format, formats = FORMATS, onFormat, fi
             <dt>Zoom</dt><dd><kbd>⌘</kbd> + scroll</dd>
             <dt>Deselect</dt><dd><kbd>Esc</kbd></dd>
           </dl>
-          {frame?.notes && <Notes frame={frame} />}
+          {frame?.notes && <Notes frame={frame} isScreen={isScreen} />}
         </div>
       )}
 
@@ -140,7 +142,7 @@ export function Inspector({ spec, frame, format, formats = FORMATS, onFormat, fi
               )
             })()}
           </button>
-          {frame?.notes && <Notes frame={frame} />}
+          {frame?.notes && <Notes frame={frame} isScreen={isScreen} />}
         </div>
       )}
     </aside>
@@ -225,10 +227,11 @@ function FormatPicker({ formats, format, onFormat, preview }: PickerProps) {
   )
 }
 
-function Notes({ frame }: { frame: FrameDef }) {
+function Notes({ frame, isScreen }: { frame: FrameDef; isScreen?: boolean }) {
   return (
     <section className="notes">
       <h4>Developer notes · {frame.title}</h4>
+      {isScreen && <p className="notes-role">The PRD holds the rules, and it wins. This spec says how to build this screen.</p>}
       <pre>{frame.notes}</pre>
     </section>
   )
