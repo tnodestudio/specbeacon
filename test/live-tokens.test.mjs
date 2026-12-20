@@ -39,7 +39,8 @@ before(async () => {
 after(async () => {
   await server?.close()
   delete process.env.STUDIO_PROJECT_DIR
-  rmSync(workspace, { recursive: true, force: true })
+  // a token build that was still running when the server closed can write once more
+  rmSync(workspace, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 test('an edited tokens.json regenerates the tokens', async () => {
