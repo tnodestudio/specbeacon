@@ -3,6 +3,7 @@ import type { FrameDef } from '../types'
 import { Draw, FrameBoundary } from './FrameBoundary'
 import type { Pin } from './pins'
 import { absoluteLinks, inSection, sectionKey, sectionPath } from './sections'
+import { MIN_K, pinched, zoomed, type Point, type View } from './view'
 
 export interface CanvasHandle {
   focusFrame: (id: string) => void
@@ -16,11 +17,6 @@ export interface CanvasHandle {
   zoomBy: (factor: number) => void
 }
 
-interface View {
-  x: number
-  y: number
-  k: number
-}
 interface Size {
   w: number
   h: number
@@ -28,8 +24,6 @@ interface Size {
 
 const GAP = 96
 const ROW_WIDTH = 3200
-const MIN_K = 0.05
-const MAX_K = 8
 const TITLE_H = 28
 const PAGE_GAP = 200
 /** Section boxes: padding around their frames and the label row above them (outer boxes: 2.5x and 3x). */
@@ -220,9 +214,10 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
   const fitRect = useCallback((r: { x: number; y: number; w: number; h: number }, maxK = 1) => {
     const c = container.current
     if (!c) return
-    // leave room for the floating panels on both sides
-    const padL = 280
-    const padR = 360
+    // leave room for the floating panels on both sides: studio.css says how much, because it folds them in a narrow window
+    const room = getComputedStyle(c)
+    const padL = parseFloat(room.getPropertyValue('--fit-left'))
+    const padR = parseFloat(room.getPropertyValue('--fit-right'))
     const padY = 72
     const w = c.clientWidth - padL - padR
     const h = c.clientHeight - padY * 2
@@ -282,13 +277,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     },
   }))
 
-  const zoomAt = (cx: number, cy: number, factor: number) => {
-    setView((v) => {
-      const k = Math.min(MAX_K, Math.max(MIN_K, v.k * factor))
-      const f = k / v.k
-      return { k, x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f }
-    })
-  }
+  const zoomAt = (x: number, y: number, factor: number) => setView((v) => zoomed(v, factor, { x, y }))
 
   // Wheel: pinch / ctrl = zoom at cursor, otherwise pan.
   useEffect(() => {
@@ -319,8 +308,13 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     }
   }, [onSelect, onPick])
 
-  // Pointer: drag pans, click selects.
-  const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
+  // Pointer: drag pans, click selects, two fingers zoom.
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  const fingers = useRef(new Map<number, Point>())
+  const pointIn = (e: React.PointerEvent): Point => {
+    const r = container.current!.getBoundingClientRect()
+    return { x: e.clientX - r.left, y: e.clientY - r.top }
+  }
   // A frame's label selects the whole frame (its body), like Figma.
   const labelAt = (x: number, y: number): Element | null => {
     const t = document.elementsFromPoint(x, y).find((n) => n.closest('[data-frame-title]'))
@@ -350,17 +344,26 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     if (e.button !== 0 && e.button !== 1) return
     // controls floating over the canvas handle their own clicks
     if ((e.target as Element).closest('.zoom-hud, .host-pin')) return
-    drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }
+    drag.current = { x: e.clientX, y: e.clientY, moved: false }
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    if (e.pointerType === 'touch') fingers.current.set(e.pointerId, pointIn(e))
+    if (fingers.current.size > 1) drag.current = null
   }
   const onPointerMove = (e: React.PointerEvent) => {
+    if (fingers.current.has(e.pointerId)) {
+      const from = [...fingers.current.values()]
+      fingers.current.set(e.pointerId, pointIn(e))
+      const to = [...fingers.current.values()]
+      if (to.length > 1) return setView((v) => pinched(v, [from[0], from[1]], [to[0], to[1]]))
+    }
     const d = drag.current
     if (d) {
       const dx = e.clientX - d.x
       const dy = e.clientY - d.y
       if (d.moved || Math.hypot(dx, dy) > 4) {
-        d.moved = true
-        setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }))
+        // step by step, because a finger may leave before the pinch's last view is drawn
+        drag.current = { x: e.clientX, y: e.clientY, moved: true }
+        setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }))
       }
       return
     }
@@ -369,7 +372,16 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     const el = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.closest('[data-frame-body]'))
     setHover(targetInFrame(el ?? null))
   }
+  /** Forgets a finger that left. True when others stay: the last one pans on from where it is, and its release selects nothing. */
+  const lifted = (e: React.PointerEvent) => {
+    if (!fingers.current.delete(e.pointerId) || !fingers.current.size) return false
+    const r = container.current!.getBoundingClientRect()
+    const [last] = fingers.current.values()
+    if (fingers.current.size === 1) drag.current = { x: last.x + r.left, y: last.y + r.top, moved: true }
+    return true
+  }
   const onPointerUp = (e: React.PointerEvent) => {
+    if (lifted(e)) return
     if ((e.target as Element).closest('.zoom-hud, .host-pin')) return
     const d = drag.current
     drag.current = null
@@ -465,6 +477,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerCancel={(e) => lifted(e) || (drag.current = null)}
       onPointerLeave={() => setHover(null)}
       onContextMenu={(e) => {
         const t = e.target as Element

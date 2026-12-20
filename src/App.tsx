@@ -35,6 +35,8 @@ export function App() {
   const [mode, setMode] = useState<Mode>(() => (location.hash.startsWith('#prototype') ? 'prototype' : 'design'))
   const [flowId, setFlowId] = useState<string | null>(null)
   const [playing, setPlaying] = useState<{ from?: string } | null>(null)
+  // the panel that shows over the canvas in a narrow window, where both are folded (studio.css, "narrow windows")
+  const [open, setOpen] = useState<'files' | 'inspect' | null>(null)
   // #play/<entry id> opens an interactive prototype directly (also the entries not listed on any page)
   const [liveId, setLiveId] = useState<string | null>(() => location.hash.match(/^#play\/(.+)$/)?.[1] ?? null)
   const liveEntry = project.live?.entries.find((e) => e.id === liveId) ?? null
@@ -216,6 +218,7 @@ export function App() {
     const target = here.length ? here : known.filter((f) => f.file === known[0]?.file)
     if (!target.length) return
     setSelected(null)
+    setOpen(null)
     // another file, or the Prototype tab: the canvas opens again first
     const open = mode !== 'design' || target[0].file !== file.id
     pending.current = { ids: target.map((f) => f.id), open, tries: 0 }
@@ -271,7 +274,7 @@ export function App() {
   }, [flows])
 
   return (
-    <div className="studio">
+    <div className="studio" data-open={open ?? undefined}>
       <main>
         {loading && <div className="loading">Loading {file.name}</div>}
         {loadError && (
@@ -316,6 +319,12 @@ export function App() {
           ))}
         </div>
       </main>
+      <button className="panel-toggle is-files" aria-expanded={open === 'files'} onClick={() => setOpen(open === 'files' ? null : 'files')}>
+        Files
+      </button>
+      <button className={`panel-toggle is-inspect ${selected ? 'has-layer' : ''}`} aria-expanded={open === 'inspect'} onClick={() => setOpen(open === 'inspect' ? null : 'inspect')}>
+        {mode === 'prototype' && !selected ? 'Flow' : 'Inspect'}
+      </button>
       <Sidebar
         project={{ ...project, files: project.files.map((f) => ({ ...f, frames: loaded[f.id]?.frames ?? f.frames })) }}
         file={file}
@@ -327,7 +336,10 @@ export function App() {
           setSelected(null)
           setFlowId(null)
         }}
-        onFrame={goToFrame}
+        onFrame={(id) => {
+          setOpen(null)
+          goToFrame(id)
+        }}
         fileLinkFor={fileLinkFor}
         pageLinkFor={pageLinkFor}
         sectionLinkFor={sectionLinkFor}
@@ -356,7 +368,7 @@ export function App() {
                   <span>{g}</span>
                 </div>
                 {list.map((f) => (
-                  <button key={f.id} className={`tree-item flow-item ${flow?.id === f.id ? 'is-active' : ''}`} style={{ paddingLeft: 18 }} onClick={() => setFlowId(f.id)} onDoubleClick={() => setPlaying({})}>
+                  <button key={f.id} className={`tree-item flow-item ${flow?.id === f.id ? 'is-active' : ''}`} style={{ paddingLeft: 18 }} onClick={() => { setFlowId(f.id); setOpen(null) }} onDoubleClick={() => setPlaying({})}>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <circle cx="3.5" cy="8" r="1.8" />
                       <circle cx="12.5" cy="8" r="1.8" />
@@ -372,7 +384,7 @@ export function App() {
         ) : undefined}
       </Sidebar>
       {mode === 'prototype' && !selected ? (
-        <FlowPanel flow={flow} file={file} onPlay={(from) => setPlaying({ from })} onFocus={(id) => canvas.current?.focusFrame(id)} />
+        <FlowPanel flow={flow} file={file} onPlay={(from) => setPlaying({ from })} onFocus={(id) => { setOpen(null); canvas.current?.focusFrame(id) }} />
       ) : (
         <Inspector
           spec={spec}
