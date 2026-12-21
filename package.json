@@ -37,7 +37,7 @@
     "specbeacon": "bin/design-studio.mjs",
     "sb": "bin/design-studio.mjs"
   },
-  "description": "AI-first design studio: designs are code. Install once, run `specbeacon init` in each PRD workspace.",
+  "description": "A design studio for you and your coding agent: designs are code. Install once, run `specbeacon init` in each PRD workspace.",
   "license": "MIT",
   "files": [
     "LICENSE",

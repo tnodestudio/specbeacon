@@ -1,6 +1,6 @@
 // `specbeacon setup-mcp`: registers the studio's MCP server in the workspace, so agents there get its tools
 // (frames, specs, screenshots, components, tokens, typecheck). `specbeacon init` runs it.
-//   .mcp.json                 Claude Code (project scope)
+//   .mcp.json                 Claude Code (project scope), and VS Code in a chat with the Copilot harness, which wants a type
 //   .kiro/settings/mcp.json   Kiro (workspace)
 //   opencode.json             opencode 2 (project config, mcp.servers); an existing opencode.jsonc is used instead when
 //                             it is plain JSON (no comments or trailing commas)
@@ -8,17 +8,18 @@
 // No secrets are written: local mode reads design/ and the dev server at STUDIO_URL.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 export const SERVER = {
   command: 'specbeacon',
   args: ['mcp'],
   env: { STUDIO_URL: 'http://localhost:5173' },
 }
+const BY_HAND = `add the server by hand, see ${fileURLToPath(new URL('../docs/mcp-setup.md', import.meta.url))}`
 const READ_TOOLS = ['read_design_link', 'get_overview', 'list_files', 'list_frames', 'list_flows', 'get_section', 'get_frame_spec', 'screenshot_frame', 'list_assets', 'list_components', 'list_tokens', 'get_token_file', 'check']
 const mcpServers = (cfg) => (cfg.mcpServers ??= {})
 const TARGETS = [
-  { file: '.mcp.json', tool: 'Claude Code', entry: SERVER, servers: mcpServers },
+  { file: '.mcp.json', tool: 'Claude Code', entry: { type: 'stdio', ...SERVER }, servers: mcpServers },
   { file: join('.kiro', 'settings', 'mcp.json'), tool: 'Kiro', entry: { ...SERVER, autoApprove: READ_TOOLS }, servers: mcpServers },
   {
     file: 'opencode.json',
@@ -45,13 +46,13 @@ export function setupMcp(workspace, { force = false } = {}) {
       try {
         cfg = JSON.parse(readFileSync(path, 'utf8'))
       } catch {
-        out.push(`${name}: not changed (it is not plain JSON; add the server by hand, see docs/mcp-setup.md)`)
+        out.push(`${name}: not changed (it is not plain JSON; ${BY_HAND})`)
         continue
       }
     }
     const servers = t.servers(cfg)
     if (!servers) {
-      out.push(`${name}: not changed (its "mcp" block is in an older ${t.tool} format; add the server by hand, see docs/mcp-setup.md)`)
+      out.push(`${name}: not changed (its "mcp" block is in an older ${t.tool} format; ${BY_HAND})`)
       continue
     }
     const had = servers['design-studio']
@@ -71,5 +72,5 @@ export function setupMcp(workspace, { force = false } = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const workspace = process.argv[2]
   for (const l of setupMcp(workspace, { force: process.argv.includes('--force') })) console.log(`  ${l}`)
-  console.log(`\nRestart the agent (or reconnect its MCP servers) to load the tools. Claude Code asks once to approve the project's server.\nOther agents (Cursor, VS Code, Codex): see docs/mcp-setup.md in the studio. Keep specbeacon dev running for screenshots.`)
+  console.log(`\nRestart the agent (or reconnect its MCP servers) to load the tools. Claude Code asks once to approve the project's server.\nOther agents (Cursor, VS Code, Codex): https://studio.tnodes.com/docs/agents. Keep specbeacon dev running for screenshots.`)
 }
