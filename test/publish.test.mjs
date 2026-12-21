@@ -250,6 +250,20 @@ test('it commits nothing when the answer is no, and does not offer to when studi
   assert.deepEqual(settings(dir), { title: 'Changed', publish: 'p0' })
 })
 
+test('a design changes its project once its line is deleted, and a project that has a design is asked about first', async () => {
+  answer = (call) => (call.path.startsWith('/api/projects/p0/') ? [200, { version: { published_at: 0 } }] : teamService(call))
+  signedInBefore(Date.now() + 3600_000, 'new')
+  const { dir } = workspace({ title: 'Demo', publish: 'p1' })
+  writeFileSync(join(dir, 'studio.json'), '{ "title": "Demo" }')
+  const ask = person('1', '', '2', '', 'y') // Old has a design, and Enter says that this is another
+  const plan = await preparePublish(dir, [], { ask })
+  assert.match(ask.asked[1], /^Old already has a design, .* \[y\/N\] $/)
+  assert.deepEqual([plan.project, plan.before.changes, git('show', '--format=%s', '--name-only')], ['p9', [], 'Publish the design to Demo\n\ndesign/studio.json'])
+
+  writeFileSync(join(dir, 'studio.json'), '{ "title": "Demo" }')
+  assert.equal((await preparePublish(dir, [], { ask: person('1', 'y', 'n') })).project, 'p0')
+})
+
 test('a sign-in that may only publish is made again, and the old one ended', async () => {
   answer = teamService
   signedInBefore(Date.now() + 3600_000)

@@ -32,6 +32,7 @@ before(() => {
   ws = realpathSync(mkdtempSync(join(tmpdir(), 'ds-check-')))
   const r = spawnSync(process.execPath, [CLI, 'init', 'Check'], { cwd: ws, encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /no repository\. Run:\n {2}git init\n {2}git add design AGENTS\.md /)
 })
 after(() => rmSync(ws, { recursive: true, force: true }))
 
@@ -41,6 +42,14 @@ test('a new project passes, and both branches of its decision are tried', { skip
   assert.deepEqual(Object.keys(r).filter((k) => r[k]?.problems).sort(), ['flows', 'heights', 'links', 'prototypes', 'types'])
   assert.match(r.prototypes.about, /^1 prototype, 2 screens/)
   assert.deepEqual(r.prototypes.notes, [])
+})
+
+test('a design that is only for the web starts with pages as wide as one', { skip }, async () => {
+  const cwd = join(ws, 'web')
+  mkdirSync(cwd)
+  assert.equal(spawnSync(process.execPath, [CLI, 'init', 'Web', '--targets', 'nextjs'], { cwd, encoding: 'utf8' }).status, 0)
+  const made = ['project.ts', 'prototypes/index.tsx', 'screens/Example.tsx', 'screens/Example.md', 'screens/frames.tsx'].map((f) => readFileSync(join(cwd, 'design', f), 'utf8')).join('')
+  assert.equal(made.match(/platform: 'mobile'|\b(390|844)\b|mobile-/g), null)
 })
 
 test('each kind of fault is found and says where; --fix corrects the height', { skip }, async () => {

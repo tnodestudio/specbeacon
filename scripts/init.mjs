@@ -11,7 +11,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ask, inTerminal } from './ask.mjs'
-import { offerRepository } from './git.mjs'
+import { git, offerRepository } from './git.mjs'
 import { DEFAULT_TARGETS, ROOT, TARGETS } from './project.mjs'
 import { writeWorkspaceTsconfig } from './typecheck.mjs'
 import { setupMcp } from './setup-mcp.mjs'
@@ -75,13 +75,28 @@ if (!existsSync(template)) fail('templates/project is missing from the studio in
 // ---- copy the template, filling in the name, the title and the token prefix ----
 const prompts = readFileSync(join(ROOT, 'templates', 'workspace', 'prompts.md'), 'utf8').trim()
 const fill = (s) => s.replaceAll('["__TARGETS__"]', JSON.stringify(targets)).replaceAll('__PROMPTS__', prompts).replaceAll('__NAME__', slug).replaceAll('__TITLE__', title).replaceAll('__PREFIX__', prefix)
+// the starter is drawn for a phone; a design that is only for the web starts with pages instead
+const PAGES = [
+  ["platform: 'mobile'", "platform: 'web'"],
+  ['Mobile · App', 'Web · App'],
+  ['mobile-', 'desktop-'],
+  ['390 wide', '1280 wide'],
+  ['width: 390', 'width: 1280'],
+  ['minHeight: 844', 'minHeight: 800'],
+  ["padding: '64px 24px 40px'", "padding: '64px calc(50% - 220px) 40px'"],
+  ['padding 64 / 24 / 40', 'padding 64 / 40 around a column of 440 in the middle'],
+  ["justifyContent: 'space-between'", "justifyContent: 'center'"],
+  ['pinned to the bottom', 'below it'],
+]
+const phone = targets.some((t) => ['react-native', 'flutter', 'swift'].includes(t))
+const draw = (s) => (phone ? s : PAGES.reduce((text, [from, to]) => text.replaceAll(from, to), s))
 const copy = (from, to) => {
   mkdirSync(to, { recursive: true })
   for (const f of readdirSync(from)) {
     const a = join(from, f)
     const b = join(to, f)
     if (statSync(a).isDirectory()) copy(a, b)
-    else writeFileSync(b, fill(readFileSync(a, 'utf8')))
+    else writeFileSync(b, draw(fill(readFileSync(a, 'utf8'))))
   }
 }
 try {
@@ -139,7 +154,7 @@ Sample prompts to give your agent (more in design/README.md):
 ${samples}
 `)
 
-if (inTerminal()) {
-  const made = mine.filter((f) => existsSync(join(workspace, f)))
-  await offerRepository(workspace, made, `Start the design of ${title}`, ask).catch((e) => fail(e.message))
-}
+const made = mine.filter((f) => existsSync(join(workspace, f)))
+const message = `Start the design of ${title}`
+if (inTerminal()) await offerRepository(workspace, made, message, ask).catch((e) => fail(e.message))
+else if (!git(workspace, 'rev-parse', '--git-dir')) console.log(`Publishing needs git, and this folder has no repository. Run:\n  git init\n  git add ${made.join(' ')}\n  git commit -m "${message}"\n`)

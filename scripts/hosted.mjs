@@ -3,7 +3,7 @@
 //   specbeacon browse [dev]          opens the project's page there, or the studio on this computer
 //   specbeacon status                who is signed in, and how far the newest version of this branch is
 import { readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { call, login, openBrowser, site } from './account.mjs'
 import { yes } from './ask.mjs'
 import { branchOf, changesIn, commitOnly, git } from './git.mjs'
@@ -34,6 +34,13 @@ async function choose(ask, question, count) {
   }
 }
 
+/** Whether git has studio.json as it is here, but for the project's id. */
+function committed(dir) {
+  const before = git(dirname(dir), 'show', `HEAD:./${basename(dir)}/studio.json`)
+  const rest = (text) => JSON.stringify({ ...JSON.parse(text), publish: undefined })
+  return before !== '' && rest(before) === rest(readFileSync(join(dir, 'studio.json'), 'utf8'))
+}
+
 /** Asks for the project to publish to, or creates it, and writes its id to design/studio.json. */
 export async function linkProject(dir, ask, open) {
   const { teams } = await signedInAgain(() => call('GET', '/projects'), open)
@@ -46,7 +53,13 @@ export async function linkProject(dir, ask, open) {
   if (!choices.length) throw new Error(`your teams have no project, and no room for a new one (${full.join(', ')}). See ${site()}`)
   console.log(`\nThis design has no project at ${site()} yet. Publish it to:\n${choices.map((c, i) => `  ${i + 1}. ${c.says}`).join('\n')}`)
   if (full.length) console.log(`  (${full.join(', ')}: no room for another project)`)
-  let project = choices[await choose(ask, 'Which one?', choices.length)]
+  let project
+  for (;;) {
+    project = choices[await choose(ask, 'Which one?', choices.length)]
+    if (project.team) break
+    const { version } = await call('GET', `/projects/${encodeURIComponent(project.id)}/status`)
+    if (!version || (await yes(ask, `${project.name} already has a design, published ${new Date(version.published_at).toLocaleDateString()}. Is this a new version of that design?`, false))) break
+  }
   if (project.team) {
     const { title } = projectSettings(dir)
     project = await call('POST', `/teams/${encodeURIComponent(project.team.id)}/projects`, JSON.stringify({ name: (await ask(`Name of the project [${title}] `)) || title }))
@@ -54,11 +67,11 @@ export async function linkProject(dir, ask, open) {
   }
 
   const [workspace, file] = [dirname(dir), join(dir, 'studio.json')]
-  const wasCommitted = git(workspace, 'ls-files', '--', file) && !changesIn(workspace, file).length
+  const alone = committed(dir)
   writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), publish: project.id }, null, 2) + '\n')
   console.log(`Wrote "publish": "${project.id}" to design/studio.json.`)
   const message = `Publish the design to ${project.name}`
-  if (wasCommitted && (await yes(ask, 'Commit that line? Without it this version is a draft, which nobody can approve.'))) {
+  if (alone && changesIn(workspace, file).length && (await yes(ask, 'Commit that line? Without it this version is a draft, which nobody can approve.'))) {
     try {
       commitOnly(workspace, message, [file])
     } catch (e) {
