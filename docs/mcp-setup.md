@@ -70,7 +70,7 @@ Per tool:
 - **Claude Code:** `claude mcp add acme-design --scope user -e STUDIO_PASSWORD=<password> -- specbeacon mcp --url https://acme-design.pages.dev`
 - **Kiro:** `~/.kiro/settings/mcp.json` (user level), the block above.
 - **Cursor:** `~/.cursor/mcp.json`, the block above.
-- **VS Code (Copilot agent mode):** user `mcp.json` (Command Palette > MCP: Open User Configuration): `"servers": { "acme-design": { "type": "stdio", "command": "specbeacon", "args": ["mcp", "--url", "https://acme-design.pages.dev"], "env": { "STUDIO_PASSWORD": "<password>" } } }`
+- **VS Code (chat with the Copilot harness):** `~/.copilot/mcp-config.json`, the block above with `"type": "stdio"` in the server.
 - **Codex CLI:** `~/.codex/config.toml`: `[mcp_servers.acme-design]`, `command = "specbeacon"`, `args = ["mcp", "--url", "https://acme-design.pages.dev"]`, `env = { STUDIO_PASSWORD = "<password>" }`
 - **opencode 2:** `~/.config/opencode/opencode.json` (or `.jsonc`): `"mcp": { "servers": { "acme-design": { "type": "local", "command": ["specbeacon", "mcp", "--url", "https://acme-design.pages.dev"], "environment": { "STUDIO_PASSWORD": "<password>" } } } }`
 
@@ -126,43 +126,8 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json` (on Windo
 ```
 Then restart Claude Desktop.
 
-### Cursor
-Create `.cursor/mcp.json` in the workspace (or `~/.cursor/mcp.json` for all projects):
-```json
-{
-  "mcpServers": {
-    "design-studio": {
-      "command": "specbeacon",
-      "args": ["mcp"],
-      "env": { "STUDIO_URL": "http://localhost:5173" }
-    }
-  }
-}
-```
-
-### VS Code (GitHub Copilot agent mode)
-Create `.vscode/mcp.json` in the workspace:
-```json
-{
-  "servers": {
-    "design-studio": {
-      "type": "stdio",
-      "command": "specbeacon",
-      "args": ["mcp"],
-      "env": { "STUDIO_URL": "http://localhost:5173" }
-    }
-  }
-}
-```
-
-### Codex CLI
-Add to `~/.codex/config.toml`:
-```toml
-[mcp_servers.design-studio]
-command = "specbeacon"
-args = ["mcp"]
-env = { STUDIO_URL = "http://localhost:5173" }
-```
+### Cursor, VS Code and Codex
+https://studio.tnodes.com/docs/agents has the file or the command for each.
 
 ### opencode
 `specbeacon init` (or `setup-mcp`) adds it to `opencode.json` in the workspace, or to `opencode.jsonc` when that

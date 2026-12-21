@@ -16,7 +16,7 @@ const opencodeEntry = { type: 'local', command: ['specbeacon', 'mcp'], environme
 
 test('a new workspace gets the server for Claude Code, Kiro and opencode', () => {
   setupMcp(ws)
-  assert.equal(read('.mcp.json').mcpServers['design-studio'].command, 'specbeacon')
+  assert.deepEqual(read('.mcp.json').mcpServers['design-studio'], { type: 'stdio', ...SERVER })
   assert.equal(read('.kiro/settings/mcp.json').mcpServers['design-studio'].command, 'specbeacon')
   assert.deepEqual(read('opencode.json').mcp.servers['design-studio'], opencodeEntry)
 })

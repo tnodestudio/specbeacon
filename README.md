@@ -1,12 +1,13 @@
-# AI-first Design Studio
+# specbeacon
 
 A Figma-like canvas where designs are React code driven by design tokens. Agents create and edit the designs; people
 view them, inspect them and click through the prototypes. Developers' agents read the deployed design (specs,
 screenshots, flows, tokens) to build the app in React, Next.js, React Native, Flutter or SwiftUI.
 
-**New here? Read https://studio.tnodes.com/docs**: install it, design with your agent, share the design with your team,
-and connect a developer's agent. What that leaves out is here: [docs/USAGE.md](docs/USAGE.md) for targets, specs and a
-site of your own, [docs/mcp-setup.md](docs/mcp-setup.md) for each agent's setup, [AGENTS.md](AGENTS.md) for agents.
+**New here? Read https://studio.tnodes.com/docs**: install it, design with your agent, write specs, share the design with
+your team, and build the app from it. What that leaves out comes with this package, in its `docs/` folder: `USAGE.md` for
+targets and a site of your own, and `mcp-setup.md` for connecting an agent to that site. The links to them below open only
+for those who can see the repository.
 
 ## Install
 
@@ -54,7 +55,7 @@ on it, and agents read its spec from it). The inspector copies the element as co
 
 ## Developers: build the app from the deployed design
 
-A design at the hosted studio needs no password: https://studio.tnodes.com/docs/agents. This section is about a site that
+A design at the hosted studio needs no password: https://studio.tnodes.com/docs/build. This section is about a site that
 `specbeacon deploy` made.
 
 The deployed studio also publishes an index for agents (screens, specs, flows, components, token files), behind the

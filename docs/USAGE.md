@@ -1,4 +1,4 @@
-# Using the AI-first Design Studio
+# Using specbeacon
 
 Start with https://studio.tnodes.com/docs. This guide goes further into targets, specs and a site of your own.
 
