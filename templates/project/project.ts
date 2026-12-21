@@ -21,7 +21,7 @@ const project: ProjectDef = {
   concepts,
   files: [
     { id: 'master', name: '__TITLE__ Master', kind: 'master', platform: 'web', description: 'Design system: tokens and components.', frames: masterFrames },
-    { id: 'app', name: 'App', kind: 'platform', platform: 'mobile', description: 'Screens of the app (mobile frames are 390 wide).', frames: appFrames },
+    { id: 'app', name: 'App', kind: 'platform', platform: 'mobile', description: 'Screens of the app. Frames are 390 wide.', frames: appFrames },
     // Concepts: real pages to confirm layout and style (each also opens at /concept/<id>); shown once there is one.
     ...(concepts.length
       ? [
