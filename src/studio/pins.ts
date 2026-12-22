@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // A page that frames the studio can keep comments on its frames. It sends the pins to draw, and the studio tells it
 // which place or pin a person clicked, and which frame they are at. The comments' text stays with that page. Messages,
 // all plain objects:
-//   page to studio: { type: 'studio:hello' }, { type: 'studio:pins', pins: Pin[], picking: boolean },
+//   page to studio: { type: 'studio:hello' }, { type: 'studio:pins', pins: Pin[], picking: boolean, open?: id },
 //                   { type: 'studio:show', file, frame }
+//                   (`open` is the pin whose comments the page shows: it gets a ring. None without it.)
 //   studio to page: { type: 'studio:ready' } (once it listens, and after each hello), { type: 'studio:pin', id },
 //                   { type: 'studio:place', file, frame, x, y }, { type: 'studio:cancel' } (Escape while picking),
 //                   { type: 'studio:at', file, frame } (each time it is another one, and after each hello)
@@ -33,9 +34,12 @@ export function readPins(list: unknown): Pin[] {
   })
 }
 
+/** The pin in a message whose comments are open, or null. */
+export const readOpen = (id: unknown): string | null => (text(id) ? id : null)
+
 /** The pins of the page around the studio. None, and nothing is sent, when the studio is a page of its own. */
 export function useHostPins(onShow: (file: string, frame: string) => void) {
-  const [state, setState] = useState<{ pins: Pin[]; picking: boolean }>({ pins: [], picking: false })
+  const [state, setState] = useState<{ pins: Pin[]; picking: boolean; open: string | null }>({ pins: [], picking: false, open: null })
   const show = useRef(onShow)
   show.current = onShow
   // '*', because a build does not know which host serves it. What is sent names a place and no content.
@@ -57,7 +61,7 @@ export function useHostPins(onShow: (file: string, frame: string) => void) {
         send({ type: 'studio:ready' })
         if (at.current) send({ type: 'studio:at', ...at.current })
       }
-      if (e.data?.type === 'studio:pins') setState({ pins: readPins(e.data.pins), picking: e.data.picking === true })
+      if (e.data?.type === 'studio:pins') setState({ pins: readPins(e.data.pins), picking: e.data.picking === true, open: readOpen(e.data.open) })
       if (e.data?.type === 'studio:show' && text(e.data.file) && text(e.data.frame)) show.current(e.data.file, e.data.frame)
     }
     window.addEventListener('message', on)

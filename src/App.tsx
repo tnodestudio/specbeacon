@@ -317,7 +317,7 @@ export function App() {
           </div>
         )}
         {mode === 'design' || !flow ? (
-          <Canvas ref={canvas} frames={visibleFrames} fileKey={`${file.id}::${only ? 'only' : page}`} focusOnOpen={focusOnOpen} linkFor={linkFor} sectionLinkFor={sectionLinkFor} figmaLinkFor={figmaLinkFor} selected={selected?.el ?? null} onSelect={onSelect} pulse={pulse} pins={pins} onPin={onPin} onPick={onPick} onAt={onAt} />
+          <Canvas ref={canvas} frames={visibleFrames} fileKey={`${file.id}::${only ? 'only' : page}`} focusOnOpen={focusOnOpen} linkFor={linkFor} sectionLinkFor={sectionLinkFor} figmaLinkFor={figmaLinkFor} selected={selected?.el ?? null} onSelect={onSelect} pulse={pulse} pins={pins} openPin={host.open} onPin={onPin} onPick={onPick} onAt={onAt} />
         ) : (
           <FlowMap ref={canvas} flow={flow} file={file} selected={selected?.el ?? null} onSelect={onSelect} onAt={onAt} />
         )}

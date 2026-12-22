@@ -48,6 +48,8 @@ interface Props {
   pulse?: Record<string, number>
   /** Pins of the page around the studio (pins.ts), drawn on their frames. */
   pins?: Pin[]
+  /** The pin whose comments are open there: it gets a ring. */
+  openPin?: string | null
   onPin?: (id: string) => void
   /** While set, a click gives the place it hits in a frame instead of selecting, and Escape gives null. */
   onPick?: (at: { frame: string; x: number; y: number } | null) => void
@@ -56,7 +58,7 @@ interface Props {
   worldOverlay?: (ctx: { world: HTMLDivElement | null; k: number; positions: Record<string, { x: number; y: number }> }) => React.ReactNode
 }
 
-export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, onPin, onPick, onAt }, ref) {
+export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, openPin, onPin, onPick, onAt }, ref) {
   const [menu, setMenu] = useState<{ x: number; y: number; id: string; section?: string } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const say = (msg: string) => {
@@ -573,7 +575,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
                 const s = sizeOf(f)
                 const at = (v: number | null, max = 0) => Math.max(0, Math.min(v ?? 0, max))
                 return (
-                  <button key={pin.id} className="host-pin" style={{ left: at(pin.x, s?.w), top: at(pin.y, s?.h) }} onClick={() => onPin?.(pin.id)} aria-label={`Comment ${pin.label}`}>
+                  <button key={pin.id} className="host-pin" aria-current={pin.id === openPin || undefined} style={{ left: at(pin.x, s?.w), top: at(pin.y, s?.h) }} onClick={() => onPin?.(pin.id)} aria-label={`Comment ${pin.label}`}>
                     {pin.label}
                   </button>
                 )
