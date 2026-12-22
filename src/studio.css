@@ -65,12 +65,13 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 /* ---------- frame of the app ---------- */
 .studio { position: relative; height: 100%; }
 .studio > main { position: absolute; inset: 0; }
-.panel { position: absolute; top: var(--s-2); bottom: var(--s-2); z-index: 3; display: flex; flex-direction: column; background: var(--panel); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; }
+/* the panels lie against the window's edges, divided from the canvas by a line */
+.panel { position: absolute; top: 0; bottom: 0; z-index: 3; display: flex; flex-direction: column; background: var(--panel); overflow: hidden; }
 .label, .panel h4 { font: 500 var(--t-label)/1 var(--font-text); color: var(--muted); margin: 0; }
 .count { margin-left: auto; font: 400 12px/1 var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* ---------- sidebar ---------- */
-.sidebar { left: var(--s-2); width: 260px; }
+.sidebar { left: 0; width: 260px; border-right: 1px solid var(--line-strong); }
 .brand { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4); border-bottom: 1px solid var(--line); }
 .brand-mark { width: 32px; height: 32px; flex: none; object-fit: contain; }
 .brand-name { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; line-height: 1.2; }
@@ -152,7 +153,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 .zoom-hud span { min-width: 52px; text-align: center; font: 500 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* ---------- inspector ---------- */
-.inspector { right: var(--s-2); width: 340px; overflow-y: auto; scrollbar-width: thin; }
+.inspector { right: 0; width: 340px; border-left: 1px solid var(--line-strong); overflow-y: auto; scrollbar-width: thin; }
 /* code formats: one row of tabs with marks; more than three show marks only, grouped by platform, the chosen one named */
 .formats { position: sticky; top: 0; z-index: 2; padding: var(--s-3); background: var(--panel); border-bottom: 1px solid var(--line); }
 .formats-row { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--r-lg); background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
@@ -365,7 +366,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 .insp-links { display: flex; gap: var(--s-4); align-items: center; }
 
 /* ---------- activity (dev server): changes list, Follow, the highlight on touched frames ---------- */
-.activity { position: absolute; left: calc(260px + var(--s-2) * 2); bottom: var(--s-4); z-index: 4; display: grid; justify-items: start; gap: var(--s-2); max-width: calc(50% - 260px - var(--s-2) * 2 - 120px); min-width: 220px; }
+.activity { position: absolute; left: calc(260px + var(--s-2)); bottom: var(--s-4); z-index: 4; display: grid; justify-items: start; gap: var(--s-2); max-width: calc(50% - 260px - var(--s-2) - 120px); min-width: 220px; }
 .activity-bar { display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 4px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow-sm); }
 .activity-toggle { display: flex; align-items: center; gap: var(--s-2); min-width: 0; height: 28px; padding: 0 var(--s-2) 0 10px; border-radius: var(--r-md); font-size: var(--t-label); color: var(--ink-2); }
 .activity-toggle:hover { background: var(--hover); color: var(--ink); }
@@ -420,7 +421,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 @media (prefers-reduced-motion: reduce) { .frame-pulse, .activity-dot.is-fresh { animation: none; } .switch, .switch::after, .activity-chevron { transition: none; } }
 
 /* ---------- narrow windows (a phone, a tablet held upright): the panels fold behind a button each, one opens at a time ---------- */
-.canvas { --fit-left: 280px; --fit-right: 360px; } /* what Canvas keeps free for the panels when it fits frames */
+.canvas { --fit-left: 272px; --fit-right: 352px; } /* what Canvas keeps free for the panels when it fits frames */
 .panel-toggle { position: absolute; top: var(--s-3); z-index: 4; display: none; height: 36px; padding: 0 10px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow-sm); font-size: var(--t-label); font-weight: 500; color: var(--ink-2); }
 .panel-toggle.is-files { left: var(--s-2); }
 .panel-toggle.is-inspect { right: var(--s-2); }
@@ -430,18 +431,18 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 @media (min-width: 901px) and (max-width: 1200px) {
   .is-framed .canvas { --fit-right: 16px; }
   .is-framed .panel-toggle.is-inspect { display: block; }
-  .is-framed .inspector { display: none; top: 56px; }
+  .is-framed .inspector { display: none; top: 56px; border-top: 1px solid var(--line-strong); }
   .is-framed[data-open="inspect"] .inspector { display: flex; }
 }
 @media (max-width: 900px) {
   .canvas { --fit-left: 16px; --fit-right: 16px; }
   .panel-toggle { display: block; }
   .mode-switch button { padding: 0 10px; }
-  .panel { display: none; top: 56px; }
+  .panel { display: none; top: 56px; border-top: 1px solid var(--line-strong); }
   .studio[data-open="files"] .sidebar, .studio[data-open="inspect"] .inspector { display: flex; }
-  .sidebar { width: min(340px, 100% - var(--s-2) * 2); }
+  .sidebar { width: min(340px, 100%); }
   /* the lower half only: the layer it describes stays in sight */
-  .inspector { top: auto; left: var(--s-2); width: auto; max-width: 420px; max-height: max(50%, 240px); margin-left: auto; }
+  .inspector { top: auto; left: 0; width: auto; max-width: 420px; max-height: max(50%, 240px); margin-left: auto; }
   .activity { left: var(--s-2); bottom: 64px; max-width: calc(100% - var(--s-2) * 2); }
   .activity-list { max-width: calc(100vw - var(--s-2) * 2); }
 }
