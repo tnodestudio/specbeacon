@@ -183,5 +183,7 @@ else if (cmd === 'deploy') {
   const plan = await preparePublish(dir, rest, { ask: inTerminal() ? ask : undefined }).catch(stop)
   build()
   process.env.STUDIO_PROJECT_DIR = dir // outDir() reads it
+  const { addShots } = await import('../scripts/shots.mjs')
+  await addShots(outDir())
   console.log(`\nPublished: ${await publish(plan, outDir()).catch(stop)}`)
 } else if (cmd === 'mcp') node(script('studio-mcp.mjs'), [], env)

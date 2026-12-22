@@ -238,7 +238,8 @@ Sources recorded before 0.31 have no section hashes, so any edit of the PRD stil
 ### With your team, at the hosted studio
 
 `specbeacon publish` sends the design to https://studio.tnodes.com, where only your team can open it, comment on it and
-approve it. It only runs when you run it. How it goes, versions and drafts, CI: https://studio.tnodes.com/docs/publish.
+approve it. It only runs when you run it. With Chrome or Chromium on the machine it also takes a small picture of each
+frame, for the team's lists; without one it publishes without them. How it goes, versions and drafts, CI: https://studio.tnodes.com/docs/publish.
 
 Beyond that page:
 
