@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, test } from 'node:test'
+import { launchBrowser } from '../scripts/browser.mjs'
+import { addShots, shotPath, takeShots } from '../scripts/shots.mjs'
+
+const browser = await launchBrowser().then((b) => b.close().then(() => true), () => false)
+const skip = browser ? false : 'no browser on this machine'
+// what a built site has to answer: one page that draws the frame it is asked for
+const STUDIO = `<!doctype html><link rel="stylesheet" href="/a/s.css"><div id="at"></div><script>
+  const file = location.pathname.split('/')[2]
+  const draw = { a: { 'one two': '<div class="big">', tall: '<div style="width:100px;height:5000px">', broken: '<div data-frame-error="no">' }, b: { one: '<div class="big">' } }[file]
+  window.__studio = draw && { frames: () => Object.keys(draw), renderOnly: (id) => (at.innerHTML = '<div data-frame-body data-frame-id="' + id + '">' + draw[id] + '</div></div>') }
+</script>`
+let dist, log, said
+const site = (frames) => {
+  mkdirSync(join(dist, 'spec'), { recursive: true })
+  mkdirSync(join(dist, 'a'))
+  writeFileSync(join(dist, 'index.html'), STUDIO)
+  writeFileSync(join(dist, 'a/s.css'), '.big { width: 480px; height: 240px; background: url("p.svg") }')
+  writeFileSync(join(dist, 'a/p.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240"><rect width="480" height="240" fill="red"/></svg>')
+  writeFileSync(join(dist, 'spec/index.json'), JSON.stringify({ frames }))
+}
+/** The size of a lossy WebP picture. */
+const sizeOf = (path) => {
+  const b = readFileSync(join(dist, path))
+  assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP')
+  const at = b.indexOf('VP8 ') + 14
+  return [b.readUInt16LE(at) & 0x3fff, b.readUInt16LE(at + 2) & 0x3fff]
+}
+
+beforeEach(() => {
+  dist = mkdtempSync(join(tmpdir(), 'shots-'))
+  log = console.log
+  said = []
+  console.log = (line) => said.push(line)
+})
+afterEach(() => {
+  console.log = log
+  rmSync(dist, { recursive: true, force: true })
+})
+
+test('takes the top of each frame, and none of one that cannot be drawn', { skip }, async () => {
+  site([{ file: 'a', id: 'one two' }, { file: 'a', id: 'broken' }, { file: 'a', id: 'tall' }, { file: 'b', id: 'one' }])
+  mkdirSync(join(dist, 'spec/shots/old'), { recursive: true })
+  assert.deepEqual(await takeShots(dist), { taken: 3, frames: 4 })
+  assert.deepEqual(sizeOf('spec/shots/a/one%20two.webp'), [240, 120])
+  assert.deepEqual(sizeOf(shotPath('a', 'tall')), [100, 220])
+  assert.deepEqual(sizeOf(shotPath('b', 'one')), [240, 120])
+  assert.ok(!existsSync(join(dist, shotPath('a', 'broken'))) && !existsSync(join(dist, 'spec/shots/old')))
+})
+
+test('a publish goes on without pictures, and says why', async () => {
+  site(Array.from({ length: 5000 }, (_, i) => ({ file: 'a', id: `${i}` })))
+  await addShots(dist)
+  assert.match(said[0], /^Publishing without small pictures of the frames: .* more than 5000 files/)
+  writeFileSync(join(dist, 'spec/index.json'), 'not JSON')
+  await addShots(dist)
+  assert.match(said[1], /^Publishing without small pictures/)
+  assert.ok(!existsSync(join(dist, 'spec/shots')))
+})
