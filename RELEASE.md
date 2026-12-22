@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.35.0 (2026-12-22)
+- Publish small pictures of the frames for the team's lists
+
 ## 0.34.0 (2026-12-22)
 - Ring the pin whose comments are open
 
