@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.33.5 (2026-12-22)
+- Dock the side panels to the window's edges
+
 ## 0.33.4 (2026-12-21)
 - What a first publish by someone new ran into
 
