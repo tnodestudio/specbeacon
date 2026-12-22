@@ -125,6 +125,8 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 /* comments of the page around the studio (pins.ts): one size on screen at any zoom, above the cover. Designs share this
    stylesheet, so not just "pin", which a design may use for its own (a map marker) */
 .host-pin { position: absolute; z-index: 2; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px 12px 12px 2px; background: var(--accent); color: var(--p-accent-ink); box-shadow: 0 0 0 2px var(--panel), var(--shadow-sm); font: 600 12px/1 var(--font-mono); cursor: pointer; transform-origin: 0 100%; transform: translateY(-100%) scale(calc(1 / var(--k, 1))); }
+/* the one whose comments are open: a ring, over the pins beside it */
+.host-pin[aria-current] { z-index: 3; box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent), var(--shadow-sm); }
 .canvas.is-picking, .canvas.is-picking .frame-title { cursor: crosshair; }
 /* a design whose code throws (FrameBoundary) */
 .frame-error { box-sizing: border-box; width: 100%; min-width: 280px; max-width: 390px; display: grid; gap: var(--s-2); padding: var(--s-5); background: #fff; color: #5a5850; font: 400 14px/1.45 var(--font-text); }
