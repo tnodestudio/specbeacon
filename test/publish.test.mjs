@@ -112,7 +112,7 @@ test('publish sends the commit, every file, and then completes the version', asy
 
   assert.equal(calls[0].path, '/api/projects/p1/versions')
   const { files, ...version } = JSON.parse(calls[0].body)
-  assert.deepEqual(version, { branch: 'main', commit, dirty: false })
+  assert.deepEqual(version, { branch: 'main', commit, dirty: false, note: 'design' })
   const sizes = { 'f/a/50% #1.md': 0, 'index.html': 3, 'spec/index.json': 2 }
   assert.deepEqual(Object.fromEntries(files.map((f) => [f.path, f.size])), sizes)
   const puts = calls.filter((c) => c.method === 'PUT')
@@ -183,6 +183,18 @@ test('a commit that is already published uploads nothing', async () => {
   answer = () => [200, { id: 'v0', ready: true }]
   assert.match(await publish(await preparePublish(dir), dist), /\/versions\/v0\/$/)
   assert.equal(calls.length, 1)
+})
+
+test('--note is sent as one line in place of the commit subject, and needs a text', async () => {
+  process.env.STUDIO_TOKEN = 't'
+  const { dir, dist } = workspace()
+  answer = service
+  await publish(await preparePublish(dir, ['--note', ' New checkout\n screens ']), dist)
+  assert.equal(JSON.parse(calls[0].body).note, 'New checkout screens')
+  for (const args of [['--note'], ['--note', ' '], ['--note', '--branch', 'x']]) await assert.rejects(preparePublish(dir, args), /--note needs a text/)
+  answer = () => [200, { id: 'v0', ready: true }]
+  await publish(await preparePublish(dir, ['--note', 'Again']), dist)
+  assert.match(said.at(-1), /already published; nothing was uploaded, and its note stays as it was\.$/)
 })
 
 test('what is missing is named before the build', async () => {

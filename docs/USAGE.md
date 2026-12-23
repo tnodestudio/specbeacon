@@ -243,6 +243,8 @@ frame, for the team's lists; without one it publishes without them. How it goes,
 
 Beyond that page:
 
+- `--note "New checkout screens"` sends one line on what changed with the version. Without it, the first line of the
+  commit message is sent. A commit that is already published keeps its note.
 - `--project <id>` overrides the project in `design/studio.json`.
 - An agent is asked nothing and creates no project: run `specbeacon publish` once yourself. After that it can use the MCP
   tool `publish`, which does the same.
