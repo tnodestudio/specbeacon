@@ -16,6 +16,13 @@ export interface FrameDef {
    * section are drawn in a row inside a labelled box, like Figma; the title is then just the state ("default").
    */
   section?: string
+  /**
+   * An id that the frames of one screen share, across files (e.g. "cart" on its web and its phone frame). Say in `look`
+   * how each differs. The hosted studio shows and approves them as one screen; a frame without it is a screen of its own.
+   */
+  screen?: string
+  /** How the frame differs from the others of its `screen`, e.g. "Phone, dark". Each frame of a screen has another. */
+  look?: string
   /** Figma node id this frame was recreated from (for traceability). */
   figmaNodeId?: string
   /** Figma file of figmaNodeId when it is not the studio file's (reference designs kept in another Figma file). */

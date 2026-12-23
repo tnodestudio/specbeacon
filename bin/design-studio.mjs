@@ -5,7 +5,7 @@
 //   specbeacon build                 static site in .design-studio/dist
 //   specbeacon tokens                regenerate design/generated from design/tokens.json
 //   specbeacon typecheck             tsc over design/
-//   specbeacon check [--only flows,links] [--match <text>] [--fix]   types, flows, prototypes, frame heights, links
+//   specbeacon check [--only flows,links] [--match <text>] [--fix]   types, flows, prototypes, frame heights, looks, links
 //   specbeacon deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
 //   specbeacon publish [--note <text>] [--project <id>] [--branch <name>]   build, then publish to your team at the hosted studio,
 //                                    https://studio.tnodes.com (only when you run it; the first time, in a terminal, it
@@ -43,9 +43,9 @@ const usage = `specbeacon <command>, or sb <command> for short
   tokens           regenerate design/generated from design/tokens.json
   typecheck        typecheck design/
   check            everything that can break without a type error: every flow hotspot, every branch and button of the
-                   interactive prototypes, frame heights (--fix corrects them), and studio links in the PRDs and specs;
-                   and the typecheck. --only types,flows,prototypes,heights,links for some, --match <text> for one
-                   feature, --json for agents
+                   interactive prototypes, frame heights (--fix corrects them), looks of a screen that nothing tells
+                   apart, and studio links in the PRDs and specs; and the typecheck. --only
+                   types,flows,prototypes,heights,looks,links for some, --match <text> for one feature, --json for agents
   deploy           publish to Cloudflare Pages behind a password (logs in, creates the project and sets the password
                    when needed; project: "deploy" in design/studio.json, --project <name> to override)
   publish          build, then publish to your team at the hosted studio, https://studio.tnodes.com. The first time, in a

@@ -40,14 +40,51 @@ const changedBy = async (change) => {
   const a = await frameHashes(dir)
   await change()
   const b = await frameHashes(dir)
-  return [...a.keys()].filter((k) => a.get(k) !== b.get(k)).sort()
+  return [...a.keys()].filter((k) => a.get(k).hash !== b.get(k)?.hash).sort()
 }
 
 test('each frame that renders in Node gets a 16-digit hash, the same on every build', async () => {
   const a = await frameHashes(dir)
   assert.deepEqual([...a.keys()].sort(), ['app/badge', 'app/card', 'app/logo'])
-  for (const h of a.values()) assert.match(h, /^[0-9a-f]{16}$/)
+  for (const h of a.values()) assert.match(`${h.hash} ${h.markup}`, /^[0-9a-f]{16} [0-9a-f]{16}$/)
   assert.deepEqual(await frameHashes(dir), a)
+})
+
+// The hashes are copied here on purpose: hosts keep every team's approvals by them, so a frame that did not change must
+// give the same one in every version of specbeacon. A new value here clears those approvals.
+test('hash is what it has always been, whatever the author writes in screen and look', async () => {
+  write('style.css', "@import './more.css' screen;\n.card { padding: 4px; font-family: Brand; animation: spin 1s; background: url('./assets/logo.png'); }\n.other { color: red; }\n@keyframes spin { to { opacity: 0; } }\n")
+  write('more.css', "@font-face { font-family: Brand; src: url('./assets/brand.woff2'); }\n@media (width > 600px) { .badge { border-radius: var(--t-radius); } }\n")
+  write('assets/brand.woff2', 'font')
+  const always = { 'app/card': 'b884894bcffeb0da', 'app/badge': '88323d8a1435afbf', 'app/logo': '92883de94e8499d1' }
+  const hashes = async () => Object.fromEntries([...(await frameHashes(dir))].map(([k, h]) => [k, h.hash]))
+  assert.deepEqual(await hashes(), always)
+  write('frames.tsx', FRAMES.replaceAll("title: '", "screen: 'one', look: 'Phone, dark', title: '"))
+  assert.deepEqual(await hashes(), always)
+})
+
+test('markup stays when only styles, tokens or fonts change, and is another when the text, the artboard or a picture does', async () => {
+  const css = (color, picture = "'./assets/logo.png'") => write('style.css', `@font-face { font-family: Brand; src: url('./assets/brand.woff2'); }\n.card { color: ${color}; font-family: Brand; background: url(${picture}); }\n`)
+  const data = (fill) => `"data:image/svg+xml,<svg fill='${fill}' transform='scale(2)' id='x'/>"`
+  const card = (text, width) => write('frames.tsx', FRAMES.replace('>Card<', `>${text}<`).replace('width: 200', `width: ${width}`))
+  write('assets/brand.woff2', 'font')
+  css('red')
+  let a = (await frameHashes(dir)).get('app/card')
+  for (const [what, change, content] of [
+    ['a rule', () => css('blue'), false],
+    ['a token', () => write('generated/tokens.css', ':root { --t-ink: #222222; }\n'), false],
+    ['a font', () => write('assets/brand.woff2', 'other font'), false],
+    ['the text', () => card('Cart', 200), true],
+    ['the artboard', () => card('Cart', 220), true],
+    ['the file of a picture in the CSS', () => write('assets/logo.png', 'second picture'), true],
+    ['a picture written into the CSS', () => css('blue', data('red')), true],
+    ['the end of that picture', () => css('blue', data('red').replace("id='x'", "id='y'")), true],
+  ]) {
+    change()
+    const b = (await frameHashes(dir)).get('app/card')
+    assert.deepEqual([a.hash !== b.hash, a.markup !== b.markup], [true, content], what)
+    a = b
+  }
 })
 
 test('a rule changes the hash of the frames whose classes it names, and of no other', async () => {
@@ -135,7 +172,7 @@ test('frames whose render differs from run to run, or that share an id in one fi
   assert.deepEqual([...(await frameHashes(dir)).keys()], ['app/same'])
 })
 
-test("the build's index carries the hashes, and loading the frames still works", async () => {
+test("the build's index carries both hashes or neither, and loading the frames still works", async () => {
   write('studio.json', '{ "title": "T" }\n')
   write('generated/tokens.index.json', '[]\n')
   const loaded = await loadProjectFrames(dir)
@@ -147,7 +184,8 @@ test("the build's index carries the hashes, and loading the frames still works",
     await writeSpecIndex(dist, { project: 'design' })
     const index = JSON.parse(readFileSync(join(dist, 'spec', 'index.json'), 'utf8'))
     const hashes = await frameHashes(dir)
-    assert.deepEqual(Object.fromEntries(index.frames.map((f) => [f.id, f.hash])), { card: hashes.get('app/card'), badge: hashes.get('app/badge'), logo: hashes.get('app/logo'), broken: undefined })
+    const own = (f) => Object.fromEntries(['hash', 'markup'].filter((k) => k in f).map((k) => [k, f[k]]))
+    assert.deepEqual(Object.fromEntries(index.frames.map((f) => [f.id, own(f)])), { card: hashes.get('app/card'), badge: hashes.get('app/badge'), logo: hashes.get('app/logo'), broken: {} })
   } finally {
     if (before === undefined) delete process.env.STUDIO_PROJECT_DIR
     else process.env.STUDIO_PROJECT_DIR = before
@@ -183,7 +221,7 @@ test("a file's glob leaves the file itself out, as Vite does", async () => {
   write('icons/index.ts', "export const all = import.meta.glob('./*', { eager: true })\n")
   frames("import { all } from './icons'", ['keys', '<p data-k={Object.keys(all).join()} />'], ['expected', '<p data-k="./A.tsx" />'])
   const h = await frameHashes(dir)
-  assert.equal(h.get('app/keys'), h.get('app/expected'))
+  assert.deepEqual(h.get('app/keys'), h.get('app/expected'))
 })
 
 test('a glob or new URL that cannot be followed stops the hashing, and the index then has none', async () => {
@@ -261,9 +299,9 @@ test('import.meta.url and new URL(..., import.meta.url) in a string stay text; i
     ['template', "<div style={{ backgroundImage: `url(${new URL('./assets/logo.png', import.meta.url).href})` }} />"],
   )
   const h = await frameHashes(dir)
-  assert.equal(h.get('app/quoted'), h.get('app/spelled'))
-  assert.equal(h.get('app/raw'), h.get('app/rawSpelled'))
-  assert.equal(h.get('app/meta'), h.get('app/metaSpelled'))
+  assert.deepEqual(h.get('app/quoted'), h.get('app/spelled'))
+  assert.deepEqual(h.get('app/raw'), h.get('app/rawSpelled'))
+  assert.deepEqual(h.get('app/meta'), h.get('app/metaSpelled'))
   assert.deepEqual(await changedBy(() => write('assets/logo.png', 'second picture')), ['app/template'])
   frames("const n = 'logo'", ['f', '<div style={{ backgroundImage: `url(${new URL(`./assets/${n}.png`, import.meta.url).href})` }} />'])
   await assert.rejects(frameHashes(dir), /frames\.tsx: new URL\(.*names its file at run time/)
@@ -334,7 +372,7 @@ test('a glob pattern this cannot match the way Vite does stops the hashing; node
   write('reg.ts', "export const all = import.meta.glob('./icons/**/*.ts', { eager: true, import: 'default' })\n")
   frames("import { all } from './reg'", ['keys', '<p data-k={Object.keys(all).join()} />'], ['expected', '<p data-k="./icons/a.ts" />'])
   const h = await frameHashes(dir)
-  assert.equal(h.get('app/keys'), h.get('app/expected'))
+  assert.deepEqual(h.get('app/keys'), h.get('app/expected'))
   write('reg.ts', "export const all = import.meta.glob('./icons/[ab].ts', { eager: true })\n")
   await assert.rejects(frameHashes(dir), /import\.meta\.glob\(.*cannot be followed/)
 })
@@ -344,7 +382,7 @@ test("a glob's negative pattern may start with **, as Vite allows", async () => 
   write('reg.ts', "export const all = import.meta.glob(['./assets/*.png', '!**/skip.png'], { eager: true, query: '?url', import: 'default' })\n")
   frames("import { all } from './reg'", ['keys', '<p data-k={Object.keys(all).join()} />'], ['expected', '<p data-k="./assets/logo.png" />'])
   const h = await frameHashes(dir)
-  assert.equal(h.get('app/keys'), h.get('app/expected'))
+  assert.deepEqual(h.get('app/keys'), h.get('app/expected'))
   assert.deepEqual(await changedBy(() => write('assets/skip.png', 'skip v2')), [])
 })
 
@@ -364,14 +402,14 @@ test('an imported file of any type Vite takes as an asset counts, whatever the c
 test('import.meta.env counts in code only: a mention in a string stays text', async () => {
   frames('', ['env', '<p title="reads import.meta.env">{import.meta.env.MODE}</p>'], ['expected', '<p title="reads import.meta.env">production</p>'])
   const h = await frameHashes(dir)
-  assert.equal(h.get('app/env'), h.get('app/expected'))
+  assert.deepEqual(h.get('app/env'), h.get('app/expected'))
   assert.deepEqual((await loadProjectFrames(dir)).frames.map((f) => f.id), ['env', 'expected'])
 })
 
 test('a frame whose render() calls hooks gets a hash: the canvas draws render as a component', async () => {
   frames("import { useState } from 'react'", ['hooks', '<p>{useState(1)[0]}</p>'], ['plain', '<p>1</p>'])
   const h = await frameHashes(dir)
-  assert.equal(h.get('app/hooks'), h.get('app/plain'))
+  assert.deepEqual(h.get('app/hooks'), h.get('app/plain'))
 })
 
 test("packages come from the studio's install first, as on the canvas: a workspace's own React does not break hooks", async () => {
@@ -382,7 +420,7 @@ test("packages come from the studio's install first, as on the canvas: a workspa
   frames("import { useState } from 'react'\nimport here from 'only-here'\nconst C = () => <p>{useState(1)[0]}</p>", ['hooks', '<C />'], ['plain', '<p>1</p>'], ['here', '<p>{here}</p>'])
   const h = await frameHashes(dir)
   assert.deepEqual([...h.keys()].sort(), ['app/here', 'app/hooks', 'app/plain'])
-  assert.equal(h.get('app/hooks'), h.get('app/plain'))
+  assert.deepEqual(h.get('app/hooks'), h.get('app/plain'))
 })
 
 test('the reason hashing stopped is in the build warning', async (t) => {

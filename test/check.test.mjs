@@ -39,7 +39,7 @@ after(() => rmSync(ws, { recursive: true, force: true }))
 test('a new project passes, and both branches of its decision are tried', { skip }, async () => {
   const r = await check()
   assert.equal(r.status, 0, JSON.stringify(r))
-  assert.deepEqual(Object.keys(r).filter((k) => r[k]?.problems).sort(), ['flows', 'heights', 'links', 'prototypes', 'types'])
+  assert.deepEqual(Object.keys(r).filter((k) => r[k]?.problems).sort(), ['flows', 'heights', 'links', 'looks', 'prototypes', 'types'])
   assert.match(r.prototypes.about, /^1 prototype, 2 screens/)
   assert.deepEqual(r.prototypes.notes, [])
 })
@@ -71,6 +71,16 @@ test('each kind of fault is found and says where; --fix corrects the height', { 
   const again = await check('--only', 'heights,links', '--match', 'app-home')
   assert.equal(again.status, 0, JSON.stringify(again))
   assert.deepEqual([again.heights.about, again.heights.problems, again.flows], ['1 frame', [], undefined])
+})
+
+test('frames of one screen that nothing tells apart are named, with what to write; frames without a screen are not', async () => {
+  const looks = async (...args) => (await check('--only', 'looks', ...args)).looks
+  assert.deepEqual(await looks(), { about: '1 screen', problems: [], notes: [] })
+  edit('screens/frames.tsx', "look: 'Small phone'", "look: 'Phone'")
+  assert.deepEqual((await looks()).problems, ["welcome: the same look 'Phone' on app/app-welcome, app/app-welcome-small: write in each what the others are not, such as look: 'Phone, dark'"])
+  assert.deepEqual(await looks('--match', 'app-home'), { about: '0 screens', problems: [], notes: [] })
+  edit('screens/frames.tsx', "look: 'Phone', width: 320", 'width: 320')
+  assert.deepEqual((await looks()).problems, ["welcome: no look on app/app-welcome-small: write how it differs from the other frames of this screen, such as look: 'Phone, dark'"])
 })
 
 test('a design that does not compile says why, once', { skip }, async () => {

@@ -106,9 +106,9 @@ export function createSpecs(root, project) {
       for (const m of src.matchAll(/\bid: ["']([^"']+)["'],\s*\n?\s*title: ["']([^"']+)["']/g)) {
         const l = [...src.slice(0, m.index).matchAll(/export const (\w+)Frames\b|function (\w+)Frames\(/g)].pop()
         const def = objectAround(src, m.index)
-        const pick = (k) => def.match(new RegExp(`\\b${k}: ["']([^"']+)["']`))?.[1]
+        const pick = (k) => def.match(new RegExp(`\\b${k}: (["'])((?:(?!\\1).)+)\\1`))?.[2]
         const notes = def.match(/\bnotes: (?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`([^`]*)`)/)
-        out.push({ id: m[1], title: m[2], file: f, list: l?.[1] ?? l?.[2], page: pick('page'), group: pick('group'), section: pick('section'), notes: notes ? (notes[1] ?? notes[2] ?? notes[3]).replace(/\\n/g, '\n').replace(/\\(["'])/g, '$1') : undefined })
+        out.push({ id: m[1], title: m[2], file: f, list: l?.[1] ?? l?.[2], page: pick('page'), group: pick('group'), section: pick('section'), screen: pick('screen'), look: pick('look'), notes: notes ? (notes[1] ?? notes[2] ?? notes[3]).replace(/\\n/g, '\n').replace(/\\(["'])/g, '$1') : undefined })
       }
       // code-first helpers and rows: app('id', 'title', ...), admin(...), web(...), ['id', 'title', 'node', <El />]
       if (f.includes('/screens/'))

@@ -379,7 +379,7 @@ one screen; a section link (right-click a section > Copy section link) at a page
 | Command | What it does |
 |---|---|
 | `specbeacon typecheck` | TypeScript check of the project. |
-| `specbeacon check` | The typecheck and the other four parts below, on the whole design. Needs Chrome or Chromium; `specbeacon dev` need not run. |
+| `specbeacon check` | The typecheck and the other five parts below, on the whole design. Needs Chrome or Chromium; `specbeacon dev` need not run. |
 | `specbeacon drift` | Specs whose PRD changed since they were written (section 5). |
 
 `specbeacon check` clicks through the design and lists what is broken, with the file or screen to open:
@@ -390,6 +390,7 @@ one screen; a section link (right-click a section > Copy section link) at a page
 | `flows` | A step has no frame, or a hotspot finds no element or leads nowhere. |
 | `prototypes` | A button, link or branch of an interactive prototype throws, or leads to a screen that does not exist. |
 | `heights` | A frame's `height` is not its real one, so it overlaps its neighbour or leaves a gap. `--fix` writes the right number; a height that code computes is listed for you to change. |
+| `looks` | Two frames with the same `screen` have the same `look`, or one has none, so nobody can tell them apart (the workspace's `AGENTS.md`, Rules, says how to write both). |
 | `links` | A studio link in a PRD, spec or other document of the workspace opens nothing. |
 
 `--only flows,links` runs some parts, `--match <text>` only the flows, prototypes, frames and links whose name, id, page or address has that text, `--json` is for agents. It exits 1 when something is broken, so it can run in CI or before `publish` or `deploy`.

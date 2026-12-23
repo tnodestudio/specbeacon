@@ -1,7 +1,7 @@
 // The machine-readable index of a design project, shared by the MCP server (local mode) and the build, which
 // publishes it on the deployed studio (behind its password) for the MCP server's remote mode:
-//   /spec/index.json        project (title, targets), files, frames (with links, page, group and content hash:
-//                           scripts/frame-hash.mjs), flows, token files
+//   /spec/index.json        project (title, targets), files, frames (with links, page, group, screen, look, and the hashes
+//                           of scripts/frame-hash.mjs), flows, token files
 //   /spec/components.json   components with their props
 //   /spec/tokens.json       every token: CSS variable, value, TS / React Native, Tailwind, Flutter names
 //   /spec/tokens/<file>     tokens.css, tailwind.css, tokens.ts, tokens.native.ts, tokens.dart, tokens.swift, tokens.email.json
@@ -133,9 +133,9 @@ export async function frameList(project, origin = '', specs = createSpecs(ROOT, 
   }
   const raw = loaded
     ? loaded.frames
-    : scanned.map((f) => ({ file: fileIdFor(ROOT, project, f.file, f.id, f.list), id: f.id, title: f.title, page: f.page, section: f.section, group: f.group, notes: f.notes }))
+    : scanned.map((f) => ({ file: fileIdFor(ROOT, project, f.file, f.id, f.list), id: f.id, title: f.title, page: f.page, section: f.section, group: f.group, screen: f.screen, look: f.look, notes: f.notes }))
   const notes = Object.fromEntries(raw.filter((f) => isNotes(f.notes)).map((f) => [f.id, f.notes]))
-  const frames = raw.map((f) => ({ id: f.id, title: f.title, file: f.file, page: f.page, section: f.section, group: f.group, source: sourceOf.get(f.id), link: `${origin}/f/${f.file}/${encodeURIComponent(f.id)}` }))
+  const frames = raw.map((f) => ({ id: f.id, title: f.title, file: f.file, page: f.page, section: f.section, group: f.group, screen: f.screen, look: f.look, source: sourceOf.get(f.id), link: `${origin}/f/${f.file}/${encodeURIComponent(f.id)}` }))
   const components = Object.fromEntries(raw.filter((f) => f.component).map((f) => [f.id, f.component]))
   // files carry the main files' targets for targetsOf
   const files = loaded?.files ? Object.assign([...loaded.files], { parents: loaded.parents ?? {} }) : undefined
@@ -208,7 +208,7 @@ export async function buildIndex({ project, origin = '' }) {
   }
 }
 
-/** Writes the index next to a built site (dist/spec/...), with relative links and each frame's content hash. */
+/** Writes the index next to a built site (dist/spec/...), with relative links and each frame's hashes. */
 export async function writeSpecIndex(dist, { project }) {
   const dir = projectDir(project)
   const out = join(dist, 'spec')
@@ -222,8 +222,7 @@ export async function writeSpecIndex(dist, { project }) {
     return new Map()
   })
   for (const f of index.frames) {
-    const hash = hashes.get(`${f.file}/${f.id}`)
-    if (hash) f.hash = hash
+    Object.assign(f, hashes.get(`${f.file}/${f.id}`))
   }
   writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 1))
   writeFileSync(join(out, 'components.json'), JSON.stringify(componentRows(dir), null, 1))

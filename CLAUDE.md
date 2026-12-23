@@ -42,7 +42,7 @@ specbeacon (`@tnodestudio/specbeacon`) is a Figma-like canvas where designs are 
 |---------|-------------|
 | `node --test test/targets.test.mjs` | One test file |
 | `node --test --test-name-pattern="hono"` | Tests whose name matches |
-| `STUDIO_PROJECT_DIR=<workspace>/design node bin/design-studio.mjs check` | Click through a whole design: flows, prototypes, frame heights, studio links (`--only`, `--match`, `--fix`); needs Chrome or Chromium, no dev server |
+| `STUDIO_PROJECT_DIR=<workspace>/design node bin/design-studio.mjs check` | Click through a whole design: flows, prototypes, frame heights, looks of a screen, studio links (`--only`, `--match`, `--fix`); needs Chrome or Chromium, no dev server |
 | `node scripts/shot.mjs <frame-id> out.png` | Screenshot one frame (dev server running) |
 
 ## Architecture

@@ -7,7 +7,7 @@ export function createSpecs(
   project: string,
 ): {
   spec(fileId: string, frameId: string, origin?: string): FrameSpec | null
-  allFrames(): { id: string; title: string; file: string; list?: string; page?: string; group?: string; section?: string }[]
+  allFrames(): { id: string; title: string; file: string; list?: string; page?: string; group?: string; section?: string; screen?: string; look?: string }[]
   invalidate(): void
 }
 export function fileIdFor(root: string, project: string, source: string, id: string, list?: string): string
