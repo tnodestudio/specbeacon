@@ -66,13 +66,16 @@ test('frameList hands the origins on beside its frames, which have their screen 
   }
 })
 
-test('runs that overlap each keep the browser globals the design reads', async () => {
+test('runs that overlap each keep the browser globals the design reads, and a global that works is left as it is', async (t) => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage') // Node from 25 has one
+  t.after(() => (was ? Object.defineProperty(globalThis, 'sessionStorage', was) : delete globalThis.sessionStorage))
+  Object.defineProperty(globalThis, 'sessionStorage', { value: { getItem: () => 'own' }, configurable: true })
   const own = mkdtempSync(join(tmpdir(), 'ds-load-overlap-'))
   // each run reads localStorage 20 ms later than the one before, so the first is done while the others still need it
-  writeFileSync(join(own, 'project.ts'), "export default { name: 'T', files: [{ id: 'app', name: 'App', kind: 'platform', platform: 'web', frames: [], load: async () => { await new Promise((r) => setTimeout(r, (globalThis.__overlap = (globalThis.__overlap ?? 0) + 20))); return [{ id: localStorage.getItem('x') ?? 'home', title: 'Home', render: () => null }] } }] }\n")
+  writeFileSync(join(own, 'project.ts'), "export default { name: 'T', files: [{ id: 'app', name: 'App', kind: 'platform', platform: 'web', frames: [], load: async () => { await new Promise((r) => setTimeout(r, (globalThis.__overlap = (globalThis.__overlap ?? 0) + 20))); return [{ id: localStorage.getItem('x') ?? sessionStorage.getItem('x'), title: 'Home', render: () => null }] } }] }\n")
   try {
     const runs = await Promise.allSettled([1, 2, 3].map(() => loadProjectFrames(own)))
-    assert.deepEqual(runs.map((r) => r.reason?.message ?? r.value.frames.map((f) => f.id)), [['home'], ['home'], ['home']])
+    assert.deepEqual(runs.map((r) => r.reason?.message ?? r.value.frames.map((f) => f.id)), [['own'], ['own'], ['own']])
   } finally {
     delete globalThis.__overlap
     rmSync(own, { recursive: true, force: true })

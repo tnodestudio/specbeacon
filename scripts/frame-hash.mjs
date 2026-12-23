@@ -25,7 +25,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { runProject } from './load-frames.mjs'
+import { runProject, whyFailed } from './load-frames.mjs'
 import { MODULES } from './project.mjs'
 
 const entry = (limit) => `import project from '@project/project'
@@ -46,12 +46,13 @@ const render = async (fr, ms) => {
   const ac = new AbortController()
   const timer = setTimeout(() => ac.abort(), ms)
   let failed = false
+  let error
   try {
-    const { prelude } = await prerender(createElement(Draw, { render: fr.render }), { signal: ac.signal, onError: () => (failed = true) })
+    const { prelude } = await prerender(createElement(Draw, { render: fr.render }), { signal: ac.signal, onError: (e) => (failed || (error = e), (failed = true)) })
     const html = await read(prelude)
-    return { html: failed || ac.signal.aborted ? undefined : html, late: ac.signal.aborted }
-  } catch {
-    return { late: ac.signal.aborted }
+    return { html: failed || ac.signal.aborted ? undefined : html, late: ac.signal.aborted, error }
+  } catch (e) {
+    return { late: ac.signal.aborted, error: failed ? error : e }
   } finally {
     clearTimeout(timer)
   }
@@ -71,7 +72,7 @@ export default async function frames() {
         const a = await render(fr, ms)
         const b = a.html === undefined ? a : await render(fr, ms)
         if (a.late || b.late) late++
-        out.push({ file: f.id, id: fr.id, width: fr.width, height: fr.height, bare: fr.bare, markup: a.html === b.html ? a.html : undefined })
+        out.push({ file: f.id, id: fr.id, width: fr.width, height: fr.height, bare: fr.bare, markup: a.html === b.html ? a.html : undefined, failed: a.html === undefined || b.html === undefined, late: a.late || b.late, error: a.error ?? b.error })
       }
     }
   } finally {
@@ -95,9 +96,10 @@ const squash = (s) => s.replace(/\s+/g, ' ').trim()
 
 /**
  * Map of `<file>/<id>` to the frame's { hash, markup } (16 hex digits each). Throws when the project cannot run in Node, or uses an
- * import Node cannot follow (a computed glob or new URL). `timeout`: ms a frame's render may take.
+ * import Node cannot follow (a computed glob or new URL: `unfollowed` tells that error). `timeout`: ms a frame's render
+ * may take. `failed` is called with each frame whose render threw or did not finish, and why.
  */
-export async function frameHashes(dir, { timeout = 10000 } = {}) {
+export async function frameHashes(dir, { timeout = 10000, failed } = {}) {
   if (!(Number.isFinite(timeout) && timeout > 0)) throw new TypeError(`frame hashes: timeout must be a positive number of ms, not ${timeout}`)
   // esbuild gives real paths, so the folder must be one too (the macOS temp folder is reached through a symlink)
   dir = realpathSync(dir)
@@ -116,6 +118,7 @@ export async function frameHashes(dir, { timeout = 10000 } = {}) {
     css: (p) => (/\.module\.css$/.test(p) ? cssModule(p) : ''),
     source: (text, p) => rewriteSource(text, p, dir, asset),
     metafile: (m) => (graph = m),
+    thrown: (all) => all.map((f) => f.error),
   })
   // the studio loads the token file first; then the project's stylesheets in the order its modules import them
   const tokens = join(dir, 'generated', 'tokens.css')
@@ -131,6 +134,7 @@ export async function frameHashes(dir, { timeout = 10000 } = {}) {
   const out = new Map()
   for (const f of frames) {
     const key = `${f.file}/${f.id}`
+    if (f.failed) failed?.(key, f.late ? 'it did not finish in time' : whyFailed(f.error, dir))
     if (f.markup === undefined || seen.get(key) > 1) continue
     const has = namesIn(f.markup, f.bare)
     const rules = blocks.flatMap((b) => {
@@ -156,6 +160,11 @@ export async function frameHashes(dir, { timeout = 10000 } = {}) {
   }
   return out
 }
+
+/** The error for a file that the code names at run time: nothing failed, but what the frames show cannot be known. */
+const cannotFollow = (message) => Object.assign(new Error(message), { unfollowed: true })
+/** Whether `frameHashes` threw because of such names alone (esbuild wraps what a source file's rewriting threw). */
+export const unfollowed = (e) => !!e?.errors?.length && e.errors.every((x) => x.detail?.unfollowed)
 
 /** A file's name in the hash: from the project folder, or from node_modules (wherever that is installed). */
 function fileKey(p, dir) {
@@ -224,7 +233,7 @@ function rewriteSource(text, file, dir, asset) {
     // a string (backticks without ${ } too) names a remote file, the folder ('.') or nothing in the project; only a
     // computed path is unknown
     if (args.includes('import.meta.url') && !/^\s*(?:import\.meta\.url|(?:(['"])[^'"]*\1|`(?:[^`$]|\$(?!\{))*`)\s*,\s*import\.meta\.url)\s*$/.test(args))
-      throw new Error(`${where}: new URL(${squash(args).slice(0, 80)}) names its file at run time, so the frames using it cannot be hashed`)
+      throw cannotFollow(`${where}: new URL(${squash(args).slice(0, 80)}) names its file at run time, so the frames using it cannot be hashed`)
   }
   out = replaceGlobs(out, file, asset, where)
   return replaceInCode(out, /import\.meta\.url/g, () => JSON.stringify(`file:///@project/${where}`))
@@ -248,7 +257,7 @@ function replaceGlobs(text, file, asset, where) {
     const args = callArgs(text, m.index + m[0].length)
     const end = m.index + m[0].length + args.length + 1
     const value = globValue(args, file, asset, imports)
-    if (value === null) throw new Error(`${where}: import.meta.glob(${squash(args).slice(0, 80)}) cannot be followed outside Vite (relative string patterns can), so the frames using it cannot be hashed`)
+    if (value === null) throw cannotFollow(`${where}: import.meta.glob(${squash(args).slice(0, 80)}) cannot be followed outside Vite (relative string patterns can), so the frames using it cannot be hashed`)
     out += text.slice(at, m.index) + value
     at = end
   }

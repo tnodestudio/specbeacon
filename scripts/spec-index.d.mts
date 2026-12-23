@@ -12,13 +12,13 @@ export interface SpecIndex {
   allTokenFiles: string[]
   assets?: number
 }
-export function writeSpecIndex(dist: string, opts: { project: string }): Promise<SpecIndex>
+export function writeSpecIndex(dist: string, opts: { project: string; report?: string }): Promise<SpecIndex>
 export function indexWarning(bytes: number, frames: number): string
-export function buildIndex(opts: { project: string; origin?: string }): Promise<SpecIndex>
+export function buildIndex(opts: { project: string; origin?: string; list?: Awaited<ReturnType<typeof frameList>> }): Promise<SpecIndex>
 export function sectionSpec(index: SpecIndex, fileId: string, path: string, origin?: string): string | null
 export function sectionSpecFor(project: string, fileId: string, path: string, origin?: string, specs?: unknown): Promise<string | null>
 export function invalidateFrames(): void
 export function writeSectionPages(dist: string, index: SpecIndex, html: string, inject: (html: string, spec: { title: string; markdown: string }, mdHref: string) => string): number
 export function frameSpecFor(project: string, fileId: string, frameId: string, origin?: string, specs?: unknown, list?: unknown): Promise<{ title: string; markdown: string } | null>
-export function frameList(project: string, origin?: string, specs?: unknown): Promise<{ frames: SpecIndex['frames']; notes: Record<string, string>; origins: Record<string, { path: string; decl: string }>; exact: boolean }>
+export function frameList(project: string, origin?: string, specs?: unknown): Promise<{ frames: SpecIndex['frames']; notes: Record<string, string>; origins: Record<string, { path: string; decl: string }>; exact: boolean; failed?: string }>
 export function targetsOf(project: string, files: { id: string; targets?: string[] }[] | undefined, fileId: string): string[]

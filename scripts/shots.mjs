@@ -2,7 +2,7 @@
 // spec/shots/<file>/<frame>.webp, each name encoded as in an address. They show the whole frame, down to TALLEST times
 // its width; below that the foot is cut, and the frame's entry in spec/index.json gets `shotCut: true` (the index is
 // written before the pictures, so this step adds it). A picture is an extra: a frame that cannot be drawn gets none, and without a browser there are none, but the publish goes on.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { launchBrowser } from './browser.mjs'
 
@@ -125,7 +125,15 @@ export async function takeShots(dist, { within = 180_000 } = {}) {
     if (cut.has(f)) f.shotCut = true
     else delete f.shotCut
   }
-  writeFileSync(join(dist, 'spec/index.json'), JSON.stringify(index, null, 1))
+  // whole or not at all: a write that breaks off (a full disk) leaves the index the build wrote
+  const whole = join(dist, 'spec/index.json')
+  const part = `${whole}.part`
+  try {
+    writeFileSync(part, JSON.stringify(index, null, 1))
+    renameSync(part, whole)
+  } finally {
+    rmSync(part, { force: true })
+  }
   return { taken, frames: index.frames.length }
 }
 

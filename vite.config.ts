@@ -103,7 +103,7 @@ function frameLinks(): Plugin {
       }
       console.log(`frame links: ${n} pages`)
       // the index for agents (MCP remote mode): frames, flows, components, tokens and the token files
-      const index = await writeSpecIndex(dist, { project })
+      const index = await writeSpecIndex(dist, { project, report: process.env.STUDIO_BUILD_REPORT })
       const sectionPages = writeSectionPages(dist, index, html, injectSpec)
       console.log(`section links: ${sectionPages} pages`)
       // /together/?f=...: the studio's page that draws frames together (src/studio/together.ts)

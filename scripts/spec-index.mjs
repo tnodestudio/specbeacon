@@ -7,15 +7,15 @@
 //   /spec/tokens/<file>     tokens.css, tailwind.css, tokens.ts, tokens.native.ts, tokens.dart, tokens.swift, tokens.email.json
 //   /f/<file>/<frame>.md    one frame's spec (already there: frame links)
 //   /spec/assets.json, /spec/assets/<name>   the asset files: images, fonts, audio (scripts/assets.mjs)
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative, resolve } from 'node:path'
+import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assetNames, writeAssets } from './assets.mjs'
-import { frameHashes } from './frame-hash.mjs'
+import { frameHashes, unfollowed } from './frame-hash.mjs'
 import { createSpecs, fileIdFor, tokenFiles } from './frame-spec.mjs'
 import { sectionSpec, TOKEN_FILES } from './index-text.mjs'
-import { loadProjectFrames } from './load-frames.mjs'
+import { loadProjectFrames, whyFailed } from './load-frames.mjs'
 import { readStack } from './stack.mjs'
 import { firstLine, sectionKey, sectionPath, sectionsOf } from './sections.mjs'
 import { MODULES, ROOT, projectDir, projectSettings, workspaceRoot } from './project.mjs'
@@ -114,25 +114,22 @@ export const invalidateFrames = () => cache.clear()
 /**
  * Frames with their studio file, page, section and link, and their notes by id. Exact (the project run in Node,
  * scripts/load-frames.mjs) when possible, else scanned from the source. `source` comes from the scan; `origins` (exact
- * only) gives each frame's module and top-level variable.
+ * only) gives each frame's module and top-level variable; `failed` says why the project could not run.
  */
 export async function frameList(project, origin = '', specs = createSpecs(ROOT, project)) {
   const dir = projectDir(project)
   const scanned = specs.allFrames()
   const sourceOf = new Map(scanned.map((f) => [f.id, relative(workspaceRoot(), f.file)]))
-  let loaded = cache.get(dir)
-  if (loaded === undefined) {
-    loaded = await loadProjectFrames(dir).catch((e) => {
-      // esbuild's message is "Build failed with 1 error:" and the errors after it: name the first (its file is a real
-      // path relative to the working folder)
-      const first = e.errors?.[0]
-      const at = first?.location ? `${relative(realpathSync(dir), resolve(first.location.file))}:${first.location.line}: ` : ''
-      const why = first ? `${at}${first.text}` : String(e.message).split('\n')[0]
-      console.warn(`frames: could not run project.ts in Node (${why}); scanning the source instead`)
-      return null
-    })
-    cache.set(dir, loaded)
+  let run = cache.get(dir)
+  if (!run) {
+    run = await loadProjectFrames(dir).then(
+      (loaded) => ({ loaded }),
+      (e) => ({ failed: whyFailed(e, dir) }),
+    )
+    if (run.failed) console.warn(`frames: could not run project.ts in Node (${run.failed}); scanning the source instead`)
+    cache.set(dir, run)
   }
+  const { loaded, failed } = run
   const raw = loaded
     ? loaded.frames
     : scanned.map((f) => ({ file: fileIdFor(ROOT, project, f.file, f.id, f.list), id: f.id, title: f.title, page: f.page, section: f.section, group: f.group, screen: f.screen, look: f.look, notes: f.notes }))
@@ -143,7 +140,7 @@ export async function frameList(project, origin = '', specs = createSpecs(ROOT, 
   const files = loaded?.files ? Object.assign([...loaded.files], { parents: loaded.parents ?? {} }) : undefined
   // where each frame is written (absolute paths): for the dev server's activity stream, never published
   const origins = Object.fromEntries((loaded?.frames ?? []).filter((f) => f.origin).map((f) => [f.id, f.origin]))
-  return { frames, notes, components, files, origins, exact: !!loaded }
+  return { frames, notes, components, files, origins, exact: !!loaded, failed }
 }
 
 /** Section markdown straight from the project (dev server, MCP local mode). Null when the section has no frames. */
@@ -179,13 +176,12 @@ export async function frameSpecFor(project, fileId, frameId, origin = '', specs 
   return { title, markdown: lines.join('\n') }
 }
 
-/** The whole index. `origin` prefixes frame links (empty: relative links). */
-export async function buildIndex({ project, origin = '' }) {
+/** The whole index. `origin` prefixes frame links (empty: relative links); `list` is what frameList gave, when it was asked. */
+export async function buildIndex({ project, origin = '', list }) {
   const dir = projectDir(project)
   const settings = projectSettings(dir)
-  const specs = createSpecs(ROOT, project)
   const scannedFiles = projectFiles(dir)
-  const { frames, notes: notesById, files: loadedFiles } = await frameList(project, origin, specs)
+  const { frames, notes: notesById, files: loadedFiles } = list ?? (await frameList(project, origin))
   const name = scannedFiles.name
   const files = loadedFiles ?? scannedFiles.files
   let flows = []
@@ -225,20 +221,28 @@ export function indexWarning(bytes, frames) {
 /**
  * Writes the index next to a built site (dist/spec/...), with relative links and each frame's hashes, and returns it
  * as written: `notes` holds only the first line of each frame's notes (firstLine), the local tools keep the whole.
- * Warns from 80 % of the hosted studio's limits.
+ * Warns from 80 % of the hosted studio's limits. `report` names a file for `specbeacon publish`, which gets { why } when
+ * something kept the design's frames from being read or hashed, and `failed: true` when that was the design's code.
  */
-export async function writeSpecIndex(dist, { project }) {
+export async function writeSpecIndex(dist, { project, report }) {
   const dir = projectDir(project)
   const out = join(dist, 'spec')
   mkdirSync(join(out, 'tokens'), { recursive: true })
-  const index = await buildIndex({ project })
-  const hashes = await frameHashes(dir).catch((e) => {
-    // esbuild puts the reason on the line after "Build failed with 1 error:"
-    const lines = String(e.message).split('\n')
-    const why = (lines.find((l) => l.includes('ERROR:')) ?? lines[0]).replace(/^.*?ERROR:\s*(\[plugin:? [^\]]*\]\s*)?/, '')
+  const list = await frameList(project)
+  const index = await buildIndex({ project, list })
+  let trouble = {}
+  let broken // the first frame that does not render, and why
+  const hashes = await frameHashes(dir, { failed: (frame, why) => (broken ??= `${frame}: ${why}`) }).catch((e) => {
+    const why = whyFailed(e, dir)
     console.warn(`spec index: frames could not be hashed in Node (${why}); the index has no frame hashes`)
+    trouble = { failed: !unfollowed(e), why }
     return new Map()
   })
+  if (!hashes.size && broken) trouble = { failed: true, why: `no frame renders in Node; ${broken}` }
+  if (!index.frames.length) trouble = {}
+  // a list scanned from the source can be empty or lack frames, so this counts without any
+  if (list.failed) trouble = { failed: true, why: list.failed }
+  if (report) writeFileSync(report, JSON.stringify(trouble))
   for (const f of index.frames) {
     Object.assign(f, hashes.get(`${f.file}/${f.id}`))
   }
