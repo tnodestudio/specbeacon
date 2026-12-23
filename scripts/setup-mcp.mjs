@@ -9,6 +9,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { cli } from './cli-name.mjs'
 
 export const SERVER = {
   command: 'specbeacon',
@@ -72,5 +73,5 @@ export function setupMcp(workspace, { force = false } = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const workspace = process.argv[2]
   for (const l of setupMcp(workspace, { force: process.argv.includes('--force') })) console.log(`  ${l}`)
-  console.log(`\nRestart the agent (or reconnect its MCP servers) to load the tools. Claude Code asks once to approve the project's server.\nOther agents (Cursor, VS Code, Codex): https://studio.tnodes.com/docs/agents. Keep specbeacon dev running for screenshots.`)
+  console.log(`\nRestart the agent (or reconnect its MCP servers) to load the tools. Claude Code asks once to approve the project's server.\nOther agents (Cursor, VS Code, Codex): https://studio.tnodes.com/docs/agents. Keep ${cli()} dev running for screenshots.`)
 }

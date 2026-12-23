@@ -19,6 +19,7 @@ import { checkLinks } from './check-links.mjs'
 import { fixHeights } from './frame-heights.mjs'
 import { loadProjectFrames } from './load-frames.mjs'
 import { ROOT, cacheDir, projectDir, projectSettings, workspaceRoot } from './project.mjs'
+import { cli } from './cli-name.mjs'
 
 export const PARTS = ['types', 'flows', 'prototypes', 'heights', 'looks', 'links']
 const run = promisify(execFile)
@@ -252,7 +253,7 @@ export async function checkDesign({ only, match: text, fix } = {}) {
     const fixed = fix && heights.wrong.length ? await fixHeights(dir, Object.fromEntries(heights.wrong.map((w) => [w.id, w.real]))) : []
     for (const w of heights.wrong.filter((x) => !fixed.includes(x.id))) heights.problems.push(`${w.file}/${w.id}: declared ${w.declared}, real ${w.real}${w.in ? ` (${w.in})` : ''}`)
     if (fixed.length) heights.notes.push({ title: 'Corrected in the source', rows: heights.wrong.filter((w) => fixed.includes(w.id)).map((w) => `${w.file}/${w.id}: ${w.declared} to ${w.real}`) })
-    if (heights.problems.length && heights.wrong.length > fixed.length) heights.notes.push({ title: fix ? 'A helper or a shared constant sets the heights left: change them there' : 'specbeacon check --only heights --fix corrects heights written as a number in the frame', rows: [] })
+    if (heights.problems.length && heights.wrong.length > fixed.length) heights.notes.push({ title: fix ? 'A helper or a shared constant sets the heights left: change them there' : `${cli()} check --only heights --fix corrects heights written as a number in the frame`, rows: [] })
     heights.fixed = fixed
   }
   return { ok: Object.values(results).every((r) => !r.problems.length && !r.failed), results }
@@ -293,7 +294,7 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
     console.log(args.includes('--json') ? JSON.stringify(report, null, 2) : formatCheck(report, projectSettings().title))
     process.exit(report.ok ? 0 : 1)
   } catch (e) {
-    console.error(`specbeacon check: ${e.message}`)
+    console.error(`${cli()} check: ${e.message}`)
     process.exit(2)
   }
 }

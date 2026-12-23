@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { cli, shown } from './cli-name.mjs'
 
 const CLIENT = 'design-studio' // the name the hosted studio knows this command by
 export const site = () => (process.env.STUDIO_SITE || 'https://studio.tnodes.com').replace(/\/+$/, '')
@@ -60,7 +61,7 @@ export async function accessToken() {
     refreshing ??= askForTokens({ grant_type: 'refresh_token', refresh_token: account.refresh_token }).finally(() => (refreshing = undefined))
     account = await refreshing
   }
-  if (!account) throw Object.assign(new Error('you are not signed in. Run  specbeacon login  first (in CI, set STUDIO_TOKEN to a project token).'), { needsLogin: true })
+  if (!account) throw Object.assign(new Error(`you are not signed in. Run  ${cli()} login  first (in CI, set STUDIO_TOKEN to a project token).`), { needsLogin: true })
   return account.access_token
 }
 
@@ -80,7 +81,7 @@ export async function login({ open = openBrowser } = {}) {
   let timer
   try {
     const answer = new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('nobody finished signing in within ten minutes. Run  specbeacon login  again.')), 10 * 60_000)
+      timer = setTimeout(() => reject(new Error(`nobody finished signing in within ten minutes. Run  ${cli()} login  again.`)), 10 * 60_000)
       server.on('request', (req, res) => {
         const url = new URL(req.url, back)
         const q = url.searchParams
@@ -106,7 +107,7 @@ export async function login({ open = openBrowser } = {}) {
     console.log(`Sign in in the browser. If it does not open, open this address on this computer:\n\n  ${url}\n`)
     open(url)
     const tokens = await askForTokens({ grant_type: 'authorization_code', code: await answer, redirect_uri: back, code_verifier: verifier })
-    if (!tokens) throw new Error(`${site()} did not accept the sign-in. Run  specbeacon login  again.`)
+    if (!tokens) throw new Error(`${site()} did not accept the sign-in. Run  ${cli()} login  again.`)
     if (before) await end(before) // this sign-in replaces it
     console.log(`Signed in to ${site()}.`)
   } finally {
@@ -124,7 +125,7 @@ async function callOnce(method, path, body) {
   // a sign-in that has ended (at the site, or by another sign-in) answers 401, one from before a permission existed 403;
   // a project token in STUDIO_TOKEN is not renewed by signing in
   const needsLogin = !process.env.STUDIO_TOKEN && (res.status === 401 || Boolean(res.headers?.get('www-authenticate')?.includes('insufficient_scope')))
-  throw Object.assign(new Error(`${site()} ${res.status ? `answered ${res.status}` : 'is not reachable'}${said && `: ${said}`}`), { status: res.status, needsLogin })
+  throw Object.assign(new Error(`${site()} ${res.status ? `answered ${res.status}` : 'is not reachable'}${said && `: ${shown(said)}`}`), { status: res.status, needsLogin })
 }
 /** One call to the API, repeated when the network or the service fails for a moment, also while the token is renewed. */
 export async function call(method, path, body, pause = 1000) {

@@ -8,6 +8,7 @@ import { after, before, test } from 'node:test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ROOT } from '../scripts/project.mjs'
+import { setSpecSource } from '../scripts/spec-source.mjs'
 
 // the MCP server on a small design project, with a stand-in for the studio it takes screenshots from
 let ws, dir, client, studio
@@ -33,7 +34,7 @@ before(async () => {
   studio = createServer((req, res) => answer(req, res))
   await new Promise((r) => studio.listen(0, '127.0.0.1', r))
   client = new Client({ name: 'test', version: '1' })
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(ROOT, 'scripts', 'studio-mcp.mjs')], env: { ...process.env, STUDIO_PROJECT_DIR: dir, STUDIO_URL: `http://127.0.0.1:${studio.address().port}` }, stderr: 'ignore' }))
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(ROOT, 'scripts', 'studio-mcp.mjs')], env: { ...process.env, SPECBEACON_CALLED_AS: 'sb', STUDIO_PROJECT_DIR: dir, STUDIO_URL: `http://127.0.0.1:${studio.address().port}` }, stderr: 'ignore' }))
 })
 after(async () => {
   await client?.close()
@@ -137,4 +138,16 @@ test('publish stops with the reason when the code does not run, and offers an ag
   } finally {
     await agent.close()
   }
+})
+
+// the server is started here as `sb mcp` would: what an agent reads still names the command `specbeacon` (`sb` is also Storybook's)
+test('check_specs says specbeacon to an agent although the server was started as sb', async () => {
+  write('../docs/prd.md', '# P\n\n## Version History\n\n| Version | Date | Changes |\n|---|---|---|\n| 1.0 | 2026-12-15 | Initial |\n\n## Core\n\n### Form\n\nRule.\n')
+  write('screens/Home.md', '# Home\n\n## Layout\n\nOne column.\n')
+  const spec = join(dir, 'screens/Home.md')
+  setSpecSource(spec, { workspace: ws, prd: 'docs/prd.md', sections: ['Form'] })
+  writeFileSync(spec, readFileSync(spec, 'utf8').replace(/^- Section content:.*\n/m, '')) // a record from before section hashes
+  const r = await call('check_specs')
+  assert.equal(r.error, false, r.text)
+  assert.match(r.text, /Run specbeacon drift --upgrade/)
 })

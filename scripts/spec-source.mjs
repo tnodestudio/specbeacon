@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { sections, updateSpecFile } from './spec-tools.mjs'
+import { cli } from './cli-name.mjs'
 
 const NOT_REQUIREMENTS = /^(version history|flows|designs)$/i
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -245,7 +246,7 @@ export function formatDrift({ prd, specs, withoutSource }) {
     ...list('Recorded version is newer than the PRD', of('ahead'), (s) => [`- ${s.spec}: ${s.specVersion}, the PRD is ${s.prdVersion} (${s.prd})`]),
     ...list('PRD not found, or without a version history', of('missing-prd'), (s) => [`- ${s.spec}: ${s.prd}`]),
     ...list('No PRD named', withoutSource, (s) => [`- ${s}`]),
-    ...(old ? ['', `${old} record${old === 1 ? '' : 's'} compare${old === 1 ? 's' : ''} with the whole PRD, so any edit of it makes the spec stale. Run specbeacon drift --upgrade once to compare only the sections each spec uses.`] : []),
+    ...(old ? ['', `${old} record${old === 1 ? '' : 's'} compare${old === 1 ? 's' : ''} with the whole PRD, so any edit of it makes the spec stale. Run ${cli()} drift --upgrade once to compare only the sections each spec uses.`] : []),
   ].join('\n')
 }
 
@@ -269,7 +270,7 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
       console.log(args.includes('--json') ? JSON.stringify(report, null, 2) : formatDrift(report))
     }
   } catch (e) {
-    console.error(`specbeacon drift: ${e.message}`)
+    console.error(`${cli()} drift: ${e.message}`)
     process.exit(1)
   }
 }

@@ -17,6 +17,7 @@ import { writeWorkspaceTsconfig } from './typecheck.mjs'
 import { setupMcp } from './setup-mcp.mjs'
 import { updateRules } from './update-rules.mjs'
 import { initStack, stackLines } from './stack.mjs'
+import { cli } from './cli-name.mjs'
 
 const args = process.argv.slice(2)
 const flag = (k) => args.includes(`--${k}`)
@@ -25,7 +26,7 @@ const valueOf = new Set(['--title', '--prefix', '--targets'])
 const positional = args.filter((a, i) => !a.startsWith('--') && !valueOf.has(args[i - 1]))
 
 if (flag('help') || args.includes('-h')) {
-  console.log(`Usage: specbeacon init [name] [--title "Display Title"] [--prefix <token-prefix>] [--targets react-native,flutter]
+  console.log(`Usage: ${cli()} init [name] [--title "Display Title"] [--prefix <token-prefix>] [--targets react-native,flutter]
 
   Run it in the workspace (the PRD folder) that should get a design/ folder.
   name      the project's name, e.g. "acme" or "Acme Dashboard"; required (asked for when missing)
@@ -36,20 +37,20 @@ if (flag('help') || args.includes('-h')) {
 }
 
 const fail = (msg) => {
-  console.error(`\nspecbeacon init: ${msg}\n`)
+  console.error(`\n${cli()} init: ${msg}\n`)
   process.exit(1)
 }
 
 const workspace = process.cwd()
 const dest = join(workspace, 'design')
-if (existsSync(dest)) fail(`design/ already exists in ${workspace}. Start it with:  specbeacon dev`)
+if (existsSync(dest)) fail(`design/ already exists in ${workspace}. Start it with:  ${cli()} dev`)
 if (workspace === ROOT || workspace.startsWith(ROOT + '/')) fail('run this in a workspace (your PRD folder), not inside the studio install.')
 
 // ---- the name ----
 let name = positional[0]?.trim()
 if (!name) {
   if (!process.stdin.isTTY) {
-    console.error(`\nspecbeacon init: the project needs a name, and none was given.\nAsk the user what the project should be called, then run:  specbeacon init <name>\n`)
+    console.error(`\n${cli()} init: the project needs a name, and none was given.\nAsk the user what the project should be called, then run:  ${cli()} init <name>\n`)
     process.exit(2)
   }
   name = await ask('What is the project called? ').catch(() => fail('cancelled. Nothing was created.'))
@@ -120,7 +121,7 @@ if (rules.status !== 'unchanged') changed.push({ created: 'AGENTS.md (created)',
 console.log('Looking up the current releases for the developer stack...')
 const stack = await initStack(dest, targets)
 changed.push(`design/studio.json (stack: ${stackLines(stack.stack, targets).map((l) => l.split(':')[0]).join(', ')})`)
-if (stack.missing.length) console.warn(`  could not look up: ${stack.missing.join(', ')} (offline?). Later: specbeacon stack --refresh`)
+if (stack.missing.length) console.warn(`  could not look up: ${stack.missing.join(', ')} (offline?). Later: ${cli()} stack --refresh`)
 // the studio's MCP server for agents in this workspace (Claude Code, Kiro, opencode)
 for (const l of setupMcp(workspace)) changed.push(l)
 const ignore = join(workspace, '.gitignore')
@@ -144,12 +145,12 @@ Created ${relative(workspace, dest)}/  (${title}, token prefix "${prefix}", targ
 ${changed.map((c) => `  updated ${c}`).join('\n')}
 
 Next:
-  1. specbeacon dev                    the studio opens on the starter (an example Welcome / Home flow)
-  2. edit design/tokens.json           the starter values are placeholders: put the brand's colours, type, spacing, radius, shadows (specbeacon tokens)
+  1. ${cli()} dev                    the studio opens on the starter (an example Welcome / Home flow)
+  2. edit design/tokens.json           the starter values are placeholders: put the brand's colours, type, spacing, radius, shadows (${cli()} tokens)
   3. build screens in design/screens, frames in screens/frames.tsx, flows in flows.ts, prototypes in prototypes/
   4. delete the example (screens/Example.*) once the first real screen is in
-  5. specbeacon typecheck
-  6. commit design/, then specbeacon publish   your team opens it at https://studio.tnodes.com; specbeacon browse opens it for you
+  5. ${cli()} typecheck
+  6. commit design/, then ${cli()} publish   your team opens it at https://studio.tnodes.com; ${cli()} browse opens it for you
   Agents: restart them to load the studio's MCP tools (Claude Code asks once to approve the project's server).
 
 Sample prompts to give your agent (more in design/README.md):

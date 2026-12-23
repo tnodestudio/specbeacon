@@ -12,6 +12,7 @@ import { accessToken, call, login, site } from './account.mjs'
 import { branchOf, changesIn, git, listed } from './git.mjs'
 import { linkProject, signedInAgain } from './hosted.mjs'
 import { projectSettings } from './project.mjs'
+import { cli } from './cli-name.mjs'
 
 const AT_ONCE = 24 // files on their way together: each is small, and the time is the way there and back
 const NAMED = 5 // frames without a hash that are named; the rest are counted
@@ -29,17 +30,17 @@ const gitState = (dir) => ({
 export async function preparePublish(dir, args = [], { ask, open } = {}) {
   const workspace = dirname(dir)
   const note = option(args, '--note')?.replace(/\s+/g, ' ').trim()
-  if (args.includes('--note') && (!note || note.startsWith('--'))) throw new Error('--note needs a text:  specbeacon publish --note "New checkout screens"')
+  if (args.includes('--note') && (!note || note.startsWith('--'))) throw new Error(`--note needs a text:  ${cli()} publish --note "New checkout screens"`)
   let project = option(args, '--project') || projectSettings(dir).publish
   const links = ask && !process.env.STUDIO_TOKEN // a project token is for one project, which its page names
   const named = `the id that the project's page at ${site()} shows in design/studio.json:  "publish": "<project id>"  (or pass --project <id>)`
   if (!project && process.env.STUDIO_TOKEN) throw new Error(`no project to publish to. STUDIO_TOKEN is a project token, so nothing is chosen for you: put ${named}.`)
-  if (!project && !links) throw new Error(`no project to publish to. Run  specbeacon publish  in a terminal once: it lets you pick or create one. Or put ${named}.`)
+  if (!project && !links) throw new Error(`no project to publish to. Run  ${cli()} publish  in a terminal once: it lets you pick or create one. Or put ${named}.`)
   if (!gitState(dir).commit) throw new Error('a version names the commit it was built from, and this folder has none yet. Commit the design first.')
   // CI often checks out a commit instead of a branch, and names the branch in its environment
   const env = process.env
   const branch = option(args, '--branch') || branchOf(workspace) || env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || env.CI_COMMIT_REF_NAME
-  if (!branch) throw new Error('no branch is checked out. Name the one this version belongs to:  specbeacon publish --branch <name>')
+  if (!branch) throw new Error(`no branch is checked out. Name the one this version belongs to:  ${cli()} publish --branch <name>`)
   await accessToken().catch((e) => {
     if (!links || !e.needsLogin) throw e
     return login({ open })
@@ -71,7 +72,7 @@ export async function publish({ dir, project, branch, note, endApprovals, before
   const ends = `${frames.some((f) => f.hash) ? 'approvals' : 'every approval'} of ${branch}`
   const lost = `cannot say which frames are unchanged: ${report.why}`
   if (report.why && !dirty && !endApprovals)
-    throw new Error(`nothing was uploaded. This version ${lost}\nPublishing it would end ${ends}, for good. Correct that, then publish again.\nA person who wants to end those approvals can publish it anyway, in a terminal:  specbeacon publish --end-approvals`)
+    throw new Error(`nothing was uploaded. This version ${lost}\nPublishing it would end ${ends}, for good. Correct that, then publish again.\nA person who wants to end those approvals can publish it anyway, in a terminal:  ${cli()} publish --end-approvals`)
   if (report.why && dirty) console.log(`This version ${lost}\nIt is published because it is a draft, and a draft ends no approvals. Without uncommitted changes, publish stops here.`)
   const line = report.why ? '' : unhashed(frames)
   if (line) console.log(line)
