@@ -4,6 +4,14 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.42.0 (2026-12-23)
+- build: Write only the first line of each frame's notes in spec/index.json, and warn near the hosted studio's limits
+- index: First line of notes gives itself again, whatever its indent
+- publish: Stop when the design's code cannot be run, because such a version ends every approval of its branch
+  - **Needs action**: run `specbeacon update-rules` in each workspace, so that its agents leave --end-approvals to you.
+- publish: Stop whenever a design has frames and none of them has a hash
+  - **Needs action**: run `specbeacon update-rules` in each workspace, so that its agents know when publish stops.
+
 ## 0.41.0 (2026-12-23)
 - Give each frame of the build's index its width, for a host that draws a box before the picture is there
 
