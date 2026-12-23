@@ -136,7 +136,18 @@ const studioDeps = () => ({
   },
 })
 
-/** Minimal browser globals, so modules that read them at import time load (nothing is rendered). */
+/** The value of a global of Node's. Reading a localStorage that Node has no file for prints a warning, which is left out. */
+function globalOf(name) {
+  const { emitWarning } = process
+  process.emitWarning = () => {}
+  try {
+    return globalThis[name]
+  } finally {
+    process.emitWarning = emitWarning
+  }
+}
+
+/** Minimal browser globals, so modules that read them at import time load. One that works stays: a frame drawn with it keeps its hash. */
 function withBrowserGlobals(fn) {
   const store = new Map()
   const shims = {
@@ -146,11 +157,11 @@ function withBrowserGlobals(fn) {
     location: { origin: 'http://localhost', pathname: '/', hash: '', search: '', href: 'http://localhost/' },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
   }
-  // Node from 25 has a localStorage of its own, which is undefined unless Node is started with a file for it
-  const own = Object.keys(shims).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)])
-  for (const [k] of own) Object.defineProperty(globalThis, k, { value: shims[k], configurable: true, writable: true })
+  // Node from 25 has both storages; its localStorage is undefined unless Node is started with a file for it
+  const added = Object.keys(shims).filter((k) => globalOf(k) === undefined).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)])
+  for (const [k] of added) Object.defineProperty(globalThis, k, { value: shims[k], configurable: true, writable: true })
   return fn().finally(() => {
-    for (const [k, was] of own) was ? Object.defineProperty(globalThis, k, was) : delete globalThis[k]
+    for (const [k, was] of added) was ? Object.defineProperty(globalThis, k, was) : delete globalThis[k]
   })
 }
 
