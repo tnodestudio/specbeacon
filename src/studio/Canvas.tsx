@@ -3,7 +3,7 @@ import type { FrameDef } from '../types'
 import { Draw, FrameBoundary } from './FrameBoundary'
 import type { Pin } from './pins'
 import { absoluteLinks, inSection, sectionKey, sectionPath } from './sections'
-import { MIN_K, nearest, pinched, zoomed, type Point, type View } from './view'
+import { fitting, inSight, keptIn, middleOf, nearest, pinched, zoomed, type Area, type Point, type View } from './view'
 
 export interface CanvasHandle {
   focusFrame: (id: string) => void
@@ -216,19 +216,48 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
   )
 
   // The floating panels on both sides take room: studio.css says how much, because it folds them in a narrow window.
-  const panels = (c: HTMLElement) => {
+  const areaOf = (c: HTMLElement): Area => {
     const room = getComputedStyle(c)
-    return { padL: parseFloat(room.getPropertyValue('--fit-left')), padR: parseFloat(room.getPropertyValue('--fit-right')) }
+    const x = parseFloat(room.getPropertyValue('--fit-left'))
+    const y = 72
+    return { x, y, w: Math.max(1, c.clientWidth - x - parseFloat(room.getPropertyValue('--fit-right'))), h: Math.max(1, c.clientHeight - y * 2) }
   }
-  const fitRect = useCallback((r: { x: number; y: number; w: number; h: number }, maxK = 1) => {
+  const fitRect = useCallback((r: Area, maxK = 1, single = false) => {
+    if (container.current) setView(fitting(r, areaOf(container.current), maxK, single))
+  }, [])
+
+  // Where the pin whose comments are open is in the world, once its frame is laid out.
+  const open = pins?.find((p) => p.id === openPin)
+  const openFrame = open && frames.find((f) => f.id === open.frame)
+  const openAt = openFrame && positions[openFrame.id]
+  const openSize = openFrame && sizeOf(openFrame)
+  const place = open && openAt && openSize ? { x: openAt.x + Math.min(open.x ?? 0, openSize.w), y: openAt.y + Math.min(open.y ?? 0, openSize.h) } : null
+  const placeRef = useRef(place)
+  placeRef.current = place
+
+  // The page around the studio opens a panel, or a phone is turned: what one looks at stays in the middle, as large as it
+  // was, and the open pin stays in sight if it was.
+  const area = useRef<Area | null>(null)
+  useLayoutEffect(() => {
+    if (container.current) area.current = areaOf(container.current)
+  }, [view])
+  useLayoutEffect(() => {
     const c = container.current
     if (!c) return
-    const { padL, padR } = panels(c)
-    const padY = 72
-    const w = c.clientWidth - padL - padR
-    const h = c.clientHeight - padY * 2
-    const k = Math.min(maxK, Math.max(MIN_K, Math.min(w / r.w, h / r.h)))
-    setView({ k, x: padL + (w - r.w * k) / 2 - r.x * k, y: padY + (h - r.h * k) / 2 - r.y * k })
+    const ro = new ResizeObserver(() => {
+      if (!c.clientWidth || !c.clientHeight) return // hidden, not resized
+      const was = area.current
+      const now = areaOf(c)
+      area.current = now
+      const at = placeRef.current
+      if (was && Object.entries(now).some(([side, v]) => was[side as keyof Area] !== v))
+        setView((v) => {
+          const kept = keptIn(v, was, now)
+          return at && inSight(v, at, was) === v ? inSight(kept, at, now) : kept
+        })
+    })
+    ro.observe(c)
+    return () => ro.disconnect()
   }, [])
 
   // Fit once per file after first measurements are in.
@@ -238,7 +267,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     const focus = focusOnOpen && frames.some((f) => f.id === focusOnOpen) ? focusOnOpen : undefined
     const r = bounds(focus ? [focus] : undefined)
     if (r) {
-      fitRect(r, focus ? 1.5 : 1)
+      fitRect(r, focus ? 1.5 : 1, !!focus)
       fitted.current = fileKey
     }
   }, [bounds, fileKey, fitRect, focusOnOpen, frames, sizeOf])
@@ -246,20 +275,32 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
   useEffect(() => {
     const c = container.current
     if (!onAt || !c || moving || fitted.current !== fileKey) return
-    const { padL, padR } = panels(c)
+    const a = areaOf(c)
     const boxes = frames.flatMap((f) => (positions[f.id] && sizeOf(f) ? [{ id: f.id, ...positions[f.id], ...sizeOf(f)! }] : []))
-    const at = nearest(view, { x: (padL + c.clientWidth - padR) / 2, y: c.clientHeight / 2 }, boxes)
+    const at = nearest(view, middleOf(a), boxes)
     if (at) onAt(at.id)
   }, [fileKey, frames, moving, onAt, positions, sizeOf, view])
+
+  // A pin that opens comes in sight, and so does the open one when its frame is asked for again.
+  const showOpenPin = () => {
+    const c = container.current
+    const at = placeRef.current
+    if (c && at) setView((v) => inSight(v, at, areaOf(c)))
+  }
+  const opened = place ? openPin : null
+  useEffect(() => {
+    if (opened) showOpenPin()
+  }, [opened])
 
   useImperativeHandle(ref, () => ({
     focusFrame: (id) => {
       const b = bounds([id])
-      if (b) fitRect(b, 1.5)
+      if (b) fitRect(b, 1.5, true)
     },
     focusFrames: (ids) => {
       const b = bounds(ids)
-      if (b) fitRect(b, ids.length > 1 ? 1 : 1.5)
+      if (b) fitRect(b, ids.length > 1 ? 1 : 1.5, ids.length === 1)
+      if (b && open && ids.includes(open.frame)) showOpenPin()
       return !!b
     },
     focusSection: (path) => {
