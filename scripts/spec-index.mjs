@@ -1,6 +1,6 @@
 // The machine-readable index of a design project, shared by the MCP server (local mode) and the build, which
 // publishes it on the deployed studio (behind its password) for the MCP server's remote mode:
-//   /spec/index.json        project (title, targets), files, frames (with links, page, group, screen, look, and the hashes
+//   /spec/index.json        project (title, targets), files, frames (with links, page, group, screen, look, width, and the hashes
 //                           of scripts/frame-hash.mjs), flows, token files
 //   /spec/components.json   components with their props
 //   /spec/tokens.json       every token: CSS variable, value, TS / React Native, Tailwind, Flutter names
@@ -104,6 +104,8 @@ export function targetsOf(project, files, fileId) {
   return projectSettings(projectDir(project)).targets
 }
 
+/** A frame's width for the index: a whole number of CSS pixels, above 0 and below 100,000, or none (never a guess). */
+export const widthOf = (w) => (typeof w === 'number' && Math.round(w) > 0 && Math.round(w) < 100000 ? Math.round(w) : undefined)
 const isNotes = (n) => n && !/^[A-Za-z_$][\w$]*$/.test(n)
 const cache = new Map()
 /** Forget loaded frames (the dev server calls it when files change). */
@@ -135,7 +137,7 @@ export async function frameList(project, origin = '', specs = createSpecs(ROOT, 
     ? loaded.frames
     : scanned.map((f) => ({ file: fileIdFor(ROOT, project, f.file, f.id, f.list), id: f.id, title: f.title, page: f.page, section: f.section, group: f.group, screen: f.screen, look: f.look, notes: f.notes }))
   const notes = Object.fromEntries(raw.filter((f) => isNotes(f.notes)).map((f) => [f.id, f.notes]))
-  const frames = raw.map((f) => ({ id: f.id, title: f.title, file: f.file, page: f.page, section: f.section, group: f.group, screen: f.screen, look: f.look, source: sourceOf.get(f.id), link: `${origin}/f/${f.file}/${encodeURIComponent(f.id)}` }))
+  const frames = raw.map((f) => ({ id: f.id, title: f.title, file: f.file, page: f.page, section: f.section, group: f.group, screen: f.screen, look: f.look, width: widthOf(f.width), source: sourceOf.get(f.id), link: `${origin}/f/${f.file}/${encodeURIComponent(f.id)}` }))
   const components = Object.fromEntries(raw.filter((f) => f.component).map((f) => [f.id, f.component]))
   // files carry the main files' targets for targetsOf
   const files = loaded?.files ? Object.assign([...loaded.files], { parents: loaded.parents ?? {} }) : undefined

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { loadProjectFrames } from '../scripts/load-frames.mjs'
-import { frameList, invalidateFrames } from '../scripts/spec-index.mjs'
+import { frameList, invalidateFrames, widthOf } from '../scripts/spec-index.mjs'
 
 // a design project whose frames are made by a helper in one module and gathered into a file's list by another
 let ws
@@ -25,7 +25,7 @@ const page = section('Page')
 export const logInFrames = [page('open', 'As it opens'), page('filled', 'Filled')]
 `,
   )
-  write('screens/frames.tsx', "import { logInFrames } from './login/frames'\n\nexport const appFrames = [...logInFrames, { id: 'home', title: 'Home', screen: 'home', look: \"Bo's phone, dark\", render: () => null }]\n")
+  write('screens/frames.tsx', "import { logInFrames } from './login/frames'\n\nexport const appFrames = [...logInFrames, { id: 'home', title: 'Home', screen: 'home', look: \"Bo's phone, dark\", width: 390.4, render: () => null }]\n")
   write('generated/tokens.index.json', '[]')
 })
 after(() => rmSync(ws, { recursive: true, force: true }))
@@ -42,21 +42,24 @@ test('each frame has the module and top-level variable that first hold it, under
   )
 })
 
-test('frameList hands the origins on beside its frames, which have their screen and look also when the project cannot run and is scanned', async () => {
+test('frameList hands the origins on beside its frames, which have their screen and look, and the width a frame names as a whole number, also when the project cannot run and is scanned', async () => {
   const prev = process.env.STUDIO_PROJECT_DIR
   process.env.STUDIO_PROJECT_DIR = dir
+  // a width is a whole number above 0 and below 100,000, or none
+  assert.deepEqual([390, 389.6, 99999.4, 0, 0.4, -5, 100000, NaN, Infinity, '390', null, undefined].map(widthOf), [390, 390, 99999, ...Array(9).fill(undefined)])
   try {
     const list = await frameList('design', '')
     assert.equal(list.exact, true)
     assert.deepEqual(list.origins['login-open'], { path: join(dir, 'screens/login/frames.tsx'), decl: 'logInFrames' })
     assert.ok(list.frames.every((f) => !('origin' in f)))
-    const looks = (l) => l.frames.map((f) => [f.id, f.screen, f.look])
-    const home = ['home', 'home', "Bo's phone, dark"]
-    assert.deepEqual(looks(list), [['login-open', undefined, undefined], ['login-filled', undefined, undefined], home])
+    const looks = (l) => l.frames.map((f) => [f.id, f.screen, f.look, f.width])
+    const home = ['home', 'home', "Bo's phone, dark", 390]
+    assert.deepEqual(looks(list), [['login-open', undefined, undefined, undefined], ['login-filled', undefined, undefined, undefined], home])
     appendFileSync(join(dir, 'project.ts'), "throw new Error('needs a browser')\n")
     invalidateFrames()
     const scanned = await frameList('design', '')
-    assert.deepEqual([scanned.exact, looks(scanned)], [false, [home]])
+    // the scan does not read widths: none, not a guess
+    assert.deepEqual([scanned.exact, looks(scanned)], [false, [home.slice(0, 3).concat(undefined)]])
   } finally {
     if (prev === undefined) delete process.env.STUDIO_PROJECT_DIR
     else process.env.STUDIO_PROJECT_DIR = prev
