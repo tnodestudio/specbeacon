@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.42.1 (2026-12-23)
+- Let the page ring an open comment's pin without moving the view
+
 ## 0.42.0 (2026-12-23)
 - build: Write only the first line of each frame's notes in spec/index.json, and warn near the hosted studio's limits
 - index: First line of notes gives itself again, whatever its indent
