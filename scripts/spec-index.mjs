@@ -1,7 +1,7 @@
 // The machine-readable index of a design project, shared by the MCP server (local mode) and the build, which
 // publishes it on the deployed studio (behind its password) for the MCP server's remote mode:
 //   /spec/index.json        project (title, targets), files, frames (with links, page, group, screen, look, width, and the hashes
-//                           of scripts/frame-hash.mjs), flows, token files
+//                           of scripts/frame-hash.mjs), notes (frame id to the first line of its notes), flows, token files
 //   /spec/components.json   components with their props
 //   /spec/tokens.json       every token: CSS variable, value, TS / React Native, Tailwind, Flutter names
 //   /spec/tokens/<file>     tokens.css, tailwind.css, tokens.ts, tokens.native.ts, tokens.dart, tokens.swift, tokens.email.json
@@ -17,7 +17,7 @@ import { createSpecs, fileIdFor, tokenFiles } from './frame-spec.mjs'
 import { sectionSpec, TOKEN_FILES } from './index-text.mjs'
 import { loadProjectFrames } from './load-frames.mjs'
 import { readStack } from './stack.mjs'
-import { sectionKey, sectionPath, sectionsOf } from './sections.mjs'
+import { firstLine, sectionKey, sectionPath, sectionsOf } from './sections.mjs'
 import { MODULES, ROOT, projectDir, projectSettings, workspaceRoot } from './project.mjs'
 
 export { sectionSpec, TOKEN_FILES }
@@ -212,7 +212,21 @@ export async function buildIndex({ project, origin = '' }) {
   }
 }
 
-/** Writes the index next to a built site (dist/spec/...), with relative links and each frame's hashes. */
+/** What the hosted studio reads of spec/index.json. */
+const INDEX_LIMITS = { bytes: 4_000_000, frames: 5000 }
+
+/** The warning for an index of `bytes` and `frames` from 80 % of the hosted studio's limits; '' below. */
+export function indexWarning(bytes, frames) {
+  if (bytes < INDEX_LIMITS.bytes * 0.8 && frames < INDEX_LIMITS.frames * 0.8) return ''
+  const n = (x) => x.toLocaleString('en')
+  return `spec index: ${n(bytes)} bytes and ${n(frames)} frames; the hosted studio takes at most ${n(INDEX_LIMITS.bytes)} bytes and ${n(INDEX_LIMITS.frames)} frames and does not take a larger index`
+}
+
+/**
+ * Writes the index next to a built site (dist/spec/...), with relative links and each frame's hashes, and returns it
+ * as written: `notes` holds only the first line of each frame's notes (firstLine), the local tools keep the whole.
+ * Warns from 80 % of the hosted studio's limits.
+ */
 export async function writeSpecIndex(dist, { project }) {
   const dir = projectDir(project)
   const out = join(dist, 'spec')
@@ -228,12 +242,18 @@ export async function writeSpecIndex(dist, { project }) {
   for (const f of index.frames) {
     Object.assign(f, hashes.get(`${f.file}/${f.id}`))
   }
-  writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 1))
+  // the hosted studio reads the index up to a size and a frame count; a reader takes only the first line of a frame's notes
+  const written = { ...index, notes: Object.fromEntries(Object.entries(index.notes).map(([id, n]) => [id, firstLine(n)])) }
+  const text = JSON.stringify(written, null, 1)
+  writeFileSync(join(out, 'index.json'), text)
+  const bytes = Buffer.byteLength(text)
+  const warning = indexWarning(bytes, index.frames.length)
+  if (warning) console.warn(warning)
   writeFileSync(join(out, 'components.json'), JSON.stringify(componentRows(dir), null, 1))
   writeFileSync(join(out, 'tokens.json'), readFileSync(join(dir, 'generated', 'tokens.index.json')))
   for (const f of index.allTokenFiles) writeFileSync(join(out, 'tokens', f), readFileSync(join(dir, 'generated', f)))
   writeAssets(dist, dir)
-  return index
+  return written
 }
 
 /** Section pages for a static build: /s/<file>/<path>/index.html (the studio, with the spec embedded) and <path>.md, with relative links. */

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { injectSpec } from '../scripts/frame-spec.mjs'
 import { absoluteLinks } from '../scripts/sections.mjs'
-import { frameList, frameSpecFor, sectionSpec, writeSectionPages, writeSpecIndex } from '../scripts/spec-index.mjs'
+import { frameList, frameSpecFor, indexWarning, sectionSpec, writeSectionPages, writeSpecIndex } from '../scripts/spec-index.mjs'
 
 const ORIGIN = 'https://studio.example'
 // every studio link a spec can carry: a link line or the Page line's section link, a frame entry and its spec, and an
@@ -42,7 +42,7 @@ function Launch() {
 }
 
 export const frames = [
-  { id: 'launch', title: 'Launch', page: 'App', section: 'Launch (beta)', notes: 'Opens /f/app/home after a second.', render: () => <Launch /> },
+  { id: 'launch', title: 'Launch', page: 'App', section: 'Launch (beta)', notes: '# Launch\\n\\nOpens /f/app/home after a second.\\nAnd a second line.', render: () => <Launch /> },
   { id: 'home', title: 'Home', page: 'App', render: () => <div>Home</div> },
   // an id computed at run time: the scanner cannot read it, so this frame gets the short spec
   { id: later, title: 'Later', page: 'More', section: 'Soon: /s/x', render: () => <div>Later</div> },
@@ -134,4 +134,25 @@ test('the studio copy of absoluteLinks (src/studio/sections.ts) is the same code
     return s.slice(s.indexOf('export function absoluteLinks')).replace(': string, origin: string', ', origin')
   }
   assert.equal(body('../src/studio/sections.ts'), body('../scripts/sections.mjs'))
+})
+
+test('the written index keeps the first line of each frame\u2019s notes; the frame list and the frame spec keep them whole', async () => {
+  const index = JSON.parse(readFileSync(join(dist, 'spec', 'index.json'), 'utf8'))
+  assert.deepEqual(index.notes, { launch: 'Opens /f/app/home after a second.' })
+  const prev = process.env.STUDIO_PROJECT_DIR
+  process.env.STUDIO_PROJECT_DIR = dir
+  try {
+    assert.match((await frameList('design', '')).notes.launch, /^# Launch\n\nOpens .*\nAnd a second line\.$/)
+  } finally {
+    if (prev === undefined) delete process.env.STUDIO_PROJECT_DIR
+    else process.env.STUDIO_PROJECT_DIR = prev
+  }
+  assert.match(files.find(([f]) => f === 'f/app/launch.md')[1], /And a second line\./)
+  assert.match(sectionSpec(index, 'app', 'app'), /^  Opens \/f\/app\/home after a second\.$/m)
+})
+
+test('indexWarning is silent below 80 % of a limit and names size, limit and consequence from there', () => {
+  assert.equal(indexWarning(3_999_999 * 0.8, 3999), '')
+  assert.match(indexWarning(3_200_000, 10), /spec index: 3,200,000 bytes and 10 frames; the hosted studio takes at most 4,000,000 bytes and 5,000 frames and does not take a larger index/)
+  assert.match(indexWarning(1000, 4000), /4,000 frames/)
 })
