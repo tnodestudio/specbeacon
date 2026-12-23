@@ -57,7 +57,7 @@ test('each kind of fault is found and says where; --fix corrects the height', { 
   writeFileSync(join(ws, 'docs', 'prd.md'), '# PRD\n\nhttps://check-design.pages.dev/#play/nope\n')
   edit('flows.ts', "text: 'Get started'", "text: 'Start now'")
   edit('flows.ts', "text: 'Back to welcome', to: 'back'", "text: 'Back to welcome', to: 'app-gone'")
-  edit('screens/frames.tsx', "id: 'app-home', title: 'default', page: 'Home', group: 'Home', width: 390,", "id: 'app-home', title: 'default', page: 'Home', group: 'Home', screen: 'welcome', look: ' ', width: 390, height: 100,")
+  edit('screens/frames.tsx', "id: 'app-home', title: 'default', page: 'Home', group: 'Home', width: 390,", "id: 'app-home', title: 'default', page: 'Home', group: 'Home', screen: 'welcome ', look: ' ', width: 390, height: 100,")
   edit('screens/frames.tsx', "look: 'Small phone'", "look: 'Phone '")
   // a screen of spaces only is none, so these two are not mentioned
   edit('screens/frames.tsx', '\n]', "\n  ...['one', 'two'].map((id) => ({ id, title: id, page: 'Home', screen: ' ', width: 390, render: () => <Home /> })),\n]")
@@ -70,6 +70,7 @@ test('each kind of fault is found and says where; --fix corrects the height', { 
   assert.match(r.prototypes.problems[0], /^app: Home \(app\.home\) › .*"Fails", tap "Delete": goes to "app\.nowhere"/)
   assert.deepEqual(r.links.problems, ['docs/prd.md:3: https://check-design.pages.dev/#play/nope: no interactive prototype "nope" (there is app)'])
   assert.deepEqual(r.looks.problems, [
+    "welcome: the name is written differently: 'welcome' on app/app-welcome, app/app-welcome-small; 'welcome ' on app/app-home: write it the same, without spaces around it, in each frame of this screen",
     "welcome: the same look 'Phone' on app/app-welcome, app/app-welcome-small: write in each what the others are not, such as look: 'Phone, dark'",
     "welcome: no look on app/app-home: write how it differs from the other frames of this screen, such as look: 'Phone, dark'",
   ])

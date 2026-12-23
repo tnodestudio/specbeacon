@@ -252,6 +252,10 @@ Beyond that page:
 - When CI checks out a commit instead of a branch, the branch comes from GitHub's or GitLab's environment; elsewhere pass
   `--branch <name>`.
 
+**Frames together.** `/together/?f=<file id>/<frame id>&f=…` (the built site, and `specbeacon dev`) draws the frames it names live, each
+under its `look`, beside each other in a wide window and one after the other in a narrow one. The address, the messages with the
+page around it and what counts as seen are in `src/studio/pins.ts`; `spec/index.json` has `"together": 1` in a build that has the page.
+
 ### On your own Cloudflare account
 
 ```
