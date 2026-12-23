@@ -10,7 +10,7 @@ import { branchOf, changesIn, git, listed } from './git.mjs'
 import { linkProject, signedInAgain } from './hosted.mjs'
 import { projectSettings } from './project.mjs'
 
-const AT_ONCE = 8
+const AT_ONCE = 24 // files on their way together: each is small, and the time is the way there and back
 const option = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
 
 const gitState = (dir) => ({
