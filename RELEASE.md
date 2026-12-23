@@ -4,6 +4,10 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.37.2 (2026-12-23)
+- Upload a publish in a third of the time
+- Wait for the first token build before reading it
+
 ## 0.37.1 (2026-12-23)
 - Tell agents to publish with a note
   - **Needs action**: run `specbeacon update-rules` in each workspace, so its agents publish with a note.
