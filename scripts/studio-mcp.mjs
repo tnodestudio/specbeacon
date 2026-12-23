@@ -719,11 +719,11 @@ if (!REMOTE)
     {
       description:
         'Build the design and publish it to the team at the hosted studio (specbeacon publish). Only when the user asks. Returns the address of the version. The first time the user runs specbeacon publish in a terminal, to sign in and choose the project.',
-      inputSchema: {},
+      inputSchema: { note: z.string().optional().describe('One line on what changed, in plain words for people who do not read code. Default: the subject of the commit.') },
     },
-    async () =>
+    async ({ note }) =>
       new Promise((resolve) =>
-        execFile(process.execPath, [join(STUDIO, 'bin', 'design-studio.mjs'), 'publish'], { cwd: workspaceRoot(), timeout: 900000, maxBuffer: 2 ** 26 }, (err, stdout, stderr) => resolve(err ? fail((stdout + stderr).trim().slice(-8000) || String(err)) : text(stdout.trim().slice(-2000)))),
+        execFile(process.execPath, [join(STUDIO, 'bin', 'design-studio.mjs'), 'publish', ...(note ? ['--note', note] : [])], { cwd: workspaceRoot(), timeout: 900000, maxBuffer: 2 ** 26 }, (err, stdout, stderr) => resolve(err ? fail((stdout + stderr).trim().slice(-8000) || String(err)) : text(stdout.trim().slice(-2000)))),
       ),
   )
 

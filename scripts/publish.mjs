@@ -2,6 +2,7 @@
 // team opens it. The project is "publish" in design/studio.json (--project <id> overrides). Signing in: account.mjs.
 // A version carries the branch and commit it was built from. A build with uncommitted changes in design/ is marked as a
 // draft; the rest of the workspace (PRDs, notes) is not in the build, so its changes do not count.
+// It also carries a note, one line on what changed for people who do not read commits: --note, or the commit's subject.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { accessToken, call, login, site } from './account.mjs'
@@ -23,6 +24,8 @@ const gitState = (dir) => ({
  */
 export async function preparePublish(dir, args = [], { ask, open } = {}) {
   const workspace = dirname(dir)
+  const note = option(args, '--note')?.replace(/\s+/g, ' ').trim()
+  if (args.includes('--note') && (!note || note.startsWith('--'))) throw new Error('--note needs a text:  specbeacon publish --note "New checkout screens"')
   let project = option(args, '--project') || projectSettings(dir).publish
   const links = ask && !process.env.STUDIO_TOKEN // a project token is for one project, which its page names
   const named = `the id that the project's page at ${site()} shows in design/studio.json:  "publish": "<project id>"  (or pass --project <id>)`
@@ -39,11 +42,11 @@ export async function preparePublish(dir, args = [], { ask, open } = {}) {
   })
   project ||= await linkProject(dir, ask, open)
   // in a terminal, a sign-in that the hosted studio no longer accepts is made again when the upload starts
-  return { dir, project, branch, before: gitState(dir), signIn: links ? { open } : null }
+  return { dir, project, branch, note, before: gitState(dir), signIn: links ? { open } : null }
 }
 
 /** Uploads the built site in `dist` and returns the address of its version. */
-export async function publish({ dir, project, branch, before, signIn }, dist, { pause } = {}) {
+export async function publish({ dir, project, branch, note, before, signIn }, dist, { pause } = {}) {
   const after = gitState(dir)
   // building can change a committed file (design/generated), and someone can edit or commit meanwhile
   const changes = [...new Set([...before.changes, ...after.changes])]
@@ -52,7 +55,7 @@ export async function publish({ dir, project, branch, before, signIn }, dist, { 
     .filter((e) => e.isFile())
     .map((e) => join(e.parentPath ?? e.path, e.name))
     .map((file) => ({ file, path: relative(dist, file).split(sep).join('/'), size: statSync(file).size }))
-  const manifest = JSON.stringify({ branch, commit: before.commit, dirty, files: files.map(({ path, size }) => ({ path, size })) })
+  const manifest = JSON.stringify({ branch, commit: before.commit, dirty, note: note || git(dirname(dir), 'log', '-1', '--format=%s', before.commit), files: files.map(({ path, size }) => ({ path, size })) })
   let version
   const start = () => call('POST', `/projects/${encodeURIComponent(project)}/versions`, manifest, pause)
   try {
@@ -61,7 +64,7 @@ export async function publish({ dir, project, branch, before, signIn }, dist, { 
     throw e.status === 404 ? new Error(`there is no project ${project} at ${site()} that you can publish to. Check "publish" in design/studio.json, and that you are in its team.`) : e
   }
   const name = `${branch} at ${before.commit.slice(0, 7)}`
-  if (version.ready) console.log(`${name} is already published; nothing was uploaded.`)
+  if (version.ready) console.log(`${name} is already published; nothing was uploaded${note ? ', and its note stays as it was' : ''}.`)
   else {
     console.log(`Uploading ${files.length} files (${(files.reduce((n, f) => n + f.size, 0) / 1e6).toFixed(1)} MB), ${name}...`)
     const waiting = [...files]

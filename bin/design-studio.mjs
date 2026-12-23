@@ -7,7 +7,7 @@
 //   specbeacon typecheck             tsc over design/
 //   specbeacon check [--only flows,links] [--match <text>] [--fix]   types, flows, prototypes, frame heights, links
 //   specbeacon deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
-//   specbeacon publish [--project <id>] [--branch <name>]   build, then publish to your team at the hosted studio,
+//   specbeacon publish [--note <text>] [--project <id>] [--branch <name>]   build, then publish to your team at the hosted studio,
 //                                    https://studio.tnodes.com (only when you run it; the first time, in a terminal, it
 //                                    signs in and lets you pick or create the project)
 //   specbeacon browse                open this design's project at the hosted studio
@@ -50,7 +50,8 @@ const usage = `specbeacon <command>, or sb <command> for short
                    when needed; project: "deploy" in design/studio.json, --project <name> to override)
   publish          build, then publish to your team at the hosted studio, https://studio.tnodes.com. The first time, in a
                    terminal, it signs in and lets you pick or create the project (kept as "publish" in
-                   design/studio.json; --project <id> to override; in CI, a project token in STUDIO_TOKEN)
+                   design/studio.json; --project <id> to override; in CI, a project token in STUDIO_TOKEN).
+                   --note "<what changed>" describes the version for the team (default: the commit's subject)
   browse           open this design's project at the hosted studio
   browse dev       open the studio on this computer, and run it if it is not running (--port N)
   status           who is signed in to the hosted studio, and the approvals and comments of this branch's newest version
