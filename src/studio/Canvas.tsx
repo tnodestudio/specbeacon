@@ -50,6 +50,8 @@ interface Props {
   pins?: Pin[]
   /** The pin whose comments are open there: it gets a ring. */
   openPin?: string | null
+  /** The ring is all that is asked: the open pin does not come in sight. */
+  still?: boolean
   /** The pins' colour and the ink on it, from the page around the studio; the accent without it. */
   pinColor?: { fill: string; ink: string } | null
   onPin?: (id: string) => void
@@ -60,7 +62,7 @@ interface Props {
   worldOverlay?: (ctx: { world: HTMLDivElement | null; k: number; positions: Record<string, { x: number; y: number }> }) => React.ReactNode
 }
 
-export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, openPin, pinColor, onPin, onPick, onAt }, ref) {
+export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, openPin, still, pinColor, onPin, onPick, onAt }, ref) {
   const [menu, setMenu] = useState<{ x: number; y: number; id: string; section?: string } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const say = (msg: string) => {
@@ -283,7 +285,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     if (at) onAt(at.id)
   }, [fileKey, frames, moving, onAt, positions, sizeOf, view])
 
-  // A pin that opens comes in sight, and so does the open one when its frame is asked for again.
+  // A pin that opens comes in sight unless it is only rung, and so does one that goes from rung to opened, and the open one when its frame is asked for again.
   const showOpenPin = () => {
     const c = container.current
     const at = placeRef.current
@@ -291,8 +293,8 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
   }
   const opened = place ? openPin : null
   useEffect(() => {
-    if (opened) showOpenPin()
-  }, [opened])
+    if (opened && !still) showOpenPin()
+  }, [opened, still])
 
   useImperativeHandle(ref, () => ({
     focusFrame: (id) => {
