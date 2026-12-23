@@ -114,7 +114,7 @@ async function overview(design, browser) {
     `${i.assets != null ? `${i.assets} files` : 'Files'}: images, fonts, audio (list_assets, get_asset).${browser ? ' For a logo, icon or illustration as the frame shows it: list_assets with the frame, then export_node (PNG at 1x-4x, or SVG for vectors).' : ''}`,
     '',
     '## How to build a screen from this design',
-    '1. Find the frames: list_frames with file and/or query (matches id, title, page, section and group), get_section for a page or section link (right-click a section > Copy section link), or list_flows for the journey.',
+    '1. Find the frames: list_frames with file and/or query (matches id, title, page, section, group, screen and look), get_section for a page or section link (right-click a section > Copy section link), or list_flows for the journey.',
     `2. For each screen: get_frame_spec (states, fields and validation, actions, API, acceptance criteria, components and tokens)${browser ? ' and screenshot_frame to compare your build against' : ''}.`,
     '3. Install the token files for your target (get_token_file) and use tokens by name, not raw values.',
     '4. Components: list_components (props) for the building blocks the design uses.',

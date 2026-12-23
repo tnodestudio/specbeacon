@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
@@ -25,7 +25,7 @@ const page = section('Page')
 export const logInFrames = [page('open', 'As it opens'), page('filled', 'Filled')]
 `,
   )
-  write('screens/frames.tsx', "import { logInFrames } from './login/frames'\n\nexport const appFrames = [...logInFrames, { id: 'home', title: 'Home', render: () => null }]\n")
+  write('screens/frames.tsx', "import { logInFrames } from './login/frames'\n\nexport const appFrames = [...logInFrames, { id: 'home', title: 'Home', screen: 'home', look: \"Bo's phone, dark\", render: () => null }]\n")
   write('generated/tokens.index.json', '[]')
 })
 after(() => rmSync(ws, { recursive: true, force: true }))
@@ -42,7 +42,7 @@ test('each frame has the module and top-level variable that first hold it, under
   )
 })
 
-test('frameList hands the origins on, and leaves them out of the frames it lists', async () => {
+test('frameList hands the origins on beside its frames, which have their screen and look also when the project cannot run and is scanned', async () => {
   const prev = process.env.STUDIO_PROJECT_DIR
   process.env.STUDIO_PROJECT_DIR = dir
   try {
@@ -50,33 +50,13 @@ test('frameList hands the origins on, and leaves them out of the frames it lists
     assert.equal(list.exact, true)
     assert.deepEqual(list.origins['login-open'], { path: join(dir, 'screens/login/frames.tsx'), decl: 'logInFrames' })
     assert.ok(list.frames.every((f) => !('origin' in f)))
-  } finally {
-    if (prev === undefined) delete process.env.STUDIO_PROJECT_DIR
-    else process.env.STUDIO_PROJECT_DIR = prev
-  }
-})
-
-test('a frame has the screen and look its author wrote, also when the project cannot run and its source is scanned', async () => {
-  const prev = process.env.STUDIO_PROJECT_DIR
-  const own = join(ws, 'looks')
-  process.env.STUDIO_PROJECT_DIR = own
-  const project = "import { appFrames } from './screens/frames'\nexport default { name: 'T', files: [{ id: 'app', name: 'App', kind: 'platform', platform: 'web', frames: appFrames }] }\n"
-  try {
-    mkdirSync(join(own, 'screens'), { recursive: true })
-    mkdirSync(join(own, 'generated'))
-    writeFileSync(join(own, 'generated', 'tokens.index.json'), '[]')
-    writeFileSync(join(own, 'screens', 'frames.tsx'), `export const appFrames = [
-  { id: 'cart', title: 'Cart', screen: 'cart', look: "Bo's phone, dark", render: () => null },
-  { id: 'home', title: 'Home', render: () => null },
-]
-`)
-    for (const exact of [true, false]) {
-      writeFileSync(join(own, 'project.ts'), exact ? project : `${project}throw new Error('needs a browser')\n`)
-      invalidateFrames()
-      const list = await frameList('design', '')
-      assert.equal(list.exact, exact)
-      assert.deepEqual(list.frames.map((f) => [f.id, f.screen, f.look]), [['cart', 'cart', "Bo's phone, dark"], ['home', undefined, undefined]])
-    }
+    const looks = (l) => l.frames.map((f) => [f.id, f.screen, f.look])
+    const home = ['home', 'home', "Bo's phone, dark"]
+    assert.deepEqual(looks(list), [['login-open', undefined, undefined], ['login-filled', undefined, undefined], home])
+    appendFileSync(join(dir, 'project.ts'), "throw new Error('needs a browser')\n")
+    invalidateFrames()
+    const scanned = await frameList('design', '')
+    assert.deepEqual([scanned.exact, looks(scanned)], [false, [home]])
   } finally {
     if (prev === undefined) delete process.env.STUDIO_PROJECT_DIR
     else process.env.STUDIO_PROJECT_DIR = prev

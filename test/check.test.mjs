@@ -57,7 +57,10 @@ test('each kind of fault is found and says where; --fix corrects the height', { 
   writeFileSync(join(ws, 'docs', 'prd.md'), '# PRD\n\nhttps://check-design.pages.dev/#play/nope\n')
   edit('flows.ts', "text: 'Get started'", "text: 'Start now'")
   edit('flows.ts', "text: 'Back to welcome', to: 'back'", "text: 'Back to welcome', to: 'app-gone'")
-  edit('screens/frames.tsx', "id: 'app-home', title: 'default', page: 'Home', group: 'Home', width: 390,", "id: 'app-home', title: 'default', page: 'Home', group: 'Home', width: 390, height: 100,")
+  edit('screens/frames.tsx', "id: 'app-home', title: 'default', page: 'Home', group: 'Home', width: 390,", "id: 'app-home', title: 'default', page: 'Home', group: 'Home', screen: 'welcome', look: ' ', width: 390, height: 100,")
+  edit('screens/frames.tsx', "look: 'Small phone'", "look: 'Phone '")
+  // a screen of spaces only is none, so these two are not mentioned
+  edit('screens/frames.tsx', '\n]', "\n  ...['one', 'two'].map((id) => ({ id, title: id, page: 'Home', screen: ' ', width: 390, render: () => <Home /> })),\n]")
   // behind a dialog, on one branch of a decision
   edit('screens/Example.tsx', "x.decide('Delete') === 'Fails' ?", "x.decide('Delete') === 'Fails' && x.go('app.nowhere') === undefined ?")
   const r = await check('--fix')
@@ -66,21 +69,15 @@ test('each kind of fault is found and says where; --fix corrects the height', { 
   assert.equal(r.prototypes.problems.length, 1, r.prototypes.problems.join('\n'))
   assert.match(r.prototypes.problems[0], /^app: Home \(app\.home\) › .*"Fails", tap "Delete": goes to "app\.nowhere"/)
   assert.deepEqual(r.links.problems, ['docs/prd.md:3: https://check-design.pages.dev/#play/nope: no interactive prototype "nope" (there is app)'])
+  assert.deepEqual(r.looks.problems, [
+    "welcome: the same look 'Phone' on app/app-welcome, app/app-welcome-small: write in each what the others are not, such as look: 'Phone, dark'",
+    "welcome: no look on app/app-home: write how it differs from the other frames of this screen, such as look: 'Phone, dark'",
+  ])
   assert.deepEqual(r.heights.problems, [])
   assert.equal(r.heights.fixed[0], 'app-home')
   const again = await check('--only', 'heights,links', '--match', 'app-home')
   assert.equal(again.status, 0, JSON.stringify(again))
   assert.deepEqual([again.heights.about, again.heights.problems, again.flows], ['1 frame', [], undefined])
-})
-
-test('frames of one screen that nothing tells apart are named, with what to write; frames without a screen are not', async () => {
-  const looks = async (...args) => (await check('--only', 'looks', ...args)).looks
-  assert.deepEqual(await looks(), { about: '1 screen', problems: [], notes: [] })
-  edit('screens/frames.tsx', "look: 'Small phone'", "look: 'Phone'")
-  assert.deepEqual((await looks()).problems, ["welcome: the same look 'Phone' on app/app-welcome, app/app-welcome-small: write in each what the others are not, such as look: 'Phone, dark'"])
-  assert.deepEqual(await looks('--match', 'app-home'), { about: '0 screens', problems: [], notes: [] })
-  edit('screens/frames.tsx', "look: 'Phone', width: 320", 'width: 320')
-  assert.deepEqual((await looks()).problems, ["welcome: no look on app/app-welcome-small: write how it differs from the other frames of this screen, such as look: 'Phone, dark'"])
 })
 
 test('a design that does not compile says why, once', { skip }, async () => {
