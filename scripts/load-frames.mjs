@@ -1,4 +1,4 @@
-// The project's frames exactly as the canvas has them (file, id, title, page, section, group, screen, look, notes): project.ts is
+// The project's frames exactly as the canvas has them (file, id, title, page, section, group, screen, look, width, notes): project.ts is
 // bundled with esbuild and run in Node, including each file's lazy load(). Frames are not rendered. Used for section
 // links and the agents' index; when the project cannot run outside the browser, callers fall back to scanning the
 // source (scripts/frame-spec.mjs).
@@ -42,7 +42,7 @@ export default async function frames() {
     const list = f.load ? await f.load() : f.frames
     for (const fr of list) {
       if (fr.linkedFrom) continue
-      out.push({ file: f.id, id: fr.id, title: fr.title, page: fr.page, section: fr.section, group: fr.group, screen: fr.screen, look: fr.look, notes: typeof fr.notes === 'string' ? fr.notes : undefined, component: componentOf(fr.render), origin: held.get(fr) })
+      out.push({ file: f.id, id: fr.id, title: fr.title, page: fr.page, section: fr.section, group: fr.group, screen: fr.screen, look: fr.look, width: fr.width, notes: typeof fr.notes === 'string' ? fr.notes : undefined, component: componentOf(fr.render), origin: held.get(fr) })
     }
   }
   return { name: project.name, parents: project.parents ?? {}, files: project.files.map((f) => ({ id: f.id, name: f.name, parent: f.parent, kind: f.kind, platform: f.platform, targets: f.targets })), frames: out,

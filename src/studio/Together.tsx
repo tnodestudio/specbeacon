@@ -57,18 +57,13 @@ const label = { approved: 'Approved', changes: 'Needs changes' }
 
 /** A verdict on a frame, told by its shape and its words for a screen reader as well as by its colour. */
 const Verdict = ({ kind }: { kind: 'approved' | 'changes' }) => (
-  <svg className={`mark is-${kind}`} role="img" aria-label={label[kind]} width="18" height="18" viewBox="0 0 18 18">
+  <svg className={`mark is-${kind}`} role="img" aria-label={label[kind]} width="16" height="16" viewBox="0 0 18 18">
     <title>{label[kind]}</title>
+    <circle cx="9" cy="9" r="9" />
     {kind === 'approved' ? (
-      <>
-        <circle cx="9" cy="9" r="9" />
-        <path d="M5 9.4l2.8 2.8L13 6.6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </>
+      <path d="M5 9.4l2.8 2.8L13 6.6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     ) : (
-      <>
-        <path d="M9 1.2l8.2 14.6H.8z" strokeLinejoin="round" />
-        <path d="M9 6.6v4.4M9 13.2v.1" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      </>
+      <path d="M9 4.8v5M9 13v.1" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
     )}
   </svg>
 )

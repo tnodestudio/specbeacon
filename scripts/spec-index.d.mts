@@ -1,10 +1,10 @@
 export const TOKEN_FILES: string[]
 export interface SpecIndex {
   /**
-   * screen, look: as the author wrote them on the FrameDef. hash, markup: in a built site's index only
+   * screen, look: as the author wrote them on the FrameDef. width: the CSS pixels the frame is drawn at (a whole number from 1 to 99,999), when known. hash, markup: in a built site's index only
    * (scripts/frame-hash.mjs), both or neither. A frame without them may have changed.
    */
-  frames: { id: string; title: string; file: string; page?: string; section?: string; group?: string; screen?: string; look?: string; link: string; hash?: string; markup?: string }[]
+  frames: { id: string; title: string; file: string; page?: string; section?: string; group?: string; screen?: string; look?: string; width?: number; link: string; hash?: string; markup?: string }[]
   sections: Record<string, { key: string; path: string }[]>
   flows: unknown[]
   allTokenFiles: string[]
