@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.40.0 (2026-12-23)
+- Draw the frames of one screen together at /together/, with a mark and a seen for each look
+
 ## 0.39.0 (2026-12-23)
 - Say which frames show the same screen and how each differs, and see when a frame changed only in style
   - **Needs action**: run `specbeacon update-rules` in each workspace, so that its agents know the two fields.
