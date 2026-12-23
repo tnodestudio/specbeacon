@@ -1,12 +1,13 @@
 // Small pictures of the design's frames, which `specbeacon publish` puts in the built site for the hosted studio's lists:
-// spec/shots/<file>/<frame>.webp, each name encoded as in an address. They show the top of a frame. A picture is an
-// extra: a frame that cannot be drawn gets none, and without a browser there are none, but the publish goes on.
+// spec/shots/<file>/<frame>.webp, each name encoded as in an address. They show the whole frame, down to TALLEST times
+// its width; below that the foot is cut, and the frame's entry in spec/index.json gets `shotCut: true` (the index is
+// written before the pictures, so this step adds it). A picture is an extra: a frame that cannot be drawn gets none, and without a browser there are none, but the publish goes on.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { launchBrowser } from './browser.mjs'
 
 const WIDTH = 240 // three times the width they are shown at
-const TALLEST = 2.2 // times the frame's width: a phone's whole screen
+const TALLEST = 12 // times the frame's width; our longest frame is 7.7. At WIDTH it stays far below WebP's 16,383 px
 const AT_ONCE = 4
 const PER_PAGE = 20
 const MAX_FILES = 5000 // the hosted studio takes no more in one version
@@ -75,6 +76,7 @@ export async function takeShots(dist, { within = 180_000 } = {}) {
   const browser = await launchBrowser()
   const timer = setTimeout(() => browser.close(), within) // what is under way then fails, and so ends
   let taken = 0
+  const cut = new Set() // frames whose picture ends above their foot
   try {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' })
     await ctx.route(`${HOST}/**`, (r) => {
@@ -90,17 +92,20 @@ export async function takeShots(dist, { within = 180_000 } = {}) {
       await Promise.all([studio.goto(`${HOST}/s/${encodeURIComponent(file)}`), copy.goto(`${HOST}/__blank`)])
       await studio.waitForFunction(() => window.__studio?.frames().length > 0, null, { timeout: 30_000 })
       const cdp = await ctx.newCDPSession(copy)
-      for (const { id } of frames) {
+      for (const frame of frames) {
+        const { id } = frame
         try {
           const drawn = await studio.evaluate(drawFrame, id)
           const at = drawn && (await copy.evaluate(showCopy, drawn))
           if (!at?.width || !at.height) continue
-          const clip = { ...at, height: Math.min(at.height, at.width * TALLEST), scale: Math.min(1, WIDTH / at.width) }
+          const height = Math.min(at.height, at.width * TALLEST)
+          const clip = { ...at, height, scale: Math.min(1, WIDTH / at.width) }
           const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality: 80, clip, captureBeyondViewport: true })
           const to = join(dist, shotPath(file, id))
           mkdirSync(dirname(to), { recursive: true })
           writeFileSync(to, Buffer.from(data, 'base64'))
           taken++
+          if (height < at.height) cut.add(frame)
         } catch {
           if (!browser.isConnected()) return
         }
@@ -116,6 +121,11 @@ export async function takeShots(dist, { within = 180_000 } = {}) {
     clearTimeout(timer)
     await browser.close().catch(() => {})
   }
+  for (const f of index.frames) {
+    if (cut.has(f)) f.shotCut = true
+    else delete f.shotCut
+  }
+  writeFileSync(join(dist, 'spec/index.json'), JSON.stringify(index, null, 1))
   return { taken, frames: index.frames.length }
 }
 

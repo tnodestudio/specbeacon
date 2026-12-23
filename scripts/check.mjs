@@ -76,10 +76,12 @@ const groupBy = (list, of) => list.reduce((groups, x) => groups.set(of(x), [...(
 
 /** The screens that frames share by their `screen`: each frame needs a `look` that no other frame of it has. */
 function checkLooks(frames, match) {
-  const screens = [...groupBy(frames.filter((f) => f.screen), (f) => f.screen)].filter(([, list]) => list.some((f) => match([f.screen, f.look, f.file, f.id, f.title, f.page, f.section].join(' '))))
+  // spaces around a look, or nothing but spaces, tell a reader nothing
+  const said = (s) => `${s ?? ''}`.trim()
+  const screens = [...groupBy(frames.filter((f) => said(f.screen)), (f) => f.screen)].filter(([, list]) => list.some((f) => match([f.screen, f.look, f.file, f.id, f.title, f.page, f.section].join(' '))))
   const names = (list) => list.map((f) => `${f.file}/${f.id}`).join(', ')
   const problems = screens.flatMap(([screen, list]) =>
-    [...groupBy(list, (f) => f.look || '')].flatMap(([look, same]) => {
+    [...groupBy(list, (f) => said(f.look))].flatMap(([look, same]) => {
       if (list.length < 2 || (look && same.length < 2)) return []
       return look
         ? `${screen}: the same look '${look}' on ${names(same)}: write in each what the others are not, such as look: '${look}, dark'`

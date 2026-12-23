@@ -2,7 +2,8 @@
 // host can tell which frames a new build changed. A frame's hash covers what the canvas draws for it:
 //   - its markup: render() prerendered in Node (react-dom/static, so lazy parts load), with every imported file
 //     (images, fonts, import.meta.glob, new URL(..., import.meta.url)) standing for its bytes' hash (a stylesheet
-//     imported ?url or ?inline: for its rules and the files they load)
+//     imported ?url or ?inline: for its rules and the files they load, and only when its address or text gets into
+//     the markup)
 //   - its artboard: width, height, bare
 //   - the rules of the project's stylesheets (in the order the canvas loads them) that can apply to it: those whose
 //     selectors name only classes, elements and attributes that its markup or the canvas around it has (mayApply),
