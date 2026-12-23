@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.41.0 (2026-12-23)
+- Give each frame of the build's index its width, for a host that draws a box before the picture is there
+
 ## 0.40.0 (2026-12-23)
 - Draw the frames of one screen together at /together/, with a mark and a seen for each look
 
