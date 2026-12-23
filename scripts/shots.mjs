@@ -30,7 +30,8 @@ function fileFor(dist, pathname) {
 
 /** In the studio: draws one frame alone, and gives its markup and the styles, or null if it cannot be drawn. */
 async function drawFrame(id) {
-  const next = () => new Promise((r) => requestAnimationFrame(() => r()))
+  // the studio's page is behind the one with the copy, and Chrome may give a page that is not in front one frame a second
+  const next = () => new Promise((r) => (requestAnimationFrame(() => r()), setTimeout(r, 50)))
   window.__studio.renderOnly(id)
   const find = () => document.querySelector(`[data-frame-body][data-frame-id="${CSS.escape(id)}"]`)
   for (let i = 0; i < 300 && !find(); i++) await next()
