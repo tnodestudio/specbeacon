@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FrameDef } from '../types'
 import { Draw, FrameBoundary } from './FrameBoundary'
 import type { Pin } from './pins'
@@ -50,6 +50,8 @@ interface Props {
   pins?: Pin[]
   /** The pin whose comments are open there: it gets a ring. */
   openPin?: string | null
+  /** The pins' colour and the ink on it, from the page around the studio; the accent without it. */
+  pinColor?: { fill: string; ink: string } | null
   onPin?: (id: string) => void
   /** While set, a click gives the place it hits in a frame instead of selecting, and Escape gives null. */
   onPick?: (at: { frame: string; x: number; y: number } | null) => void
@@ -58,7 +60,7 @@ interface Props {
   worldOverlay?: (ctx: { world: HTMLDivElement | null; k: number; positions: Record<string, { x: number; y: number }> }) => React.ReactNode
 }
 
-export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, openPin, onPin, onPick, onAt }, ref) {
+export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, openPin, pinColor, onPin, onPick, onAt }, ref) {
   const [menu, setMenu] = useState<{ x: number; y: number; id: string; section?: string } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const say = (msg: string) => {
@@ -616,7 +618,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
                 const s = sizeOf(f)
                 const at = (v: number | null, max = 0) => Math.max(0, Math.min(v ?? 0, max))
                 return (
-                  <button key={pin.id} className="host-pin" aria-current={pin.id === openPin || undefined} style={{ left: at(pin.x, s?.w), top: at(pin.y, s?.h) }} onClick={() => onPin?.(pin.id)} aria-label={`Comment ${pin.label}`}>
+                  <button key={pin.id} className="host-pin" aria-current={pin.id === openPin || undefined} style={{ left: at(pin.x, s?.w), top: at(pin.y, s?.h), ...(pinColor && { '--pin': pinColor.fill, '--pin-ink': pinColor.ink }) } as CSSProperties} onClick={() => onPin?.(pin.id)} aria-label={`Comment ${pin.label}`}>
                     {pin.label}
                   </button>
                 )
