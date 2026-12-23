@@ -13,6 +13,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { ConceptApp } from './concept/ConceptApp'
 
-// /concept/... opens concept pages on their own (real pages); everything else is the studio
-const concept = location.pathname.startsWith('/concept')
-createRoot(document.getElementById('root')!).render(concept ? <ConceptApp /> : <App />)
+// /together/ draws some frames and nothing else (studio/together.ts); /concept/... opens concept pages on their own (real pages); everything else is the studio
+const root = createRoot(document.getElementById('root')!)
+if (location.pathname.replace(/\/+$/, '') === '/together') import('./studio/Together').then(({ Together }) => root.render(<Together />))
+else root.render(location.pathname.startsWith('/concept') ? <ConceptApp /> : <App />)

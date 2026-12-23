@@ -106,6 +106,9 @@ function frameLinks(): Plugin {
       const index = await writeSpecIndex(dist, { project })
       const sectionPages = writeSectionPages(dist, index, html, injectSpec)
       console.log(`section links: ${sectionPages} pages`)
+      // /together/?f=...: the studio's page that draws frames together (src/studio/together.ts)
+      mkdirSync(path.join(dist, 'together'), { recursive: true })
+      writeFileSync(path.join(dist, 'together', 'index.html'), html)
       console.log(`spec index: ${index.frames.length} frames, ${index.flows.length} flows, token files ${index.allTokenFiles.join(', ')}`)
     },
   }

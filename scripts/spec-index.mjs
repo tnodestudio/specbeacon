@@ -194,6 +194,8 @@ export async function buildIndex({ project, origin = '' }) {
   }
   return {
     studio: version(),
+    // the built site has /together/ (src/studio/together.ts); an older build has no such field
+    together: 1,
     project: { name, title: settings.title, prefix: settings.prefix, targets: settings.targets, stack: readStack(dir) },
     files: files.map((f) => ({ ...f, targets: targetsOf(project, files, f.id), frames: frames.filter((x) => x.file === f.id).length })),
     frames,

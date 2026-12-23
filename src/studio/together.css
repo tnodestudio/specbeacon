@@ -1,0 +1,26 @@
+/* /together/: the frames of one screen, each under its name. Its own page: no studio chrome. Light and dark follow the person's system. */
+html.is-together { color-scheme: light dark; --tg-ground: #f3f5f7; --tg-ink: #1a1f26; --tg-muted: #566170; --tg-line: #d5dae1; --tg-approved: #1b7f4b; --tg-changes: #b3261e; --tg-ink-on: #fff; }
+@media (prefers-color-scheme: dark) {
+  html.is-together { --tg-ground: #171b21; --tg-ink: #e8ebef; --tg-muted: #9aa5b4; --tg-line: #343c47; --tg-approved: #4cc287; --tg-changes: #ff8a80; --tg-ink-on: #10151b; }
+}
+/* studio.css fixes the studio to the window; this page scrolls, and never sideways */
+html.is-together, html.is-together body, html.is-together #root { height: auto; min-height: 100%; }
+html.is-together { overflow-x: hidden; }
+html.is-together body { overflow: visible; background: var(--tg-ground); color: var(--tg-ink); }
+
+.together-page { box-sizing: border-box; min-height: 100dvh; display: flex; flex-direction: column; justify-content: safe center; align-items: center; gap: calc(var(--gap, 24px) * 1.5); padding: var(--pad, 32px); overflow-x: clip; }
+.together-page.is-empty { justify-content: center; color: var(--tg-muted); font: 400 15px/1.45 var(--font-text); text-align: center; }
+.together-row { display: flex; justify-content: center; align-items: flex-start; gap: var(--gap, 24px); max-width: 100%; }
+.look { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.look figcaption { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--tg-muted); font: 500 13px/18px var(--font-text); }
+.look-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.look-box { position: relative; flex: none; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px var(--tg-line); transition: opacity 0.15s ease; }
+.look.is-out .look-box { opacity: 0.4; }
+.look .frame-body { box-shadow: none; border-radius: 0; }
+.look .frame-body.is-bare { background: none; }
+.look .frame-error { max-width: none; }
+.mark { flex: none; }
+.mark.is-approved { fill: var(--tg-approved); color: var(--tg-ink-on); }
+.mark.is-changes { fill: var(--tg-changes); color: var(--tg-ink-on); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .look-box { transition: none; } }
