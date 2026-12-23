@@ -18,7 +18,6 @@ html.is-together body { overflow: visible; background: var(--tg-ground); color: 
 .look.is-out .look-box { opacity: 0.4; }
 .look .frame-body { box-shadow: none; border-radius: 0; }
 .look .frame-body.is-bare { background: none; }
-.look .frame-error { max-width: none; }
 .mark { flex: none; }
 .mark.is-approved { fill: var(--tg-approved); color: var(--tg-ink-on); }
 .mark.is-changes { fill: var(--tg-changes); color: var(--tg-ink-on); }

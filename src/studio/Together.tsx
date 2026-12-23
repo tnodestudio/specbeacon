@@ -18,7 +18,7 @@ function useLooks(names: FrameName[]): Look[] | null {
   useEffect(() => {
     let off = false
     const files = [...new Set(names.map((n) => n.file))].flatMap((id) => project.files.filter((f) => f.id === id))
-    Promise.all(files.map((f) => (f.load ? f.load().then((frames) => ({ id: f.id, frames }), (e) => ({ id: f.id, frames: [] as FrameDef[], error: e instanceof Error ? e.message : String(e) })) : Promise.resolve({ id: f.id, frames: f.frames })))).then((loaded) => {
+    Promise.all(files.map((f) => (f.load ? f.load().then((frames) => ({ id: f.id, frames }), (e) => ({ id: f.id, frames: [] as FrameDef[], error: (e instanceof Error ? e.message : String(e)) || 'No reason given.' })) : Promise.resolve({ id: f.id, frames: f.frames })))).then((loaded) => {
       if (off) return
       const by = new Map(loaded.map((l) => [l.id, l]))
       setLooks(
@@ -87,7 +87,8 @@ function LookView({ look, mark, scale, size, onSize, onSeen }: LookViewProps) {
   const { def } = look
   const body = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
-  const name = def ? (def.look ?? def.title) : look.frame
+  // a look of spaces only is none, as `specbeacon check` reads it
+  const name = def ? def.look?.trim() || def.title : look.frame
   // the size the design has when nothing scales it: measured, and again whenever it changes (fonts, images)
   useLayoutEffect(() => {
     const el = body.current
