@@ -83,10 +83,12 @@ const PAGES = [
   ['390 wide', '1280 wide'],
   ['width: 390', 'width: 1280'],
   ['minHeight: 844', 'minHeight: 800'],
-  ["padding: '64px 24px 40px'", "padding: '64px calc(50% - 220px) 40px'"],
+  ["padding: '64px 24px 40px'", "padding: '64px max(24px, 50% - 220px) 40px'"],
   ['padding 64 / 24 / 40', 'padding 64 / 40 around a column of 440 in the middle'],
   ["justifyContent: 'space-between'", "justifyContent: 'center'"],
   ['pinned to the bottom', 'below it'],
+  ["look: 'Phone'", "look: 'Web'"],
+  ["look: 'Small phone'", "look: 'Phone'"],
 ]
 const phone = targets.some((t) => ['react-native', 'flutter', 'swift'].includes(t))
 const draw = (s) => (phone ? s : PAGES.reduce((text, [from, to]) => text.replaceAll(from, to), s))

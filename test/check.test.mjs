@@ -39,7 +39,7 @@ after(() => rmSync(ws, { recursive: true, force: true }))
 test('a new project passes, and both branches of its decision are tried', { skip }, async () => {
   const r = await check()
   assert.equal(r.status, 0, JSON.stringify(r))
-  assert.deepEqual(Object.keys(r).filter((k) => r[k]?.problems).sort(), ['flows', 'heights', 'links', 'prototypes', 'types'])
+  assert.deepEqual(Object.keys(r).filter((k) => r[k]?.problems).sort(), ['flows', 'heights', 'links', 'looks', 'prototypes', 'types'])
   assert.match(r.prototypes.about, /^1 prototype, 2 screens/)
   assert.deepEqual(r.prototypes.notes, [])
 })
@@ -57,7 +57,10 @@ test('each kind of fault is found and says where; --fix corrects the height', { 
   writeFileSync(join(ws, 'docs', 'prd.md'), '# PRD\n\nhttps://check-design.pages.dev/#play/nope\n')
   edit('flows.ts', "text: 'Get started'", "text: 'Start now'")
   edit('flows.ts', "text: 'Back to welcome', to: 'back'", "text: 'Back to welcome', to: 'app-gone'")
-  edit('screens/frames.tsx', "id: 'app-home', title: 'default', page: 'Home', group: 'Home', width: 390,", "id: 'app-home', title: 'default', page: 'Home', group: 'Home', width: 390, height: 100,")
+  edit('screens/frames.tsx', "id: 'app-home', title: 'default', page: 'Home', group: 'Home', width: 390,", "id: 'app-home', title: 'default', page: 'Home', group: 'Home', screen: 'welcome', look: ' ', width: 390, height: 100,")
+  edit('screens/frames.tsx', "look: 'Small phone'", "look: 'Phone '")
+  // a screen of spaces only is none, so these two are not mentioned
+  edit('screens/frames.tsx', '\n]', "\n  ...['one', 'two'].map((id) => ({ id, title: id, page: 'Home', screen: ' ', width: 390, render: () => <Home /> })),\n]")
   // behind a dialog, on one branch of a decision
   edit('screens/Example.tsx', "x.decide('Delete') === 'Fails' ?", "x.decide('Delete') === 'Fails' && x.go('app.nowhere') === undefined ?")
   const r = await check('--fix')
@@ -66,6 +69,10 @@ test('each kind of fault is found and says where; --fix corrects the height', { 
   assert.equal(r.prototypes.problems.length, 1, r.prototypes.problems.join('\n'))
   assert.match(r.prototypes.problems[0], /^app: Home \(app\.home\) › .*"Fails", tap "Delete": goes to "app\.nowhere"/)
   assert.deepEqual(r.links.problems, ['docs/prd.md:3: https://check-design.pages.dev/#play/nope: no interactive prototype "nope" (there is app)'])
+  assert.deepEqual(r.looks.problems, [
+    "welcome: the same look 'Phone' on app/app-welcome, app/app-welcome-small: write in each what the others are not, such as look: 'Phone, dark'",
+    "welcome: no look on app/app-home: write how it differs from the other frames of this screen, such as look: 'Phone, dark'",
+  ])
   assert.deepEqual(r.heights.problems, [])
   assert.equal(r.heights.fixed[0], 'app-home')
   const again = await check('--only', 'heights,links', '--match', 'app-home')

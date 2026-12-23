@@ -3,7 +3,7 @@
 The studio's MCP server gives an agent the design: `read_design_link` (start here with any studio link),
 `get_overview`, `list_files`, `list_frames`, `list_flows`, `get_section`, `get_frame_spec`, `screenshot_frame`,
 `list_assets`, `get_asset`, `export_node`, `list_components`, `list_tokens`, `get_token_file`. In the designer's workspace (local mode) it also writes specs:
-`get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`, and runs `check` (the typecheck, flows, prototypes, frame heights and studio links; `only` for some of them, `match` for one feature) and `publish` (section 6 of [USAGE](USAGE.md#6-share-the-studio)). Developers' servers (remote mode) only read the design; `get_asset` and `export_node` can save a file into your own project (`save_to`).
+`get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`, and runs `check` (the typecheck, flows, prototypes, frame heights, looks of a screen and studio links; `only` for some of them, `match` for one feature) and `publish` (section 6 of [USAGE](USAGE.md#6-share-the-studio)). Developers' servers (remote mode) only read the design; `get_asset` and `export_node` can save a file into your own project (`save_to`).
 
 A design at the hosted studio has a server of its own, with sign-in instead of a password:
 https://studio.tnodes.com/docs/agents. This page is about the server in the `specbeacon` command.

@@ -3,6 +3,7 @@
 //   flows        every step's frame exists, every hotspot finds its element, every target exists
 //   prototypes   every branch, button and link of every interactive prototype (src/proto/live/explore.ts)
 //   heights      a frame's declared height is its real one (the canvas lays frames out by it before it draws them)
+//   looks        the frames of one `screen` each say how they differ, in a `look` of their own
 //   links        links to the studio in the workspace's documents open something (scripts/check-links.mjs)
 // It runs a studio of its own on a free port, so it needs no `specbeacon dev` and never reads another project's.
 //
@@ -19,7 +20,7 @@ import { fixHeights } from './frame-heights.mjs'
 import { loadProjectFrames } from './load-frames.mjs'
 import { ROOT, cacheDir, projectDir, projectSettings, workspaceRoot } from './project.mjs'
 
-export const PARTS = ['types', 'flows', 'prototypes', 'heights', 'links']
+export const PARTS = ['types', 'flows', 'prototypes', 'heights', 'looks', 'links']
 const run = promisify(execFile)
 const script = (name) => run(process.execPath, [join(ROOT, 'scripts', name)], { cwd: workspaceRoot(), maxBuffer: 1 << 26 })
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -68,6 +69,26 @@ async function drawFrame(id) {
     await next()
   }
   return { height: el.offsetHeight, lost: window.__studio.lostHotspots(id), error: el.querySelector('[data-frame-error]')?.getAttribute('data-frame-error') }
+}
+
+/** `list` in groups by what `of` gives for each. */
+const groupBy = (list, of) => list.reduce((groups, x) => groups.set(of(x), [...(groups.get(of(x)) ?? []), x]), new Map())
+
+/** The screens that frames share by their `screen`: each frame needs a `look` that no other frame of it has. */
+function checkLooks(frames, match) {
+  // spaces around a look, or nothing but spaces, tell a reader nothing
+  const said = (s) => `${s ?? ''}`.trim()
+  const screens = [...groupBy(frames.filter((f) => said(f.screen)), (f) => f.screen)].filter(([, list]) => list.some((f) => match([f.screen, f.look, f.file, f.id, f.title, f.page, f.section].join(' '))))
+  const names = (list) => list.map((f) => `${f.file}/${f.id}`).join(', ')
+  const problems = screens.flatMap(([screen, list]) =>
+    [...groupBy(list, (f) => said(f.look))].flatMap(([look, same]) => {
+      if (list.length < 2 || (look && same.length < 2)) return []
+      return look
+        ? `${screen}: the same look '${look}' on ${names(same)}: write in each what the others are not, such as look: '${look}, dark'`
+        : `${screen}: no look on ${names(same)}: write how it differs from the other frames of this screen, such as look: 'Phone, dark'`
+    }),
+  )
+  return { about: plural(screens.length, 'screen'), problems, notes: [] }
 }
 
 /** Flows, heights and prototypes, in a browser. Fills in the results. */
@@ -208,6 +229,7 @@ export async function checkDesign({ only, match: text, fix } = {}) {
             const r = checkLinks(workspaceRoot(), dir, design, match)
             results.links = { about: `${plural(r.links, 'studio link')} in ${plural(r.documents, 'document')}`, problems: r.problems.map((p) => `${p.file}:${p.line}: ${p.url}: ${p.why}`), notes: [] }
           }
+          if (want.has('looks')) results.looks = checkLooks(design.frames, match)
           if ([...want].some((p) => ['flows', 'heights', 'prototypes'].includes(p))) await drawn(design, { want, match, results })
         },
         (e) => {
@@ -232,7 +254,7 @@ export async function checkDesign({ only, match: text, fix } = {}) {
   return { ok: Object.values(results).every((r) => !r.problems.length && !r.failed), results }
 }
 
-const TITLE = { types: 'Types', flows: 'Flows', prototypes: 'Prototypes', heights: 'Frame heights', links: 'Studio links' }
+const TITLE = { types: 'Types', flows: 'Flows', prototypes: 'Prototypes', heights: 'Frame heights', looks: 'Looks of a screen', links: 'Studio links' }
 /** The result as text. */
 export function formatCheck({ results }, title = 'design') {
   const rows = (list, max) => [...list.slice(0, max).map((r) => `  - ${r}`), ...(list.length > max ? [`  - … ${list.length - max} more`] : [])]

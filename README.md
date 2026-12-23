@@ -37,7 +37,7 @@ design rules to the workspace's `AGENTS.md`, and registers the studio's MCP serv
 | `specbeacon dev` | The studio (canvas, inspector, prototypes) on http://localhost:5173 |
 | `specbeacon tokens` | Regenerates `design/generated/` from `design/tokens.json` |
 | `specbeacon typecheck` | Typechecks the project |
-| `specbeacon check` | Clicks through the design and lists what is broken: flow hotspots, every branch and button of the prototypes, frame heights (`--fix` corrects them), studio links in the PRDs and specs, and the typecheck. `--only`, `--match` for a part ([USAGE § 9](docs/USAGE.md#9-checks)) |
+| `specbeacon check` | Clicks through the design and lists what is broken: flow hotspots, every branch and button of the prototypes, frame heights (`--fix` corrects them), looks of a screen that nothing tells apart, studio links in the PRDs and specs, and the typecheck. `--only`, `--match` for a part ([USAGE § 9](docs/USAGE.md#9-checks)) |
 | `specbeacon build` | Static site in `.design-studio/dist` |
 | `specbeacon deploy` | Publishes to Cloudflare Pages behind a password, with your Cloudflare login; creates the project and sets the password when needed (only when you run it; see [USAGE § 6](docs/USAGE.md#6-share-the-studio)) |
 | `specbeacon mcp` | The MCP server for the BA's and designer's agent, on this workspace: reads the design and writes specs (`get_spec_target`, `update_spec`, `set_spec_source`, `check_specs`), and runs `check` |

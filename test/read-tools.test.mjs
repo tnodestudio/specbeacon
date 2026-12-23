@@ -15,7 +15,7 @@ const BUILD = {
   'spec/index.json': {
     project: { title: 'Shop', targets: ['react'], stack: {} },
     files: [{ id: 'app', name: 'App', platform: 'web', frames: 1 }],
-    frames: [{ id: 'cart', title: 'Cart', file: 'app', page: 'Orders', link: '/f/app/cart' }],
+    frames: [{ id: 'cart', title: 'Cart', file: 'app', page: 'Orders', screen: 'cart', look: 'Phone, dark', link: '/f/app/cart' }],
     flows: [],
     tokenFiles: ['tokens.css'],
     assets: 3,
@@ -64,7 +64,7 @@ test('every read tool asks open() which design to read, with the fields the serv
 test('a link to the build names the design and the frame, and the answer links back to the build', async () => {
   const { call } = await connect()
   assert.match((await call('read_design_link', { link: `${URL_A}/f/app/cart` })).text, /Studio link: https:\/\/studio\.example\/versions\/a\/f\/app\/cart\n/)
-  assert.match((await call('list_frames', { version: 'a' })).text, /"link": "https:\/\/studio\.example\/versions\/a\/f\/app\/cart"/)
+  assert.match((await call('list_frames', { version: 'a', query: 'phone, dark' })).text, /"link": "https:\/\/studio\.example\/versions\/a\/f\/app\/cart"/)
   assert.match((await call('get_section', { version: 'a', file: 'app' })).text, /https:\/\/studio\.example\/versions\/a\/f\/app\/cart\.md/)
   // a link that names only the build, with the frame beside it
   assert.match((await call('get_frame_spec', { link: `${URL_A}/`, file: 'app', frame: 'cart' })).text, /^# Cart/)

@@ -697,7 +697,7 @@ if (!REMOTE)
     'check',
     {
       description:
-        'Checks the design (specbeacon check): types; flows (every step and hotspot resolves); prototypes (clicks through every branch, button and link of the interactive prototypes: errors, ways to screens that do not exist, branches it could not try); heights (declared frame height against the real one); links (studio links in the PRDs and specs). It opens a studio and a browser of its own, so do not write scripts for this. After each edit run only: ["types"] (seconds); the rest when a feature is done, with match for that feature alone.',
+        'Checks the design (specbeacon check): types; flows (every step and hotspot resolves); prototypes (clicks through every branch, button and link of the interactive prototypes: errors, ways to screens that do not exist, branches it could not try); heights (declared frame height against the real one); looks (each frame of a screen says how it differs); links (studio links in the PRDs and specs). It opens a studio and a browser of its own, so do not write scripts for this. After each edit run only: ["types"] (seconds); the rest when a feature is done, with match for that feature alone.',
       inputSchema: {
         only: z.array(z.enum(PARTS)).optional().describe('some of the checks; all when left out'),
         match: z.string().optional().describe('only flows, prototypes, frames and links that contain this text, e.g. log-in'),

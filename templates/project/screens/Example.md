@@ -3,7 +3,7 @@
 **Code:** `screens/Example.tsx`; canvas frames in `screens/frames.tsx`; prototype `prototypes/index.tsx` (entry *Welcome and Home*); flow `welcome` in `flows.ts`. This is the pattern for developer notes: every frame carries a note like this one (shown in the studio's spec panel and served to agents by the studio's frame links).
 
 ## Layout
-Page 390 wide, `background-50`, padding 64 / 24 / 40. Welcome: logo mark 64 (`primary-light`, 2px `primary-normal` ring), title `mobile-heading-h1`, text `mobile-body-normal-regular` in `text-disabled`; **Get started** pinned to the bottom. Home: title, a card (`radius-medium`, shadow `card`) with the actions, **Back to welcome**.
+Page 390 wide, `background-50`, padding 64 / 24 / 40. Welcome: logo mark 64 (`primary-light`, 2px `primary-normal` ring), title `mobile-heading-h1`, text `mobile-body-normal-regular` in `text-disabled`; **Get started** pinned to the bottom. Drawn 320 wide too, with the same padding. Home: title, a card (`radius-medium`, shadow `card`) with the actions, **Back to welcome**.
 Button: 48 tall, radius `small`, label `mobile-body-normal-medium`; filled `primary-normal` or outlined.
 
 ## Behaviour

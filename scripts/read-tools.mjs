@@ -114,7 +114,7 @@ async function overview(design, browser) {
     `${i.assets != null ? `${i.assets} files` : 'Files'}: images, fonts, audio (list_assets, get_asset).${browser ? ' For a logo, icon or illustration as the frame shows it: list_assets with the frame, then export_node (PNG at 1x-4x, or SVG for vectors).' : ''}`,
     '',
     '## How to build a screen from this design',
-    '1. Find the frames: list_frames with file and/or query (matches id, title, page, section and group), get_section for a page or section link (right-click a section > Copy section link), or list_flows for the journey.',
+    '1. Find the frames: list_frames with file and/or query (matches id, title, page, section, group, screen and look), get_section for a page or section link (right-click a section > Copy section link), or list_flows for the journey.',
     `2. For each screen: get_frame_spec (states, fields and validation, actions, API, acceptance criteria, components and tokens)${browser ? ' and screenshot_frame to compare your build against' : ''}.`,
     '3. Install the token files for your target (get_token_file) and use tokens by name, not raw values.',
     '4. Components: list_components (props) for the building blocks the design uses.',
@@ -178,13 +178,13 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
   add(
     'list_frames',
     {
-      description: 'Frames (screens and their states, component galleries) with id, title, file, page, section, group and link. Filter by file id and/or a text query (matches id, title, page, section and group).',
+      description: 'Frames (screens and their states, component galleries) with id, title, file, page, section, group and link. Frames with the same screen are one screen drawn in several ways; look says how each differs. Filter by file id and/or a text query (matches id, title, page, section, group, screen and look).',
       inputSchema: { ...inputs, file: z.string().optional().describe('studio file id (list_files)'), query: z.string().optional() },
     },
     tool(async ({ file, query, ...args }) => {
       const q = query?.toLowerCase()
       const design = await open(args)
-      const list = (await design.index()).frames.map(({ notes, ...f }) => f).filter((f) => (!file || f.file === file) && (!q || [f.id, f.title, f.page, f.section, f.group].join(' ').toLowerCase().includes(q)))
+      const list = (await design.index()).frames.map(({ notes, markup, ...f }) => f).filter((f) => (!file || f.file === file) && (!q || [f.id, f.title, f.page, f.section, f.group, f.screen, f.look].join(' ').toLowerCase().includes(q)))
       const link = (f) => (f.link.startsWith('http') ? f.link : `${design.url}${f.link}`)
       return text(JSON.stringify(list.slice(0, 300).map((f) => ({ ...f, link: link(f) })), null, 2) + (list.length > 300 ? `\n… ${list.length - 300} more, narrow with file/query` : ''))
     }),

@@ -21,10 +21,10 @@ function Button({ label, onClick, outlined }: { label: string; onClick?: () => v
 const Card = ({ children }: { children: ReactNode }) => <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 20, borderRadius: radius('medium'), backgroundColor: c('background-50'), boxShadow: shadow('card') }}>{children}</div>
 
 /** First screen: a title, a sentence and the one action. */
-export function Welcome() {
+export function Welcome({ width = page.width }: { width?: CSSProperties['width'] }) {
   const ui = useScreen()
   return (
-    <div style={{ ...page, justifyContent: 'space-between' }} {...meta('welcome', {}, '')}>
+    <div style={{ ...page, width, justifyContent: 'space-between' }} {...meta('welcome', {}, '')}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 96 }}>
         <span style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c('primary-light'), border: `2px solid ${c('primary-normal')}` }} aria-hidden />
         <h1 style={{ margin: 0, ...text('mobile-heading-h1') }}>Welcome to __TITLE__</h1>

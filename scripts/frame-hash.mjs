@@ -2,7 +2,8 @@
 // host can tell which frames a new build changed. A frame's hash covers what the canvas draws for it:
 //   - its markup: render() prerendered in Node (react-dom/static, so lazy parts load), with every imported file
 //     (images, fonts, import.meta.glob, new URL(..., import.meta.url)) standing for its bytes' hash (a stylesheet
-//     imported ?url or ?inline: for its rules and the files they load)
+//     imported ?url or ?inline: for its rules and the files they load, and only when its address or text gets into
+//     the markup)
 //   - its artboard: width, height, bare
 //   - the rules of the project's stylesheets (in the order the canvas loads them) that can apply to it: those whose
 //     selectors name only classes, elements and attributes that its markup or the canvas around it has (mayApply),
@@ -11,8 +12,13 @@
 //   - every rule that sets a CSS variable it uses, token files included (generated/tokens.css), followed through
 //     variables that use variables
 // So a change to a rule, token, image or font changes the hash of the frames that use it, and of no other frame.
+// Beside it, frames[].markup says whether the content changed: it covers the markup, the artboard and the pictures that
+// the frame's CSS draws, and leaves out rules, variables and fonts. A new `hash` with the same `markup` is a change in
+// style only. A picture is content however it is drawn, and so is whatever cannot be told from content, such as an
+// inline style or a stylesheet imported ?url or ?inline into the markup.
+// Hosts keep approvals by `hash`: the same frame must give the same one in every version of this file.
 // Left out: the studio's own styles, and whatever only the browser draws (effects, state set after mount).
-// A frame gets no hash when any part of its render() throws or does not finish in Node (10 s; once three frames have
+// A frame gets neither when any part of its render() throws or does not finish in Node (10 s; once three frames have
 // run out of time, a tenth of that, so a project of hanging frames still builds), when two renders differ
 // (time or randomness in render), or when another frame of its file has its id; no frame gets one when the project's
 // code builds a glob pattern or new URL path at run time. A host must treat no hash as changed.
@@ -79,11 +85,16 @@ export default async function frames() {
 const CANVAS = ['studio', 'canvas', 'world', 'frame', 'frame-body']
 const CANVAS_TAGS = ['html', 'body', 'div']
 
+// blocks whose url()s are fonts or stylesheets (a statement is an @import of a remote sheet), not pictures
+const NO_PICTURE = new Set(['font-face', 'statement'])
+// a url() that names no file of the project: a data: or remote picture stands for its text
+const OUTSIDE_URL = /url\(\s*(?:"(?:data:|https?:|\/\/)(?:\\.|[^"\\])*"|'(?:data:|https?:|\/\/)(?:\\.|[^'\\])*'|(?:data:|https?:|\/\/)[^)]*)/gi
+
 const sha = (data) => createHash('sha256').update(data).digest('hex')
 const squash = (s) => s.replace(/\s+/g, ' ').trim()
 
 /**
- * Map of `<file>/<id>` to the frame's hash (16 hex digits). Throws when the project cannot run in Node, or uses an
+ * Map of `<file>/<id>` to the frame's { hash, markup } (16 hex digits each). Throws when the project cannot run in Node, or uses an
  * import Node cannot follow (a computed glob or new URL). `timeout`: ms a frame's render may take.
  */
 export async function frameHashes(dir, { timeout = 10000 } = {}) {
@@ -139,7 +150,9 @@ export async function frameHashes(dir, { timeout = 10000 } = {}) {
     }
     const files = [...new Set([...rules, ...refs, ...vars].flatMap((b) => b.files))].map((p) => [fileKey(p, dir), bytes(p)]).sort()
     const input = { markup: f.markup, artboard: [f.width ?? null, f.height ?? null, !!f.bare], rules: rules.map((b) => b.text), refs: refs.map((b) => b.text), vars: vars.map((d) => d.text), files }
-    out.set(key, sha(JSON.stringify(input)).slice(0, 16))
+    const pictures = [...rules, ...refs, ...vars].filter((b) => !NO_PICTURE.has(b.kind)).flatMap((b) => [...b.files.map(bytes), ...(b.text.match(OUTSIDE_URL) ?? [])])
+    const content = { markup: input.markup, artboard: input.artboard, pictures }
+    out.set(key, { hash: sha(JSON.stringify(input)).slice(0, 16), markup: sha(JSON.stringify(content)).slice(0, 16) })
   }
   return out
 }
