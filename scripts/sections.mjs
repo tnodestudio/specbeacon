@@ -62,6 +62,15 @@ export function sectionsOf(frames, fileId) {
 }
 
 /**
+ * What a reader takes from a frame's notes: the first line that is not empty and no heading, trimmed, at most 240
+ * characters. Giving it its own result gives the same result (the index is written with it and read with it).
+ */
+export const firstLine = (notes) => {
+  const line = notes.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('#'))
+  return line?.slice(0, 240).trimEnd() ?? ''
+}
+
+/**
  * Markdown for a section: its name, link, the sections inside it and its frames (title, id, link to the frame and to
  * its spec). `index` is the spec index (frames with file, page, section, title, link, notes). Null when no frame matches.
  */
@@ -84,7 +93,8 @@ export function sectionMarkdown(index, fileId, path, origin = '') {
     const own = [groupKey(f), sectionKey(f)].find((k) => k && (!key || k === key || k.startsWith(`${key} / `)))
     const where = !own || own === key ? '' : ` (${own.split(' / ').slice(key ? key.split(' / ').length : 0).join(' / ')})`
     lines.push(`- **${f.title}**${where} \`${f.id}\`: ${abs(f.link)} (spec: ${abs(f.link)}.md)`)
-    if (f.notes) lines.push(`  ${f.notes.split('\n').find((l) => l.trim() && !l.startsWith('#'))?.trim().slice(0, 240) ?? ''}`)
+    // an index written by a build has '' for notes that are all headings
+    if (f.notes != null) lines.push(`  ${firstLine(f.notes)}`)
   }
   return lines.join('\n') + '\n'
 }

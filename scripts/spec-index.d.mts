@@ -5,12 +5,15 @@ export interface SpecIndex {
    * (scripts/frame-hash.mjs), both or neither. A frame without them may have changed.
    */
   frames: { id: string; title: string; file: string; page?: string; section?: string; group?: string; screen?: string; look?: string; width?: number; link: string; hash?: string; markup?: string }[]
+  /** frame id to its notes: whole from buildIndex, the first line (firstLine in scripts/sections.mjs) from writeSpecIndex */
+  notes?: Record<string, string>
   sections: Record<string, { key: string; path: string }[]>
   flows: unknown[]
   allTokenFiles: string[]
   assets?: number
 }
 export function writeSpecIndex(dist: string, opts: { project: string }): Promise<SpecIndex>
+export function indexWarning(bytes: number, frames: number): string
 export function buildIndex(opts: { project: string; origin?: string }): Promise<SpecIndex>
 export function sectionSpec(index: SpecIndex, fileId: string, path: string, origin?: string): string | null
 export function sectionSpecFor(project: string, fileId: string, path: string, origin?: string, specs?: unknown): Promise<string | null>
