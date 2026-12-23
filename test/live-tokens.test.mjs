@@ -44,7 +44,8 @@ after(async () => {
 })
 
 test('an edited tokens.json regenerates the tokens', async () => {
-  assert.equal(primary(), '#2F5BD3')
+  // the unchanged saves above may still be rebuilding: the file is empty for a moment while it is written
+  await until(() => primary() === '#2F5BD3', 'the first colour in tokens.css')
   writeFileSync(tokens, withPrimary('#111111'))
   await until(() => primary() === '#111111', 'the new colour in tokens.css')
 })
