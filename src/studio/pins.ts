@@ -4,9 +4,13 @@ import type { FrameName } from './together'
 // A page that frames the studio can keep comments on its frames. It sends the pins to draw, and the studio tells it
 // which place or pin a person clicked, and which frame they are at. The comments' text stays with that page. Messages,
 // all plain objects:
-//   page to studio: { type: 'studio:hello' }, { type: 'studio:pins', pins: Pin[], picking: boolean, open?: id, color?: string },
+//   page to studio: { type: 'studio:hello' }, { type: 'studio:pins', pins: Pin[], picking: boolean, open?: id, still?: boolean, color?: string },
 //                   { type: 'studio:show', file, frame }
 //                   (`open` is the pin whose comments the page shows: it gets a ring. None without it.
+//                   `still: true` rings `open` and nothing more: the view stays wherever the pin is. Without it a pin that
+//                   becomes the open one comes in sight, and so does the open one when `still` goes from true to absent or
+//                   false (a comment opened on purpose that was only rung before). A message that repeats the last
+//                   `open` and `still` moves nothing. A studio before this key ignores it and brings the pin in sight.
 //                   `color` is the page's own colour for its pins, '#7a3ff2' or 'rgb(122, 63, 242)' as getComputedStyle
 //                   gives it. The studio's accent without it.)
 //   studio to page: { type: 'studio:ready' } (once it listens, and after each hello), { type: 'studio:pin', id },
@@ -52,6 +56,9 @@ export function readPins(list: unknown): Pin[] {
 /** The pin in a message whose comments are open, or null. */
 export const readOpen = (id: unknown): string | null => (text(id) ? id : null)
 
+/** Whether a message rings its open pin without moving the view. Only `true` does. */
+export const readStill = (v: unknown): boolean => v === true
+
 /** The colour in a message for the pins, with the ink that reads best on it, or null. Only an opaque hex or rgb() colour: it goes into a style. */
 export function readColor(color: unknown): { fill: string; ink: string } | null {
   if (!text(color)) return null
@@ -65,7 +72,7 @@ export function readColor(color: unknown): { fill: string; ink: string } | null 
 
 /** The pins of the page around the studio. None, and nothing is sent, when the studio is a page of its own. */
 export function useHostPins(onShow: (file: string, frame: string) => void) {
-  const [state, setState] = useState<{ pins: Pin[]; picking: boolean; open: string | null; color: ReturnType<typeof readColor> }>({ pins: [], picking: false, open: null, color: null })
+  const [state, setState] = useState<{ pins: Pin[]; picking: boolean; open: string | null; still: boolean; color: ReturnType<typeof readColor> }>({ pins: [], picking: false, open: null, still: false, color: null })
   const show = useRef(onShow)
   show.current = onShow
   // '*', because a build does not know which host serves it. What is sent names a place and no content.
@@ -87,7 +94,7 @@ export function useHostPins(onShow: (file: string, frame: string) => void) {
         send({ type: 'studio:ready' })
         if (at.current) send({ type: 'studio:at', ...at.current })
       }
-      if (e.data?.type === 'studio:pins') setState({ pins: readPins(e.data.pins), picking: e.data.picking === true, open: readOpen(e.data.open), color: readColor(e.data.color) })
+      if (e.data?.type === 'studio:pins') setState({ pins: readPins(e.data.pins), picking: e.data.picking === true, open: readOpen(e.data.open), still: readStill(e.data.still), color: readColor(e.data.color) })
       if (e.data?.type === 'studio:show' && text(e.data.file) && text(e.data.frame)) show.current(e.data.file, e.data.frame)
     }
     window.addEventListener('message', on)
