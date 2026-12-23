@@ -28,10 +28,10 @@ import { readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { ROOT, findWorkspaceProject, outDir, resolveDep } from '../scripts/project.mjs'
 import { writeWorkspaceTsconfig } from '../scripts/typecheck.mjs'
-import { CALLED_AS, cli, nameOfLink } from '../scripts/cli-name.mjs'
+import { CALLED_AS, cli } from '../scripts/cli-name.mjs'
 
 // the name this command was called by, for every hint printed here and by the scripts it starts (scripts/cli-name.mjs)
-process.env[CALLED_AS] = nameOfLink(process.argv[1])
+process.env[CALLED_AS] = globalThis.specbeaconCalledAs ?? 'specbeacon'
 
 const [cmd, ...rest] = process.argv.slice(2)
 const script = (f) => join(ROOT, 'scripts', f)

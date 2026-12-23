@@ -35,7 +35,7 @@
   },
   "bin": {
     "specbeacon": "bin/design-studio.mjs",
-    "sb": "bin/design-studio.mjs"
+    "sb": "bin/sb.mjs"
   },
   "description": "A design studio for you and your coding agent: designs are code. Install once, run `specbeacon init` in each PRD workspace.",
   "license": "MIT",

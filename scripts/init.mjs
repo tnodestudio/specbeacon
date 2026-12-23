@@ -50,7 +50,7 @@ if (workspace === ROOT || workspace.startsWith(ROOT + '/')) fail('run this in a 
 let name = positional[0]?.trim()
 if (!name) {
   if (!process.stdin.isTTY) {
-    console.error(`\n${cli()} init: the project needs a name, and none was given.\nAsk the user what the project should be called, then run:  ${cli()} init <name>\n`)
+    console.error(`\n${cli()} init: the project needs a name, and none was given.\nAsk the user what the project should be called, then run:  specbeacon init <name>\n`)
     process.exit(2)
   }
   name = await ask('What is the project called? ').catch(() => fail('cancelled. Nothing was created.'))

@@ -134,7 +134,7 @@ function upload() {
   const r = wrangler(['pages', 'deploy', dist, '--project-name', project, '--branch', 'main', '--commit-dirty=true'], { inherit: true })
   if (r.status !== 0) fail('the upload failed (see above). The site was not changed.')
   const url = state.project === project ? state.url : `https://${project}.pages.dev`
-  console.log(`\nDeployed: ${url}\nOpen it with the site's password (any user name; your own user name when the site has STUDIO_USERS). Developers' agents: ${cli()} mcp --url ${url} with STUDIO_PASSWORD (and STUDIO_USER).`)
+  console.log(`\nDeployed: ${url}\nOpen it with the site's password (any user name; your own user name when the site has STUDIO_USERS). Developers' agents: specbeacon mcp --url ${url} with STUDIO_PASSWORD (and STUDIO_USER).`)
 }
 
 if (step === 'preflight') await preflight()
