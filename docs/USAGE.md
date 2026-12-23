@@ -245,12 +245,14 @@ Beyond that page:
 
 - `--note "New checkout screens"` sends one line on what changed with the version. Without it, the first line of the
   commit message is sent. A commit that is already published keeps its note.
-- It stops, before it uploads anything, when the design's code could not be run, or none of its frames renders in Node:
-  the hosted studio could not tell which frames are unchanged, and would end every approval of the branch for good. The message names the file and the error.
+- It stops, before it uploads anything, when the design's code could not be run, or when none of its frames has a hash,
+  the mark that says whether a frame changed: the hosted studio would end every approval of the branch for good. That
+  happens when no frame renders in Node or each one differs every time, and when one file of the design names others
+  in a way that cannot be followed (a `new URL` path built while the code runs, an `import.meta.glob` pattern that is not
+  relative or has brackets), which leaves every frame without one. The message names the file and the reason.
   `--end-approvals` publishes anyway and ends them; do not keep it in a CI job. A draft ends no approvals, so it goes on.
-- Frames that do not render in Node, or differ each time (a clock, random data), are named and published. Each new
-  version ends their approvals, so they have to be approved again. A path built at run time (`new URL`, a glob) does this
-  to every frame.
+- Beside frames that have a hash, those that do not render in Node, or differ each time (a clock, random data), are named
+  and published. Each new version ends their approvals, so they have to be approved again.
 - `--project <id>` overrides the project in `design/studio.json`.
 - An agent is asked nothing and creates no project: run `specbeacon publish` once yourself. After that it can use the MCP
   tool `publish`, which does the same, without `--end-approvals`.

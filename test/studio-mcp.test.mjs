@@ -132,7 +132,7 @@ test('publish stops with the reason when the code does not run, and offers an ag
     assert.deepEqual(Object.keys(inputSchema.properties), ['note'])
     const r = await agent.callTool({ name: 'publish', arguments: {} })
     assert.equal(r.isError, true)
-    assert.match(r.content[0].text, /nothing was uploaded\..*: screens\/frames\.tsx: document is not defined\n.*every approval of main, for good\..*\nA person who .* in a terminal: {2}specbeacon publish --end-approvals$/)
+    assert.match(r.content[0].text, /nothing was uploaded\..*: the design's code could not be run: screens\/frames\.tsx: document is not defined\n.*every approval of main, for good\..*\nA person who .* in a terminal: {2}specbeacon publish --end-approvals$/)
     assert.deepEqual(asked, [])
   } finally {
     await agent.close()
