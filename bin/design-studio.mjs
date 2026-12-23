@@ -7,7 +7,7 @@
 //   specbeacon typecheck             tsc over design/
 //   specbeacon check [--only flows,links] [--match <text>] [--fix]   types, flows, prototypes, frame heights, looks, links
 //   specbeacon deploy [--project <cloudflare-pages-project>]   build, then upload (only when you run it)
-//   specbeacon publish [--note <text>] [--project <id>] [--branch <name>]   build, then publish to your team at the hosted studio,
+//   specbeacon publish [--note <text>] [--project <id>] [--branch <name>] [--end-approvals]   build, then publish to your team at the hosted studio,
 //                                    https://studio.tnodes.com (only when you run it; the first time, in a terminal, it
 //                                    signs in and lets you pick or create the project)
 //   specbeacon browse                open this design's project at the hosted studio
@@ -24,7 +24,7 @@
 //   specbeacon update                git pull + npm install in the studio install, then show what changed (RELEASE.md)
 //   specbeacon --version
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { ROOT, findWorkspaceProject, outDir, resolveDep } from '../scripts/project.mjs'
 import { writeWorkspaceTsconfig } from '../scripts/typecheck.mjs'
@@ -51,7 +51,9 @@ const usage = `specbeacon <command>, or sb <command> for short
   publish          build, then publish to your team at the hosted studio, https://studio.tnodes.com. The first time, in a
                    terminal, it signs in and lets you pick or create the project (kept as "publish" in
                    design/studio.json; --project <id> to override; in CI, a project token in STUDIO_TOKEN).
-                   --note "<what changed>" describes the version for the team (default: the commit's subject)
+                   --note "<what changed>" describes the version for the team (default: the commit's subject).
+                   It stops when the design's code could not be run, because such a version ends every approval of the
+                   branch; --end-approvals publishes it anyway
   browse           open this design's project at the hosted studio
   browse dev       open the studio on this computer, and run it if it is not running (--port N)
   status           who is signed in to the hosted studio, and the approvals and comments of this branch's newest version
@@ -182,9 +184,11 @@ else if (cmd === 'deploy') {
   const { preparePublish, publish } = await import('../scripts/publish.mjs')
   const { ask, inTerminal } = await import('../scripts/ask.mjs')
   const plan = await preparePublish(dir, rest, { ask: inTerminal() ? ask : undefined }).catch(stop)
-  build()
   process.env.STUDIO_PROJECT_DIR = dir // outDir() reads it
   const { addShots } = await import('../scripts/shots.mjs')
-  await addShots(outDir())
-  console.log(`\nPublished: ${await publish(plan, outDir()).catch(stop)}`)
+  const file = join(dirname(outDir()), 'report.json') // what the build says of the frames
+  rmSync(file, { force: true })
+  build({ STUDIO_BUILD_REPORT: file })
+  const report = JSON.parse(readFileSync(file, 'utf8'))
+  console.log(`\nPublished: ${await publish(plan, outDir(), { report, shots: addShots }).catch(stop)}`)
 } else if (cmd === 'mcp') node(script('studio-mcp.mjs'), [], env)

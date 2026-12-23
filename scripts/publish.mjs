@@ -2,6 +2,9 @@
 // team opens it. The project is "publish" in design/studio.json (--project <id> overrides). Signing in: account.mjs.
 // A version carries the branch and commit it was built from. A build with uncommitted changes in design/ is marked as a
 // draft; the rest of the workspace (PRDs, notes) is not in the build, so its changes do not count.
+// The hosted studio keeps the approval of a frame while each new version of the branch has that frame with the same hash
+// (scripts/frame-hash.mjs), and cannot tell a design whose code could not be run from one that lost its frames. So
+// such a version is not sent, unless --end-approvals says so. A draft ends no approvals.
 // It also carries a note, one line on what changed for people who do not read commits: --note, or the commit's subject.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
@@ -11,6 +14,7 @@ import { linkProject, signedInAgain } from './hosted.mjs'
 import { projectSettings } from './project.mjs'
 
 const AT_ONCE = 24 // files on their way together: each is small, and the time is the way there and back
+const NAMED = 5 // frames without a hash that are named; the rest are counted
 const option = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
 
 const gitState = (dir) => ({
@@ -42,15 +46,36 @@ export async function preparePublish(dir, args = [], { ask, open } = {}) {
   })
   project ||= await linkProject(dir, ask, open)
   // in a terminal, a sign-in that the hosted studio no longer accepts is made again when the upload starts
-  return { dir, project, branch, note, before: gitState(dir), signIn: links ? { open } : null }
+  return { dir, project, branch, note, endApprovals: args.includes('--end-approvals'), before: gitState(dir), signIn: links ? { open } : null }
 }
 
-/** Uploads the built site in `dist` and returns the address of its version. */
-export async function publish({ dir, project, branch, note, before, signIn }, dist, { pause } = {}) {
+/** The line about the frames that have no hash; '' when each has one. */
+function unhashed(frames, why) {
+  const names = frames.filter((f) => !f.hash).map((f) => `${f.file}/${f.id}`)
+  if (!names.length) return ''
+  const more = names.length - NAMED
+  return `No hash for ${names.length} of ${frames.length} frames (${names.slice(0, NAMED).join(', ')}${more > 0 ? ` and ${more} more` : ''}), so nothing tells whether they changed: each new version that is not a draft ends their approvals, so they have to be approved again.${why ? ` The reason: ${why}` : ''}`
+}
+
+/**
+ * Uploads the built site in `dist` and returns the address of its version. `report` is what the build says of the
+ * frames (writeSpecIndex); `shots` adds the pictures to the site, once it is known that it may be published.
+ */
+export async function publish({ dir, project, branch, note, endApprovals, before, signIn }, dist, { pause, report = {}, shots } = {}) {
   const after = gitState(dir)
   // building can change a committed file (design/generated), and someone can edit or commit meanwhile
   const changes = [...new Set([...before.changes, ...after.changes])]
   const dirty = changes.length > 0 || after.commit !== before.commit
+  const { frames = [] } = JSON.parse(readFileSync(join(dist, 'spec/index.json'), 'utf8'))
+  // a list scanned from the source can still have frames with a hash, whose approvals hold
+  const ends = `${frames.some((f) => f.hash) ? 'approvals' : 'every approval'} of ${branch}`
+  const lost = `The design's code could not be run, so this version cannot say which frames are unchanged: ${report.why}`
+  if (report.failed && !dirty && !endApprovals)
+    throw new Error(`nothing was uploaded. ${lost}\nPublishing it would end ${ends}, for good. Correct the error, then publish again.\nA person who wants to end those approvals can publish it anyway, in a terminal:  specbeacon publish --end-approvals`)
+  if (report.failed && dirty) console.log(`${lost}\nIt is published because it is a draft, and a draft ends no approvals. Without uncommitted changes, publish stops here.`)
+  const line = report.failed ? '' : unhashed(frames, report.why)
+  if (line) console.log(line)
+  await shots?.(dist)
   const files = readdirSync(dist, { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile())
     .map((e) => join(e.parentPath ?? e.path, e.name))
@@ -73,6 +98,7 @@ export async function publish({ dir, project, branch, note, before, signIn }, di
     }
     await Promise.all(Array.from({ length: AT_ONCE }, upload))
     version = await call('POST', `/versions/${version.id}/complete`, undefined, pause)
+    if (report.failed && !dirty) console.log(`This version ended ${ends}. ${lost}`)
     if (dirty) console.log(`Marked as a draft: ${changes.length ? `these changes are not committed:\n${listed(changes)}` : 'a commit was made during the build.'}`)
   }
   return `${site()}/versions/${version.id}/`

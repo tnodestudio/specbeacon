@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -107,4 +108,33 @@ test('set_spec_source records several specs in one call, and says which ones it 
   const one = await call('set_spec_source', { path: 'screens/C.md', prd: 'docs/p.md', sections: ['Errors'] })
   assert.deepEqual([one.error, one.text], [false, 'design/screens/C.md: source docs/p.md, version 1.0, sections Errors.'])
   assert.match((await call('set_spec_source', { path: 'screens/C.md' })).text, /Give prd/)
+})
+
+// what an agent may do: end a team's approvals only by a person's hand, so the tool's options are written out here
+test('publish stops with the reason when the code does not run, and offers an agent no way past it', async () => {
+  const own = join(ws, 'own', 'design')
+  mkdirSync(dirname(own))
+  execFileSync(process.execPath, [join(ROOT, 'bin', 'design-studio.mjs'), 'init', 'Own'], { cwd: dirname(own), stdio: 'ignore' })
+  writeFileSync(join(own, 'studio.json'), JSON.stringify({ title: 'Own', prefix: 'own', publish: 'p1' }))
+  const frames = join(own, 'screens', 'frames.tsx')
+  writeFileSync(frames, `export const title = document.title\n${readFileSync(frames, 'utf8')}`)
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dirname(own) })
+  git('init', '-q', '-b', 'main')
+  git('add', '.')
+  git('commit', '-q', '-m', 'design')
+  const asked = []
+  answer = (req, res) => (asked.push(req.url), res.writeHead(500).end())
+  const site = `http://127.0.0.1:${studio.address().port}`
+  const agent = new Client({ name: 'test', version: '1' })
+  await agent.connect(new StdioClientTransport({ command: process.execPath, args: [join(ROOT, 'scripts', 'studio-mcp.mjs')], env: { ...process.env, STUDIO_PROJECT_DIR: own, STUDIO_SITE: site, STUDIO_TOKEN: 't' }, stderr: 'ignore' }))
+  try {
+    const { inputSchema } = (await agent.listTools()).tools.find((t) => t.name === 'publish')
+    assert.deepEqual(Object.keys(inputSchema.properties), ['note'])
+    const r = await agent.callTool({ name: 'publish', arguments: {} })
+    assert.equal(r.isError, true)
+    assert.match(r.content[0].text, /nothing was uploaded\..*: screens\/frames\.tsx: document is not defined\n.*every approval of main, for good\..*\nA person who .* in a terminal: {2}specbeacon publish --end-approvals$/)
+    assert.deepEqual(asked, [])
+  } finally {
+    await agent.close()
+  }
 })

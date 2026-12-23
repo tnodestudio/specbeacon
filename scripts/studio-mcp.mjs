@@ -718,7 +718,7 @@ if (!REMOTE)
     'publish',
     {
       description:
-        'Build the design and publish it to the team at the hosted studio (specbeacon publish). Only when the user asks. Returns the address of the version. The first time the user runs specbeacon publish in a terminal, to sign in and choose the project.',
+        'Build the design and publish it to the team at the hosted studio (specbeacon publish). Only when the user asks. Returns the address of the version. The first time the user runs specbeacon publish in a terminal, to sign in and choose the project. It stops when the design\'s code could not be run, because such a version ends every approval of the branch: correct the error it names. Publishing anyway is for a person, in a terminal.',
       inputSchema: { note: z.string().optional().describe('One line on what changed, in plain words for people who do not read code. Default: the subject of the commit.') },
     },
     async ({ note }) =>

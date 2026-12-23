@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
@@ -63,4 +64,22 @@ test('a publish goes on without pictures, and says why', async () => {
   await addShots(dist)
   assert.match(said[1], /^Publishing without small pictures/)
   assert.ok(!existsSync(join(dist, 'spec/shots')))
+})
+
+test('an index that cannot be written whole after the pictures stays as the build wrote it', { skip }, async (t) => {
+  site([{ file: 'a', id: 'tall' }])
+  const good = readFileSync(join(dist, 'spec/index.json'), 'utf8')
+  // a disk that is full halfway through the index
+  const write = fs.writeFileSync
+  t.after(() => ((fs.writeFileSync = write), syncBuiltinESMExports()))
+  fs.writeFileSync = (to, data) => {
+    if (!String(to).includes('index.json')) return write(to, data)
+    write(to, data.slice(0, 20))
+    throw new Error('ENOSPC: no space left on device, write')
+  }
+  syncBuiltinESMExports()
+  await addShots(dist)
+  assert.deepEqual(said, ['Publishing without small pictures of the frames: ENOSPC: no space left on device, write'])
+  assert.equal(readFileSync(join(dist, 'spec/index.json'), 'utf8'), good)
+  assert.deepEqual(readdirSync(join(dist, 'spec')), ['index.json'])
 })

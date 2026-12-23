@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 import { frameHashes } from '../scripts/frame-hash.mjs'
 import { loadProjectFrames } from '../scripts/load-frames.mjs'
 import { MODULES } from '../scripts/project.mjs'
-import { writeSpecIndex } from '../scripts/spec-index.mjs'
+import { invalidateFrames, writeSpecIndex } from '../scripts/spec-index.mjs'
 
 let dir
 const write = (name, text) => {
@@ -32,8 +32,24 @@ beforeEach(() => {
   write('style.css', '.card { padding: 4px; }\n.badge { border-radius: var(--t-radius); }\n')
   write('generated/tokens.css', ':root { --t-ink: #111111; --t-radius: var(--t-base); --t-base: 4px; --t-unused: red; }\n')
   write('assets/logo.png', 'first picture')
+  write('studio.json', '{ "title": "T" }\n')
+  write('generated/tokens.index.json', '[]\n')
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+/** What a build writes of the design: its index, and its report for `specbeacon publish`. */
+const built = async () => {
+  const before = process.env.STUDIO_PROJECT_DIR
+  process.env.STUDIO_PROJECT_DIR = dir
+  invalidateFrames()
+  try {
+    await writeSpecIndex(join(dir, 'dist'), { project: 'design', report: join(dir, 'report.json') })
+    return ['dist/spec/index.json', 'report.json'].map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')))
+  } finally {
+    if (before === undefined) delete process.env.STUDIO_PROJECT_DIR
+    else process.env.STUDIO_PROJECT_DIR = before
+  }
+}
 
 /** keys whose hash differs after `change` */
 const changedBy = async (change) => {
@@ -173,23 +189,13 @@ test('frames whose render differs from run to run, or that share an id in one fi
 })
 
 test("the build's index carries both hashes or neither, and loading the frames still works", async () => {
-  write('studio.json', '{ "title": "T" }\n')
-  write('generated/tokens.index.json', '[]\n')
   const loaded = await loadProjectFrames(dir)
   assert.deepEqual(loaded.frames.map((f) => f.id), ['card', 'badge', 'logo', 'broken'])
-  const before = process.env.STUDIO_PROJECT_DIR
-  process.env.STUDIO_PROJECT_DIR = dir
-  try {
-    const dist = join(dir, 'dist')
-    await writeSpecIndex(dist, { project: 'design' })
-    const index = JSON.parse(readFileSync(join(dist, 'spec', 'index.json'), 'utf8'))
-    const hashes = await frameHashes(dir)
-    const own = (f) => Object.fromEntries(['hash', 'markup'].filter((k) => k in f).map((k) => [k, f[k]]))
-    assert.deepEqual(Object.fromEntries(index.frames.map((f) => [f.id, own(f)])), { card: hashes.get('app/card'), badge: hashes.get('app/badge'), logo: hashes.get('app/logo'), broken: {} })
-  } finally {
-    if (before === undefined) delete process.env.STUDIO_PROJECT_DIR
-    else process.env.STUDIO_PROJECT_DIR = before
-  }
+  const [index, report] = await built()
+  const hashes = await frameHashes(dir)
+  const own = (f) => Object.fromEntries(['hash', 'markup'].filter((k) => k in f).map((k) => [k, f[k]]))
+  assert.deepEqual(report, {}) // one frame that does not render is a normal case
+  assert.deepEqual(Object.fromEntries(index.frames.map((f) => [f.id, own(f)])), { card: hashes.get('app/card'), badge: hashes.get('app/badge'), logo: hashes.get('app/logo'), broken: {} })
 })
 
 test('every form of import.meta.glob counts: code files, as and query urls, raw text, lazy loaders, negations', async () => {
@@ -224,22 +230,11 @@ test("a file's glob leaves the file itself out, as Vite does", async () => {
   assert.deepEqual(h.get('app/keys'), h.get('app/expected'))
 })
 
-test('a glob or new URL that cannot be followed stops the hashing, and the index then has none', async () => {
-  write('studio.json', '{ "title": "T" }\n')
-  write('generated/tokens.index.json', '[]\n')
+test('a glob or new URL that cannot be followed stops the hashing', async () => {
   frames("const dirName = 'assets'\nconst all = import.meta.glob(`./${dirName}/*`)", ['f', '<p>{Object.keys(all).length}</p>'])
   await assert.rejects(frameHashes(dir), /frames\.tsx: import\.meta\.glob\(.*cannot be followed/)
   frames("const n = 'logo'", ['f', '<img src={new URL(`./assets/${n}.png`, import.meta.url).href} />'])
   await assert.rejects(frameHashes(dir), /frames\.tsx: new URL\(.*names its file at run time/)
-  const before = process.env.STUDIO_PROJECT_DIR
-  process.env.STUDIO_PROJECT_DIR = dir
-  try {
-    const index = await writeSpecIndex(join(dir, 'dist'), { project: 'design' })
-    assert.deepEqual(index.frames.map((f) => [f.id, f.hash]), [['f', undefined]])
-  } finally {
-    if (before === undefined) delete process.env.STUDIO_PROJECT_DIR
-    else process.env.STUDIO_PROJECT_DIR = before
-  }
 })
 
 test('a remote @import counts as written, and one that names no file stops the hashing', async () => {
@@ -276,8 +271,6 @@ test('escaped class names, @layer order, the studio around the canvas, bare fram
 })
 
 test('mentions of a glob or new URL in comments or strings change nothing, nor does a URL that names no file', async () => {
-  write('studio.json', '{ "title": "T" }\n')
-  write('generated/tokens.index.json', '[]\n')
   frames(
     "// we avoid import.meta.glob(pattern) here\n/** and new URL(path, import.meta.url) */\nconst folder = new URL('.', import.meta.url).href\nconst self = new URL(import.meta.url).href",
     ['text', '<p title="import.meta.glob(x)">Don\'t {folder.length > 0 && self.length > 0 ? "ok" : ""}</p>'],
@@ -423,20 +416,27 @@ test("packages come from the studio's install first, as on the canvas: a workspa
   assert.deepEqual(h.get('app/hooks'), h.get('app/plain'))
 })
 
-test('the reason hashing stopped is in the build warning', async (t) => {
-  write('studio.json', '{ "title": "T" }\n')
-  write('generated/tokens.index.json', '[]\n')
-  frames("const n = 'logo'", ['f', '<img src={new URL(`./assets/${n}.png`, import.meta.url).href} />'])
+test('the build tells publish when no frame has a hash, whether the code failed, and in which file', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {})
-  const before = process.env.STUDIO_PROJECT_DIR
-  process.env.STUDIO_PROJECT_DIR = dir
-  try {
-    await writeSpecIndex(join(dir, 'dist'), { project: 'design' })
-  } finally {
-    if (before === undefined) delete process.env.STUDIO_PROJECT_DIR
-    else process.env.STUDIO_PROJECT_DIR = before
+  const fine = ['f', '<p>f</p>']
+  // [frames.tsx, whether the code failed, why, the frames in the index]
+  for (const [imports, list, failed, why, ids] of [
+    ["import './gone'", [fine], true, /^frames\.tsx:1: Could not resolve "\.\/gone"/, []],
+    ['const t = document.title', [fine], true, /^frames\.tsx: document is not defined$/, []],
+    ["throw new Error('')", [fine], true, /^frames\.tsx: an error without a message$/, []],
+    ["import './style.css'", [fine], true, /^style\.css: @import "\.\/gone\.css" names no file$/, ['f']],
+    ['', [['a', '<p>{document.title}</p>'], ['b', '<i>{Math.random()}</i>']], true, /^no frame renders in Node; app\/a: frames\.tsx: document is not defined$/, ['a', 'b']],
+    ["const n = 'logo'", [['f', '<img src={new URL(`./assets/${n}.png`, import.meta.url).href} />']], false, /^frames\.tsx: new URL\(`\.\/assets\/\$\{n\}\.png`.*names its file at run time/, ['f']],
+    ['', [['a', '<i>{Math.random()}</i>']], undefined, /^undefined$/, ['a']],
+    ["import './style.css'", [], undefined, /^undefined$/, []],
+  ]) {
+    write('style.css', "@import './gone.css';\n")
+    frames(imports, ...list)
+    const [index, report] = await built()
+    assert.deepEqual([report.failed, index.frames.map((f) => [f.id, f.hash])], [failed, ids.map((id) => [id, undefined])], imports)
+    assert.match(String(report.why), why)
   }
-  assert.match(warn.mock.calls.map((c) => c.arguments.join(' ')).join('\n'), /frames could not be hashed in Node \(frames\.tsx: new URL\(`\.\/assets\/\$\{n\}\.png`.*names its file at run time/)
+  assert.match(warn.mock.calls.map((c) => c.arguments.join(' ')).join('\n'), /frames could not be hashed in Node \(frames\.tsx: new URL\(/)
 })
 
 test('after three frames run out of time, the others get a tenth of it', async () => {

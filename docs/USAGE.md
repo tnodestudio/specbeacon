@@ -245,9 +245,15 @@ Beyond that page:
 
 - `--note "New checkout screens"` sends one line on what changed with the version. Without it, the first line of the
   commit message is sent. A commit that is already published keeps its note.
+- It stops, before it uploads anything, when the design's code could not be run, or none of its frames renders in Node:
+  the hosted studio could not tell which frames are unchanged, and would end every approval of the branch for good. The message names the file and the error.
+  `--end-approvals` publishes anyway and ends them; do not keep it in a CI job. A draft ends no approvals, so it goes on.
+- Frames that do not render in Node, or differ each time (a clock, random data), are named and published. Each new
+  version ends their approvals, so they have to be approved again. A path built at run time (`new URL`, a glob) does this
+  to every frame.
 - `--project <id>` overrides the project in `design/studio.json`.
 - An agent is asked nothing and creates no project: run `specbeacon publish` once yourself. After that it can use the MCP
-  tool `publish`, which does the same.
+  tool `publish`, which does the same, without `--end-approvals`.
 - Only changes in `design/` make a version a draft. Changes elsewhere in the workspace (PRDs, notes) are not in the build.
 - When CI checks out a commit instead of a branch, the branch comes from GitHub's or GitLab's environment; elsewhere pass
   `--branch <name>`.

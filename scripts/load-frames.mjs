@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, sep } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { MODULES, ROOT } from './project.mjs'
 
@@ -146,11 +146,35 @@ function withBrowserGlobals(fn) {
     location: { origin: 'http://localhost', pathname: '/', hash: '', search: '', href: 'http://localhost/' },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
   }
-  const added = Object.keys(shims).filter((k) => !(k in globalThis))
-  for (const k of added) globalThis[k] = shims[k]
+  // Node from 25 has a localStorage of its own, which is undefined unless Node is started with a file for it
+  const own = Object.keys(shims).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)])
+  for (const [k] of own) Object.defineProperty(globalThis, k, { value: shims[k], configurable: true, writable: true })
   return fn().finally(() => {
-    for (const k of added) delete globalThis[k]
+    for (const [k, was] of own) was ? Object.defineProperty(globalThis, k, was) : delete globalThis[k]
   })
+}
+
+/**
+ * The design file whose code threw: the first call in `stack` that is in one. `text` is the bundle run as `tmp`, in
+ * which esbuild names each module in a comment above it.
+ */
+function thrownIn(stack, text, tmp, dir) {
+  const lines = text.split('\n')
+  const real = realpathSync(dir)
+  for (const m of String(stack).matchAll(new RegExp(`${basename(tmp)}:(\\d+):`, 'g'))) {
+    const named = lines.slice(0, m[1]).findLast((l) => /^\s*\/\/ \S.*\.[cm]?[jt]sx?$/.test(l))
+    const file = named && resolve(named.trim().slice(3))
+    if (file?.startsWith(real + sep) && !file.includes(`${sep}node_modules${sep}`)) return relative(real, file).split(sep).join('/')
+  }
+}
+
+/** Why running a project failed, on one line: the file of the design it is in, when known, and the error. */
+export function whyFailed(e, dir) {
+  // esbuild's message is "Build failed with 1 error:" and the errors after it: the first says it (its file is a real
+  // path relative to the working folder; for an error of a plugin it is a file of the studio)
+  const first = e?.errors?.[0]
+  const file = first ? !first.pluginName && first.location && `${relative(realpathSync(dir), resolve(first.location.file)).split(sep).join('/')}:${first.location.line}` : e?.file
+  return `${file ? `${file}: ` : ''}${(first?.text ?? String(e?.message ?? e)).split('\n')[0] || 'an error without a message'}`
 }
 
 // one project runs at a time: the browser globals are shared, and the first run to finish would take them from the others
@@ -163,6 +187,7 @@ export const loadProjectFrames = (dir) => runProject(dir, ENTRY, { origins: true
  * Bundles `entry` (TSX that imports '@project/project') with the project and returns what its default export
  * resolves to. `opts` takes viteShims' hooks, and `metafile(meta)` receives esbuild's metafile (the import graph);
  * `origins` gives the entry the 'studio:held' registry of the modules and top-level variables holding each frame.
+ * An error that the design's code threw gets the `file` it is in; so does each of the errors `thrown(result)` lists.
  */
 export async function runProject(dir, entry, opts) {
   // one registry per run: runs at the same time keep their own
@@ -187,11 +212,20 @@ export async function runProject(dir, entry, opts) {
   })
   opts?.metafile?.(out.metafile)
   const tmp = join(tmpdir(), `design-studio-frames-${process.pid}-${randomUUID()}.mjs`)
-  writeFileSync(tmp, out.outputFiles[0].text)
+  const { text } = out.outputFiles[0]
+  const locate = (e) => {
+    if (e instanceof Error && Object.isExtensible(e)) e.file = thrownIn(e.stack, text, tmp, dir)
+  }
+  writeFileSync(tmp, text)
   try {
     const run = turn.then(() => withBrowserGlobals(async () => (await import(pathToFileURL(tmp).href)).default()))
     turn = run.catch(() => {})
-    return await run
+    const result = await run
+    opts?.thrown?.(result).forEach(locate)
+    return result
+  } catch (e) {
+    locate(e)
+    throw e
   } finally {
     if (key) delete globalThis[key]
     rmSync(tmp, { force: true })
