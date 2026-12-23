@@ -61,8 +61,14 @@ export function sectionsOf(frames, fileId) {
   return [...out.values()]
 }
 
-/** What a reader takes from a frame's notes: the first line that is not empty and no heading, trimmed, at most 240 characters. */
-export const firstLine = (notes) => notes.split('\n').find((l) => l.trim() && !l.startsWith('#'))?.trim().slice(0, 240) ?? ''
+/**
+ * What a reader takes from a frame's notes: the first line that is not empty and no heading, trimmed, at most 240
+ * characters. Giving it its own result gives the same result (the index is written with it and read with it).
+ */
+export const firstLine = (notes) => {
+  const line = notes.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('#'))
+  return line?.slice(0, 240).trimEnd() ?? ''
+}
 
 /**
  * Markdown for a section: its name, link, the sections inside it and its frames (title, id, link to the frame and to

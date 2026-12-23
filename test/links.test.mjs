@@ -23,6 +23,7 @@ let dir
 let dist
 let files
 let pages
+let list
 before(async () => {
   ws = mkdtempSync(join(tmpdir(), 'ds-links-'))
   dir = join(ws, 'design')
@@ -42,7 +43,7 @@ function Launch() {
 }
 
 export const frames = [
-  { id: 'launch', title: 'Launch', page: 'App', section: 'Launch (beta)', notes: '# Launch\\n\\nOpens /f/app/home after a second.\\nAnd a second line.', render: () => <Launch /> },
+  { id: 'launch', title: 'Launch', page: 'App', section: 'Launch (beta)', notes: '  # Launch\\n\\nOpens /f/app/home after a second.\\nAnd a second line.', render: () => <Launch /> },
   { id: 'home', title: 'Home', page: 'App', render: () => <div>Home</div> },
   // an id computed at run time: the scanner cannot read it, so this frame gets the short spec
   { id: later, title: 'Later', page: 'More', section: 'Soon: /s/x', render: () => <div>Later</div> },
@@ -58,7 +59,7 @@ export const frames = [
     // what the build writes: the index, the section pages, and each frame's spec (vite.config.ts)
     const index = await writeSpecIndex(dist, { project: 'design' })
     writeSectionPages(dist, index, '<html><head><title>x</title></head><body></body></html>', injectSpec)
-    const list = await frameList('design', '')
+    list = await frameList('design', '')
     for (const f of list.frames) {
       const s = await frameSpecFor('design', f.file, f.id, '', undefined, list)
       mkdirSync(join(dist, 'f', f.file), { recursive: true })
@@ -139,14 +140,7 @@ test('the studio copy of absoluteLinks (src/studio/sections.ts) is the same code
 test('the written index keeps the first line of each frame\u2019s notes; the frame list and the frame spec keep them whole', async () => {
   const index = JSON.parse(readFileSync(join(dist, 'spec', 'index.json'), 'utf8'))
   assert.deepEqual(index.notes, { launch: 'Opens /f/app/home after a second.' })
-  const prev = process.env.STUDIO_PROJECT_DIR
-  process.env.STUDIO_PROJECT_DIR = dir
-  try {
-    assert.match((await frameList('design', '')).notes.launch, /^# Launch\n\nOpens .*\nAnd a second line\.$/)
-  } finally {
-    if (prev === undefined) delete process.env.STUDIO_PROJECT_DIR
-    else process.env.STUDIO_PROJECT_DIR = prev
-  }
+  assert.match(list.notes.launch, /^  # Launch\n\nOpens .*\nAnd a second line\.$/)
   assert.match(files.find(([f]) => f === 'f/app/launch.md')[1], /And a second line\./)
   assert.match(sectionSpec(index, 'app', 'app'), /^  Opens \/f\/app\/home after a second\.$/m)
 })
