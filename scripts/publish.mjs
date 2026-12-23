@@ -3,8 +3,8 @@
 // A version carries the branch and commit it was built from. A build with uncommitted changes in design/ is marked as a
 // draft; the rest of the workspace (PRDs, notes) is not in the build, so its changes do not count.
 // The hosted studio keeps the approval of a frame while each new version of the branch has that frame with the same hash
-// (scripts/frame-hash.mjs), and cannot tell a design whose code could not be run from one that lost its frames. So
-// such a version is not sent, unless --end-approvals says so. A draft ends no approvals.
+// (scripts/frame-hash.mjs), and cannot tell a design whose frames could not be read or hashed from one that lost or
+// changed them all. So such a version is not sent, unless --end-approvals says so. A draft ends no approvals.
 // It also carries a note, one line on what changed for people who do not read commits: --note, or the commit's subject.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
@@ -50,11 +50,11 @@ export async function preparePublish(dir, args = [], { ask, open } = {}) {
 }
 
 /** The line about the frames that have no hash; '' when each has one. */
-function unhashed(frames, why) {
+function unhashed(frames) {
   const names = frames.filter((f) => !f.hash).map((f) => `${f.file}/${f.id}`)
   if (!names.length) return ''
   const more = names.length - NAMED
-  return `No hash for ${names.length} of ${frames.length} frames (${names.slice(0, NAMED).join(', ')}${more > 0 ? ` and ${more} more` : ''}), so nothing tells whether they changed: each new version that is not a draft ends their approvals, so they have to be approved again.${why ? ` The reason: ${why}` : ''}`
+  return `No hash for ${names.length} of ${frames.length} frames (${names.slice(0, NAMED).join(', ')}${more > 0 ? ` and ${more} more` : ''}), so nothing tells whether they changed: each new version that is not a draft ends their approvals, so they have to be approved again.`
 }
 
 /**
@@ -69,11 +69,11 @@ export async function publish({ dir, project, branch, note, endApprovals, before
   const { frames = [] } = JSON.parse(readFileSync(join(dist, 'spec/index.json'), 'utf8'))
   // a list scanned from the source can still have frames with a hash, whose approvals hold
   const ends = `${frames.some((f) => f.hash) ? 'approvals' : 'every approval'} of ${branch}`
-  const lost = `The design's code could not be run, so this version cannot say which frames are unchanged: ${report.why}`
-  if (report.failed && !dirty && !endApprovals)
-    throw new Error(`nothing was uploaded. ${lost}\nPublishing it would end ${ends}, for good. Correct the error, then publish again.\nA person who wants to end those approvals can publish it anyway, in a terminal:  specbeacon publish --end-approvals`)
-  if (report.failed && dirty) console.log(`${lost}\nIt is published because it is a draft, and a draft ends no approvals. Without uncommitted changes, publish stops here.`)
-  const line = report.failed ? '' : unhashed(frames, report.why)
+  const lost = `cannot say which frames are unchanged: ${report.why}`
+  if (report.why && !dirty && !endApprovals)
+    throw new Error(`nothing was uploaded. This version ${lost}\nPublishing it would end ${ends}, for good. Correct that, then publish again.\nA person who wants to end those approvals can publish it anyway, in a terminal:  specbeacon publish --end-approvals`)
+  if (report.why && dirty) console.log(`This version ${lost}\nIt is published because it is a draft, and a draft ends no approvals. Without uncommitted changes, publish stops here.`)
+  const line = report.why ? '' : unhashed(frames)
   if (line) console.log(line)
   await shots?.(dist)
   const files = readdirSync(dist, { recursive: true, withFileTypes: true })
@@ -98,7 +98,7 @@ export async function publish({ dir, project, branch, note, endApprovals, before
     }
     await Promise.all(Array.from({ length: AT_ONCE }, upload))
     version = await call('POST', `/versions/${version.id}/complete`, undefined, pause)
-    if (report.failed && !dirty) console.log(`This version ended ${ends}. ${lost}`)
+    if (report.why && !dirty) console.log(`This version ended ${ends}, because it ${lost}`)
     if (dirty) console.log(`Marked as a draft: ${changes.length ? `these changes are not committed:\n${listed(changes)}` : 'a commit was made during the build.'}`)
   }
   return `${site()}/versions/${version.id}/`

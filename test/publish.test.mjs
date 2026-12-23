@@ -189,22 +189,22 @@ test('publish stops before it uploads what would end every approval, unless told
   process.env.STUDIO_TOKEN = 't'
   answer = service
   const { dir, dist } = workspace()
-  const broken = { failed: true, why: 'frames.tsx: x is not defined' }
+  const broken = { why: 'frames.tsx: x is not defined' }
   const one = (id, hash) => ({ file: 'app', id, hash })
   const none = Array.from({ length: 7 }, (_, i) => one(`${i}`))
   const again = 'each new version that is not a draft ends their approvals, so they have to be approved again.'
-  const STOPS = /^nothing was uploaded\. The design's code could not be run, .*: frames\.tsx: x is not defined\nPublishing it would end every approval of main, for good\..*\n.*specbeacon publish --end-approvals$/
+  const STOPS = /^nothing was uploaded\. This version cannot say which frames are unchanged: frames\.tsx: x is not defined\nPublishing it would end every approval of main, for good\..*\n.*specbeacon publish --end-approvals$/
   // [frames of the index, the build's report, options, what stops it, what it says before the upload and after]
   for (const [frames, report, args, stops, before, after] of [
     [[], broken, [], STOPS],
     [none, broken, [], STOPS],
-    [none, broken, ['--end-approvals'], null, [], [/^This version ended every approval of main\. .*: frames\.tsx: x is not defined$/]],
+    [none, broken, ['--end-approvals'], null, [], [/^This version ended every approval of main, because it cannot say which frames are unchanged: frames\.tsx: x is not defined$/]],
     [[one('a', 'h'), one('b')], {}, [], null, [`No hash for 1 of 2 frames (app/b), so nothing tells whether they changed: ${again}`], []],
-    [none, { failed: false, why: 'a path' }, [], null, [`No hash for 7 of 7 frames (app/0, app/1, app/2, app/3, app/4 and 2 more), so nothing tells whether they changed: ${again} The reason: a path`], []],
+    [[...none, one('a', 'h')], {}, [], null, [`No hash for 7 of 8 frames (app/0, app/1, app/2, app/3, app/4 and 2 more), so nothing tells whether they changed: ${again}`], []],
     [[one('a', 'h')], {}, ['--end-approvals'], null, [], []],
     [[], {}, [], null, [], []],
     // a draft ends no approvals: this row is the last, as its file stays
-    [none, broken, [], null, [/^The design's code could not be run, .*\nIt is published because it is a draft, and a draft ends no approvals\./], [/^Marked as a draft/]],
+    [none, broken, [], null, [/^This version cannot say .*\nIt is published because it is a draft, and a draft ends no approvals\./], [/^Marked as a draft/]],
   ]) {
     writeFileSync(join(dist, 'spec/index.json'), JSON.stringify({ frames }))
     if (after?.length && !args.length) writeFileSync(join(dir, 'new.ts'), '')

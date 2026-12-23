@@ -96,10 +96,10 @@ const squash = (s) => s.replace(/\s+/g, ' ').trim()
 
 /**
  * Map of `<file>/<id>` to the frame's { hash, markup } (16 hex digits each). Throws when the project cannot run in Node, or uses an
- * import Node cannot follow (a computed glob or new URL: `unfollowed` tells that error). `timeout`: ms a frame's render
- * may take. `failed` is called with each frame whose render threw or did not finish, and why.
+ * import Node cannot follow (a computed glob or new URL). `timeout`: ms a frame's render may take. `missed` is called
+ * with each frame that gets no hash, and why.
  */
-export async function frameHashes(dir, { timeout = 10000, failed } = {}) {
+export async function frameHashes(dir, { timeout = 10000, missed } = {}) {
   if (!(Number.isFinite(timeout) && timeout > 0)) throw new TypeError(`frame hashes: timeout must be a positive number of ms, not ${timeout}`)
   // esbuild gives real paths, so the folder must be one too (the macOS temp folder is reached through a symlink)
   dir = realpathSync(dir)
@@ -134,8 +134,10 @@ export async function frameHashes(dir, { timeout = 10000, failed } = {}) {
   const out = new Map()
   for (const f of frames) {
     const key = `${f.file}/${f.id}`
-    if (f.failed) failed?.(key, f.late ? 'it did not finish in time' : whyFailed(f.error, dir))
-    if (f.markup === undefined || seen.get(key) > 1) continue
+    if (f.markup === undefined || seen.get(key) > 1) {
+      missed?.(f, f.late ? 'does not finish rendering in time' : f.failed ? `does not render in Node: ${whyFailed(f.error, dir)}` : seen.get(key) > 1 ? 'has the id of another frame in its file' : 'is drawn differently each time')
+      continue
+    }
     const has = namesIn(f.markup, f.bare)
     const rules = blocks.flatMap((b) => {
       const on = b.kind === 'rule' ? b.selectors.filter((s) => mayApply(s.need, has)) : []
@@ -160,11 +162,6 @@ export async function frameHashes(dir, { timeout = 10000, failed } = {}) {
   }
   return out
 }
-
-/** The error for a file that the code names at run time: nothing failed, but what the frames show cannot be known. */
-const cannotFollow = (message) => Object.assign(new Error(message), { unfollowed: true })
-/** Whether `frameHashes` threw because of such names alone (esbuild wraps what a source file's rewriting threw). */
-export const unfollowed = (e) => !!e?.errors?.length && e.errors.every((x) => x.detail?.unfollowed)
 
 /** A file's name in the hash: from the project folder, or from node_modules (wherever that is installed). */
 function fileKey(p, dir) {
@@ -233,7 +230,7 @@ function rewriteSource(text, file, dir, asset) {
     // a string (backticks without ${ } too) names a remote file, the folder ('.') or nothing in the project; only a
     // computed path is unknown
     if (args.includes('import.meta.url') && !/^\s*(?:import\.meta\.url|(?:(['"])[^'"]*\1|`(?:[^`$]|\$(?!\{))*`)\s*,\s*import\.meta\.url)\s*$/.test(args))
-      throw cannotFollow(`${where}: new URL(${squash(args).slice(0, 80)}) names its file at run time, so the frames using it cannot be hashed`)
+      throw new Error(`${where}: new URL(${squash(args).slice(0, 80)}) names its file at run time, so the frames using it cannot be hashed`)
   }
   out = replaceGlobs(out, file, asset, where)
   return replaceInCode(out, /import\.meta\.url/g, () => JSON.stringify(`file:///@project/${where}`))
@@ -257,7 +254,7 @@ function replaceGlobs(text, file, asset, where) {
     const args = callArgs(text, m.index + m[0].length)
     const end = m.index + m[0].length + args.length + 1
     const value = globValue(args, file, asset, imports)
-    if (value === null) throw cannotFollow(`${where}: import.meta.glob(${squash(args).slice(0, 80)}) cannot be followed outside Vite (relative string patterns can), so the frames using it cannot be hashed`)
+    if (value === null) throw new Error(`${where}: import.meta.glob(${squash(args).slice(0, 80)}) cannot be followed outside Vite (relative string patterns can), so the frames using it cannot be hashed`)
     out += text.slice(at, m.index) + value
     at = end
   }

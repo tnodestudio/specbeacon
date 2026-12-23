@@ -52,8 +52,9 @@ const usage = `specbeacon <command>, or sb <command> for short
                    terminal, it signs in and lets you pick or create the project (kept as "publish" in
                    design/studio.json; --project <id> to override; in CI, a project token in STUDIO_TOKEN).
                    --note "<what changed>" describes the version for the team (default: the commit's subject).
-                   It stops when the design's code could not be run, because such a version ends every approval of the
-                   branch; --end-approvals publishes it anyway
+                   It stops when the design's code could not be run, or none of its frames can be told apart from a
+                   changed one, because such a version ends every approval of the branch; --end-approvals publishes
+                   it anyway
   browse           open this design's project at the hosted studio
   browse dev       open the studio on this computer, and run it if it is not running (--port N)
   status           who is signed in to the hosted studio, and the approvals and comments of this branch's newest version

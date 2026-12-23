@@ -9,10 +9,10 @@
 //   /spec/assets.json, /spec/assets/<name>   the asset files: images, fonts, audio (scripts/assets.mjs)
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assetNames, writeAssets } from './assets.mjs'
-import { frameHashes, unfollowed } from './frame-hash.mjs'
+import { frameHashes } from './frame-hash.mjs'
 import { createSpecs, fileIdFor, tokenFiles } from './frame-spec.mjs'
 import { sectionSpec, TOKEN_FILES } from './index-text.mjs'
 import { loadProjectFrames, whyFailed } from './load-frames.mjs'
@@ -222,7 +222,7 @@ export function indexWarning(bytes, frames) {
  * Writes the index next to a built site (dist/spec/...), with relative links and each frame's hashes, and returns it
  * as written: `notes` holds only the first line of each frame's notes (firstLine), the local tools keep the whole.
  * Warns from 80 % of the hosted studio's limits. `report` names a file for `specbeacon publish`, which gets { why } when
- * something kept the design's frames from being read or hashed, and `failed: true` when that was the design's code.
+ * the list of frames could not be read, or when the design has frames and none of them has a hash.
  */
 export async function writeSpecIndex(dist, { project, report }) {
   const dir = projectDir(project)
@@ -230,19 +230,22 @@ export async function writeSpecIndex(dist, { project, report }) {
   mkdirSync(join(out, 'tokens'), { recursive: true })
   const list = await frameList(project)
   const index = await buildIndex({ project, list })
-  let trouble = {}
-  let broken // the first frame that does not render, and why
-  const hashes = await frameHashes(dir, { failed: (frame, why) => (broken ??= `${frame}: ${why}`) }).catch((e) => {
-    const why = whyFailed(e, dir)
+  let why // no frame has a hash
+  const hashes = await frameHashes(dir, {
+    missed: ({ file, id }, reason) => {
+      // origins go by the id alone, which another studio file can have too
+      const from = list.frames.every((f) => f.id !== id || f.file === file) && list.origins[id]?.path
+      why ??= `none of the frames has a hash; the first, ${file}/${id}${from ? ` in ${relative(dir, from).split(sep).join('/')}` : ''}, ${reason}`
+    },
+  }).catch((e) => {
+    why = whyFailed(e, dir)
     console.warn(`spec index: frames could not be hashed in Node (${why}); the index has no frame hashes`)
-    trouble = { failed: !unfollowed(e), why }
     return new Map()
   })
-  if (!hashes.size && broken) trouble = { failed: true, why: `no frame renders in Node; ${broken}` }
-  if (!index.frames.length) trouble = {}
+  if (hashes.size || !index.frames.length) why = undefined
   // a list scanned from the source can be empty or lack frames, so this counts without any
-  if (list.failed) trouble = { failed: true, why: list.failed }
-  if (report) writeFileSync(report, JSON.stringify(trouble))
+  if (list.failed) why = `the design's code could not be run: ${list.failed}`
+  if (report) writeFileSync(report, JSON.stringify({ why }))
   for (const f of index.frames) {
     Object.assign(f, hashes.get(`${f.file}/${f.id}`))
   }

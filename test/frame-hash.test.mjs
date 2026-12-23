@@ -416,24 +416,26 @@ test("packages come from the studio's install first, as on the canvas: a workspa
   assert.deepEqual(h.get('app/hooks'), h.get('app/plain'))
 })
 
-test('the build tells publish when no frame has a hash, whether the code failed, and in which file', async (t) => {
+test('the build tells publish when no frame has a hash, why, and in which file', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {})
   const fine = ['f', '<p>f</p>']
-  // [frames.tsx, whether the code failed, why, the frames in the index]
-  for (const [imports, list, failed, why, ids] of [
-    ["import './gone'", [fine], true, /^frames\.tsx:1: Could not resolve "\.\/gone"/, []],
-    ['const t = document.title', [fine], true, /^frames\.tsx: document is not defined$/, []],
-    ["throw new Error('')", [fine], true, /^frames\.tsx: an error without a message$/, []],
-    ["import './style.css'", [fine], true, /^style\.css: @import "\.\/gone\.css" names no file$/, ['f']],
-    ['', [['a', '<p>{document.title}</p>'], ['b', '<i>{Math.random()}</i>']], true, /^no frame renders in Node; app\/a: frames\.tsx: document is not defined$/, ['a', 'b']],
-    ["const n = 'logo'", [['f', '<img src={new URL(`./assets/${n}.png`, import.meta.url).href} />']], false, /^frames\.tsx: new URL\(`\.\/assets\/\$\{n\}\.png`.*names its file at run time/, ['f']],
-    ['', [['a', '<i>{Math.random()}</i>']], undefined, /^undefined$/, ['a']],
-    ["import './style.css'", [], undefined, /^undefined$/, []],
+  const first = String.raw`^none of the frames has a hash; the first, app\/a in frames\.tsx, `
+  // [frames.tsx, why, the frames in the index]
+  for (const [imports, list, why, ids] of [
+    ["import './gone'", [fine], /^the design's code could not be run: frames\.tsx:1: Could not resolve "\.\/gone"/, []],
+    ['const t = document.title', [fine], /^the design's code could not be run: frames\.tsx: document is not defined$/, []],
+    ["throw new Error('')", [fine], /^the design's code could not be run: frames\.tsx: an error without a message$/, []],
+    ["import './style.css'", [fine], /^style\.css: @import "\.\/gone\.css" names no file$/, ['f']],
+    ['', [['a', '<p>{document.title}</p>'], ['b', '<i>{Math.random()}</i>']], new RegExp(`${first}does not render in Node: frames\\.tsx: document is not defined$`), ['a', 'b']],
+    ["const n = 'logo'", [['f', '<img src={new URL(`./assets/${n}.png`, import.meta.url).href} />']], /^frames\.tsx: new URL\(`\.\/assets\/\$\{n\}\.png`.*names its file at run time/, ['f']],
+    ['', [['a', '<i>{Math.random()}</i>']], new RegExp(`${first}is drawn differently each time$`), ['a']],
+    ['', [['a', '<p>1</p>'], ['a', '<p>2</p>']], new RegExp(`${first}has the id of another frame in its file$`), ['a', 'a']],
+    ["import './style.css'", [], /^undefined$/, []],
   ]) {
     write('style.css', "@import './gone.css';\n")
     frames(imports, ...list)
     const [index, report] = await built()
-    assert.deepEqual([report.failed, index.frames.map((f) => [f.id, f.hash])], [failed, ids.map((id) => [id, undefined])], imports)
+    assert.deepEqual(index.frames.map((f) => [f.id, f.hash]), ids.map((id) => [id, undefined]), imports)
     assert.match(String(report.why), why)
   }
   assert.match(warn.mock.calls.map((c) => c.arguments.join(' ')).join('\n'), /frames could not be hashed in Node \(frames\.tsx: new URL\(/)
