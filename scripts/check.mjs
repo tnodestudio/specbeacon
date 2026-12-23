@@ -78,16 +78,20 @@ const groupBy = (list, of) => list.reduce((groups, x) => groups.set(of(x), [...(
 function checkLooks(frames, match) {
   // spaces around a look, or nothing but spaces, tell a reader nothing
   const said = (s) => `${s ?? ''}`.trim()
-  const screens = [...groupBy(frames.filter((f) => said(f.screen)), (f) => f.screen)].filter(([, list]) => list.some((f) => match([f.screen, f.look, f.file, f.id, f.title, f.page, f.section].join(' '))))
+  const screens = [...groupBy(frames.filter((f) => said(f.screen)), (f) => said(f.screen))].filter(([, list]) => list.some((f) => match([f.screen, f.look, f.file, f.id, f.title, f.page, f.section].join(' '))))
   const names = (list) => list.map((f) => `${f.file}/${f.id}`).join(', ')
-  const problems = screens.flatMap(([screen, list]) =>
-    [...groupBy(list, (f) => said(f.look))].flatMap(([look, same]) => {
+  const problems = screens.flatMap(([screen, list]) => [
+    // the hosted studio takes the name as written: spaces around it make a screen of its own
+    ...(new Set(list.map((f) => f.screen)).size > 1
+      ? [`${screen}: the name is written differently: ${[...groupBy(list, (f) => f.screen)].map(([written, same]) => `'${written}' on ${names(same)}`).join('; ')}: write it the same, without spaces around it, in each frame of this screen`]
+      : []),
+    ...[...groupBy(list, (f) => said(f.look))].flatMap(([look, same]) => {
       if (list.length < 2 || (look && same.length < 2)) return []
       return look
         ? `${screen}: the same look '${look}' on ${names(same)}: write in each what the others are not, such as look: '${look}, dark'`
         : `${screen}: no look on ${names(same)}: write how it differs from the other frames of this screen, such as look: 'Phone, dark'`
     }),
-  )
+  ])
   return { about: plural(screens.length, 'screen'), problems, notes: [] }
 }
 
