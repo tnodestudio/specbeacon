@@ -4,6 +4,10 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.43.0 (2026-12-24)
+- Hints and help name the command by the name it was called with (sb or specbeacon)
+- Sb has a bin entry of its own, and lines meant for an agent say specbeacon
+
 ## 0.42.1 (2026-12-23)
 - Let the page ring an open comment's pin without moving the view
 
