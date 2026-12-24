@@ -12,8 +12,23 @@ const skip = browser ? false : 'no browser on this machine'
 // what a built site has to answer: one page that draws the frame it is asked for
 const STUDIO = `<!doctype html><link rel="stylesheet" href="/a/s.css"><div id="at"></div><script>
   const file = location.pathname.split('/')[2]
-  const draw = { a: { 'one two': '<div class="big">', tall: '<div style="width:100px;height:5000px">', long: '<div style="width:100px;height:1200px">', broken: '<div data-frame-error="no">' }, b: { one: '<div class="big">' } }[file]
-  window.__studio = draw && { frames: () => Object.keys(draw), renderOnly: (id) => (at.innerHTML = '<div data-frame-body data-frame-id="' + id + '">' + draw[id] + '</div></div>') }
+  const draw = { c: {}, a: { 'one two': '<div class="big">', tall: '<div style="width:100px;height:5000px">', long: '<div style="width:100px;height:1200px">', broken: '<div data-frame-error="no">' }, b: { one: '<div class="big">' } }[file]
+  Object.assign(draw ?? {}, file === 'c' && {
+    scrolled: '<div style="width:100px;height:100px;overflow:hidden"><div style="height:100px;background:red"></div><div style="height:100px;background:blue"></div></div>',
+    blue: '<div style="width:100px;height:100px;background:blue">',
+    late: '<div style="width:100px;height:100px">',
+    restless: '<div style="width:100px;height:100px">',
+  })
+  // what a frame does for itself once it is drawn
+  const then = {
+    scrolled: (el) => (el.scrollTop = 100),
+    late: (el) => setTimeout(() => (el.style.height = '200px'), 300),
+    restless: (el) => setInterval(() => (el.title = performance.now()), 5),
+  }
+  window.__studio = (draw || file === 'c') && { frames: () => Object.keys(draw), renderOnly: (id) => {
+    at.innerHTML = '<div data-frame-body data-frame-id="' + id + '">' + draw[id] + '</div></div>'
+    then[id]?.(at.firstChild.firstChild)
+  } }
 </script>`
 let dist, log, said
 const site = (frames) => {
@@ -54,6 +69,13 @@ test('takes each frame whole up to the limit, marks a cut one in the index, and 
   const marked = JSON.parse(readFileSync(join(dist, 'spec/index.json'), 'utf8')).frames.filter((f) => f.shotCut).map((f) => f.id)
   assert.deepEqual(marked, ['tall'])
   assert.ok(!existsSync(join(dist, shotPath('a', 'broken'))) && !existsSync(join(dist, 'spec/shots/old')))
+})
+
+test('takes a frame scrolled as it is, once it has set itself up, and one that never settles all the same', { skip }, async () => {
+  site(['scrolled', 'blue', 'late', 'restless'].map((id) => ({ file: 'c', id })))
+  assert.deepEqual(await takeShots(dist), { taken: 4, frames: 4 })
+  assert.deepEqual(readFileSync(join(dist, shotPath('c', 'scrolled'))), readFileSync(join(dist, shotPath('c', 'blue'))))
+  assert.deepEqual(sizeOf(shotPath('c', 'late')), [100, 200])
 })
 
 test('a publish goes on without pictures, and says why', async () => {
