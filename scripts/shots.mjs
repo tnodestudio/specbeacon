@@ -1,7 +1,8 @@
 // Small pictures of the design's frames, which `specbeacon publish` puts in the built site for the hosted studio's lists:
 // spec/shots/<file>/<frame>.webp, each name encoded as in an address. They show the whole frame, down to TALLEST times
 // its width; below that the foot is cut, and the frame's entry in spec/index.json gets `shotCut: true` (the index is
-// written before the pictures, so this step adds it). A picture is an extra: a frame that cannot be drawn gets none, and without a browser there are none, but the publish goes on.
+// written before the pictures, so this step adds it). A frame is taken once it has settled (drawFrame says what that is),
+// with each of its parts scrolled as it then is. A picture is an extra: a frame that cannot be drawn gets none, and without a browser there are none, but the publish goes on.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { launchBrowser } from './browser.mjs'
@@ -10,6 +11,8 @@ const WIDTH = 240 // three times the width they are shown at
 const TALLEST = 12 // times the frame's width; our longest frame is 7.7. At WIDTH it stays far below WebP's 16,383 px
 const AT_ONCE = 4
 const PER_PAGE = 20
+const SETTLE = 2000 // the longest a frame is waited for; one that never settles is taken as it then is
+const SHORT = 1000 // a frame's timers up to this long are waited for: it sets itself up with them
 const MAX_FILES = 5000 // the hosted studio takes no more in one version
 const HOST = 'http://design.invalid' // nothing answers there: every request is answered from the built site
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', json: 'application/json', md: 'text/markdown', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif' }
@@ -29,16 +32,62 @@ function fileFor(dist, pathname) {
   return { body: readFileSync(path), contentType: TYPES[path.split('.').pop().toLowerCase()] ?? 'application/octet-stream' }
 }
 
-/** In the studio: draws one frame alone, and gives its markup and the styles, or null if it cannot be drawn. */
-async function drawFrame(id) {
-  // the studio's page is behind the one with the copy, and Chrome may give a page that is not in front one frame a second
-  const next = () => new Promise((r) => (requestAnimationFrame(() => r()), setTimeout(r, 50)))
+/** In every page, before its code: keeps count of the short timers that have yet to run, in window.__timers. */
+function countTimers(short) {
+  const { setTimeout: set, clearTimeout: clear } = window
+  const waiting = (window.__timers = new Set())
+  window.setTimeout = (run, ms, ...args) => {
+    if (typeof run !== 'function' || ms > short) return set(run, ms, ...args)
+    const id = set(() => (waiting.delete(id), run.apply(window, args)), ms)
+    waiting.add(id)
+    return id
+  }
+  window.clearTimeout = window.clearInterval = (id) => (waiting.delete(id), clear(id))
+}
+
+/**
+ * In the studio: draws one frame alone, waits until it has settled, and gives its markup and the styles, or null if it
+ * cannot be drawn. Settled: fonts and pictures are in, no short timer or animation that ends is under way, and nothing
+ * in the frame has changed or scrolled for three drawn frames.
+ */
+async function drawFrame([id, within]) {
+  // A drawn frame: only then do the observers of a page run. The timer is for a page that gets none, and is cleared, so
+  // that it is not waited for.
+  const next = () => new Promise((r) => {
+    const timer = setTimeout(r, 1100)
+    requestAnimationFrame(() => (clearTimeout(timer), r()))
+  })
+  const soon = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 5000))])
+  // a frame measures itself as it is drawn, so the fonts have to be there before it is
+  await soon(Promise.all([...document.fonts].map((f) => f.load().catch(() => {}))))
   window.__studio.renderOnly(id)
   const find = () => document.querySelector(`[data-frame-body][data-frame-id="${CSS.escape(id)}"]`)
   for (let i = 0; i < 300 && !find(); i++) await next()
-  for (let i = 0; i < 3; i++) await next()
   const el = find()
-  if (!el || el.querySelector('[data-frame-error]')) return null
+  if (!el) return null
+  let quiet = 0
+  const stir = () => (quiet = 0)
+  const watch = new MutationObserver(stir)
+  watch.observe(el, { subtree: true, childList: true, attributes: true, characterData: true })
+  el.addEventListener('scroll', stir, true)
+  const busy = () =>
+    window.__timers.size > 0 ||
+    document.fonts.status !== 'loaded' ||
+    [...el.querySelectorAll('img')].some((i) => !i.complete && i.loading !== 'lazy') ||
+    el.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity)
+  for (const end = performance.now() + within; quiet < 3 && performance.now() < end; ) {
+    quiet++
+    await next()
+    if (busy()) stir()
+  }
+  watch.disconnect()
+  el.removeEventListener('scroll', stir, true)
+  if (el.querySelector('[data-frame-error]')) return null
+  // markup does not say how far its parts are scrolled
+  const scrolled = [el, ...el.querySelectorAll('*')].filter((e) => e.scrollTop || e.scrollLeft)
+  for (const e of scrolled) e.setAttribute('data-shot-scroll', `${e.scrollTop} ${e.scrollLeft}`)
+  const html = el.outerHTML
+  for (const e of scrolled) e.removeAttribute('data-shot-scroll')
   // url(...) in a rule is relative to its sheet, and the copy has none
   const css = [...document.styleSheets].map((sheet) => {
     try {
@@ -47,7 +96,7 @@ async function drawFrame(id) {
       return ''
     }
   })
-  return { html: el.outerHTML, css: css.join('\n') }
+  return { html, css: css.join('\n') }
 }
 
 /** In a blank page: shows a copy of the frame as it is once nothing moves, and gives its size. */
@@ -65,6 +114,10 @@ async function showCopy({ html, css }) {
       a.cancel() // it has no end
     }
   }
+  for (const e of document.querySelectorAll('[data-shot-scroll]')) {
+    const [top, left] = e.dataset.shotScroll.split(' ').map(Number)
+    e.scrollTo({ top, left, behavior: 'instant' })
+  }
   const { x, y, width, height } = document.querySelector('[data-frame-body]').firstElementChild.getBoundingClientRect()
   return { x, y, width, height }
 }
@@ -78,24 +131,35 @@ export async function takeShots(dist, { within = 180_000 } = {}) {
   let taken = 0
   const cut = new Set() // frames whose picture ends above their foot
   try {
-    const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' })
-    await ctx.route(`${HOST}/**`, (r) => {
-      const { pathname } = new URL(r.request().url())
-      return r.fulfill(pathname === '/__blank' ? { contentType: 'text/html', body: '<!doctype html><title></title>' } : fileFor(dist, pathname))
-    })
+    // a window of its own for each page: of the pages in one window, all but the front one get one frame a second, and
+    // a frame measures itself as frames are drawn
+    const open = async () => {
+      const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' })
+      await ctx.addInitScript(countTimers, SHORT)
+      await ctx.route(`${HOST}/**`, (r) => {
+        const { pathname } = new URL(r.request().url())
+        return r.fulfill(pathname === '/__blank' ? { contentType: 'text/html', body: '<!doctype html><title></title>' } : fileFor(dist, pathname))
+      })
+      return ctx.newPage()
+    }
     const jobs = [...new Set(index.frames.map((f) => f.file))].flatMap((file) => {
       const frames = index.frames.filter((f) => f.file === file)
       return Array.from({ length: Math.ceil(frames.length / PER_PAGE) }, (_, i) => [file, frames.slice(i * PER_PAGE, (i + 1) * PER_PAGE)])
     })
     const take = async ([file, frames]) => {
-      const [studio, copy] = await Promise.all([ctx.newPage(), ctx.newPage()])
+      const [studio, copy] = await Promise.all([open(), open()])
       await Promise.all([studio.goto(`${HOST}/s/${encodeURIComponent(file)}`), copy.goto(`${HOST}/__blank`)])
       await studio.waitForFunction(() => window.__studio?.frames().length > 0, null, { timeout: 30_000 })
-      const cdp = await ctx.newCDPSession(copy)
+      const cdp = await copy.context().newCDPSession(copy)
+      const draw = (id) => studio.evaluate(drawFrame, [id, SETTLE])
+      // The canvas takes its zoom from the first frame it draws alone, and frames measure themselves through it. So that
+      // frame is drawn once beforehand, and every frame is then drawn anew at that one zoom.
+      await draw(frames[0].id).catch(() => {})
+      await studio.evaluate(() => window.__studio.renderOnly('\0'))
       for (const frame of frames) {
         const { id } = frame
         try {
-          const drawn = await studio.evaluate(drawFrame, id)
+          const drawn = await draw(id)
           const at = drawn && (await copy.evaluate(showCopy, drawn))
           if (!at?.width || !at.height) continue
           const height = Math.min(at.height, at.width * TALLEST)
@@ -110,7 +174,7 @@ export async function takeShots(dist, { within = 180_000 } = {}) {
           if (!browser.isConnected()) return
         }
       }
-      await Promise.all([studio.close(), copy.close()])
+      await Promise.all([studio.context().close(), copy.context().close()])
     }
     const work = async () => {
       // a file of the design that does not open leaves the pictures of the others
