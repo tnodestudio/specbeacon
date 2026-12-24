@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { assetList, readAsset, saveTarget, sha256, svgKey } from './assets.mjs'
 import { launchBrowser } from './browser.mjs'
 import { PARTS } from './check.mjs'
+import { CALLED_AS } from './cli-name.mjs'
 import { createSpecs } from './frame-spec.mjs'
 import { activeProject, projectDir, targetsInUseIn, workspaceRoot } from './project.mjs'
 import { builtDesign, Fail, fail, INLINE_IMAGE, INLINE_SVG, kb, parseTarget, px, registerReadTools, target, text, tool } from './read-tools.mjs'
@@ -29,6 +30,9 @@ import { buildIndex, componentRows, frameList, frameSpecFor, invalidateFrames, s
 import { driftReport, formatDrift, parseSource, setSpecSource } from './spec-source.mjs'
 import { readStack, stackLines } from './stack.mjs'
 import { checkProjectSpecs, checkSpecText, componentFiles, safeSpecPath, specRules, specTargetFor, specTexts, updateSpecFile } from './spec-tools.mjs'
+
+// an agent reads everything this server says and runs: it names the command `specbeacon`, whoever started the server (`sb` is also Storybook's)
+delete process.env[CALLED_AS]
 
 const STUDIO = join(dirname(fileURLToPath(import.meta.url)), '..')
 const REMOTE = process.env.STUDIO_REMOTE === '1'

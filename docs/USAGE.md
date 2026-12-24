@@ -15,20 +15,20 @@ Install the studio once:
 npm install -g @tnodestudio/specbeacon
 ```
 
-`sb` is the same command, shorter: `sb dev`, `sb publish`. If npm stops with `EEXIST` at `bin/sb`, another package already
+`sb` is short for `specbeacon`, and the docs use it: `sb dev`, `sb publish`. If npm stops with `EEXIST` at `bin/sb`, another package already
 installed a command of that name, such as Storybook's `sb`. Remove that one (`npm uninstall -g sb`) and install again.
 
 Then, in each PRD workspace:
 
 ```
-specbeacon init "Acme" --targets nextjs,react-native      # name required (asked for when missing)
-specbeacon dev                # http://localhost:5173
+sb init "Acme" --targets nextjs,react-native      # name required (asked for when missing)
+sb dev                # http://localhost:5173
 ```
 
 `init` creates `design/` with starter tokens (placeholder values: put the brand's in `design/tokens.json`, then
-`specbeacon tokens`), an example Welcome / Home screen with a flow and a prototype, adds the design rules to the
+`sb tokens`), an example Welcome / Home screen with a flow and a prototype, adds the design rules to the
 workspace's `AGENTS.md`, and registers the studio's MCP server for Claude Code, Kiro and opencode (restart the agent to load it;
-Claude Code asks once to approve it). In a folder without git it offers to create a repository and commit the files it made, because publishing needs a commit; without a terminal it prints the commands instead. Workspaces made before 0.8.0: run `specbeacon setup-mcp` once; made before 0.27.0: `specbeacon setup-mcp --force`. Leave `specbeacon dev` running while you or an agent work; the canvas reloads when files
+Claude Code asks once to approve it). In a folder without git it offers to create a repository and commit the files it made, because publishing needs a commit; without a terminal it prints the commands instead. Workspaces made before 0.8.0: run `sb setup-mcp` once; made before 0.27.0: `sb setup-mcp --force`. Leave `sb dev` running while you or an agent work; the canvas reloads when files
 change, `design/tokens.json` included (`dev` regenerates `design/generated/` on every save). A frame whose code throws shows the error in its place, and the rest of the studio keeps working; it is drawn again when its code changes. Other commands: `browse dev` (opens the studio on this computer, and runs it if it is not running), `typecheck`, `build`, `publish`, `browse` and `status` (section 6), `deploy`, `mcp`, `update`, `--version`.
 When asking an agent to start a project, give it the name: it asks when you do not.
 
@@ -44,15 +44,15 @@ The browser tab and the sidebar show the studio's icon. To show the project's lo
 "icon": "assets/logo.svg"
 ```
 
-A deployed studio shows it after the next `specbeacon deploy`. Remove the line to go back to the studio's icon.
+A deployed studio shows it after the next `sb deploy`. Remove the line to go back to the studio's icon.
 
 ### Developer stack
 
 `init` pins a stack per target in `design/studio.json` `"stack"`: the framework and the library for each job (navigation,
 animation, gestures, svg, fonts…), at the releases current that day. Spec writers name only these libraries; when a
 screen needs another (audio, sign-in), the agent asks you which one to use. Add it by name (`"audio": "expo-audio"`) and
-run `specbeacon stack --refresh` to give it a version. Run `specbeacon stack --refresh` whenever you want to move
-to newer releases: it shows each change and asks before writing (`--yes` without a terminal). `specbeacon stack`
+run `sb stack --refresh` to give it a version. Run `sb stack --refresh` whenever you want to move
+to newer releases: it shows each change and asks before writing (`--yes` without a terminal). `sb stack`
 prints the current stack.
 
 ### Targets per file
@@ -82,11 +82,11 @@ components: it uses the web token files and needs a "Hono" implementation note i
 
 Each file then gets only its own platforms: the inspector's copy tabs, the token columns in its specs, and the
 implementation notes `check_specs` asks for (a spec shared by several files needs the notes of all of them). Only the
-token files of targets in use are generated (`tokens.css` and `tokens.index.json` always); `specbeacon tokens`
+token files of targets in use are generated (`tokens.css` and `tokens.index.json` always); `sb tokens`
 removes the others. Concepts are not built by developers and do not count.
 
-To get new versions: `specbeacon update`. It prints what changed (`RELEASE.md`). Then, in each workspace, run
-`specbeacon update-rules`: it replaces the design-studio section of `AGENTS.md` (between `<!-- design-studio -->`
+To get new versions: `sb update`. It prints what changed (`RELEASE.md`). Then, in each workspace, run
+`sb update-rules`: it replaces the design-studio section of `AGENTS.md` (between `<!-- design-studio -->`
 and `<!-- /design-studio -->`) with this version's rules, keeps everything else in the file, and says what changed
 (`--dry-run` to preview). Restart the agent afterwards. You never need `init` again: it refuses a workspace that has
 `design/`, and everything else comes from the installed studio.
@@ -138,7 +138,7 @@ Replace the <…> parts. Give a copied frame link (right-click a frame > Copy li
 
 In a narrow window (a phone, a tablet held upright) the two side panels are folded, so the design has the window. **Files** at the top left opens the sidebar and folds again once you pick a screen. **Inspect** at the top right (**Flow** in the Prototype tab) opens the inspector over the lower half, and turns blue while a layer is selected. On a touch screen, drag to pan, pinch to zoom and tap to select.
 
-### Changes as they happen (`specbeacon dev`)
+### Changes as they happen (`sb dev`)
 
 While the dev server runs, the bar at the bottom left of the canvas lists every saved edit in `design/`: the file, and the frames it touched (a frame whose code, or the code it uses, changed: a shared component reaches every screen that uses it). Touched frames on the open page get a short ring. Click a frame in the list to go to it, also in another file. **Follow** moves the canvas to each edit's frames as they are saved; it waits while a layer is selected (Esc to deselect). When the dev server reloads the page (it does for some edits, such as a new image in `assets/`), the list stays and Follow goes on to the edits saved meanwhile. A `tokens.json` edit lists the tokens whose values changed. The deployed studio has no bar.
 
@@ -177,7 +177,7 @@ a function of the session also works, for choices that are off depending on earl
 
 1. On the canvas, right-click the frame and choose **Copy link** (or right-click a section for **Copy section link**, to ask about a whole page or group of screens).
 2. Paste the link into your agent (Kiro, Claude Code, Cursor and so on) with what you want.
-3. The agent follows the workspace's `AGENTS.md`: tokens and shared components only, the screen in `design/screens/`, the spec in the `.md` beside it, then `specbeacon typecheck`. Before it shows you a new or visibly changed screen, it reviews its own screenshots (the "Design review" of `AGENTS.md`) and fixes what is weak.
+3. The agent follows the workspace's `AGENTS.md`: tokens and shared components only, the screen in `design/screens/`, the spec in the `.md` beside it, then `sb typecheck`. Before it shows you a new or visibly changed screen, it reviews its own screenshots (the "Design review" of `AGENTS.md`) and fixes what is weak.
 4. Look at the result on the canvas, then click through it in the Prototype tab.
 5. Commit when it is right (you can ask the agent to commit).
 
@@ -189,10 +189,10 @@ The studio has an MCP server, so agents can see the design as well as edit its f
 frames and flows, read a frame's spec, take a screenshot of a frame, list components and tokens, fetch the token files,
 and run the checks of section 9. It runs in two modes:
 
-- **BA and designers:** `specbeacon mcp` in the workspace (with `specbeacon dev` running) reads `design/` and
+- **BA and designers:** `sb mcp` in the workspace (with `sb dev` running) reads `design/` and
   writes specs: `get_spec_target` (where a frame's spec is and what it lacks), `update_spec` (write one section),
   `set_spec_source` (record the PRD it was written from), `check_specs` (what is missing across the design).
-- **Developers:** `specbeacon mcp --url <deployed site>` with `STUDIO_PASSWORD` reads the deployed design (section 7).
+- **Developers:** `sb mcp --url <deployed site>` with `STUDIO_PASSWORD` reads the deployed design (section 7).
 
 Setup for Kiro, Claude Code, Claude Desktop, Cursor, VS Code, Codex and opencode: [`mcp-setup.md`](mcp-setup.md).
 
@@ -202,7 +202,7 @@ Setup for Kiro, Claude Code, Claude Desktop, Cursor, VS Code, Codex and opencode
 
 **The spec says how to build one screen.** It is written from the PRD, for the developer of that screen: its states, layout, API calls, acceptance criteria and notes per platform.
 
-When they differ, follow the PRD and correct the spec. A rule that is only in the spec belongs in the PRD first. `specbeacon drift` (below) lists the specs whose PRD changed after they were written.
+When they differ, follow the PRD and correct the spec. A rule that is only in the spec belongs in the PRD first. `sb drift` (below) lists the specs whose PRD changed after they were written.
 
 ### Writing specs (BA and design)
 
@@ -220,7 +220,7 @@ of the files that use it (no notes for platforms the file does not target).
 **After a PRD changes**
 > The PRD <path> changed. Run specbeacon drift for it, update the stale specs and their screens, then record the source again.
 
-`specbeacon drift` compares each spec's `## Source` (PRD path, sections, version and content hashes, written by
+`sb drift` compares each spec's `## Source` (PRD path, sections, version and content hashes, written by
 `set_spec_source`) with the PRD as it is now. A spec is stale when a section it was written from changed, was renamed or
 was removed; the report names those sections. Other changes of that PRD are a note: the spec stays current, but a new
 rule can belong on its screen, so read them once. Changes to the PRD's front matter, version history, `## Flows` and
@@ -228,7 +228,7 @@ rule can belong on its screen, so read them once. Changes to the PRD's front mat
 without sections is compared with the whole PRD.
 
 Sources recorded before 0.31 have no section hashes, so any edit of the PRD still makes those specs stale. Run
-`specbeacon drift --upgrade` once per workspace: it adds the hashes where the PRD has not changed since.
+`sb drift --upgrade` once per workspace: it adds the hashes where the PRD has not changed since.
 
 **Check before sharing**
 > Run check_specs and fill in what is missing, from the PRD only; list what the PRD does not answer as open points.
@@ -237,7 +237,7 @@ Sources recorded before 0.31 have no section hashes, so any edit of the PRD stil
 
 ### With your team, at the hosted studio
 
-`specbeacon publish` sends the design to https://studio.tnodes.com, where only your team can open it, comment on it and
+`sb publish` sends the design to https://studio.tnodes.com, where only your team can open it, comment on it and
 approve it. It only runs when you run it. With Chrome or Chromium on the machine it also takes a small picture of each
 frame, for the team's lists; without one it publishes without them. How it goes, versions and drafts, CI: https://studio.tnodes.com/docs/publish.
 
@@ -254,20 +254,20 @@ Beyond that page:
 - Beside frames that have a hash, those that do not render in Node, or differ each time (a clock, random data), are named
   and published. Each new version ends their approvals, so they have to be approved again.
 - `--project <id>` overrides the project in `design/studio.json`.
-- An agent is asked nothing and creates no project: run `specbeacon publish` once yourself. After that it can use the MCP
+- An agent is asked nothing and creates no project: run `sb publish` once yourself. After that it can use the MCP
   tool `publish`, which does the same, without `--end-approvals`.
 - Only changes in `design/` make a version a draft. Changes elsewhere in the workspace (PRDs, notes) are not in the build.
 - When CI checks out a commit instead of a branch, the branch comes from GitHub's or GitLab's environment; elsewhere pass
   `--branch <name>`.
 
-**Frames together.** `/together/?f=<file id>/<frame id>&f=…` (the built site, and `specbeacon dev`) draws the frames it names live, each
+**Frames together.** `/together/?f=<file id>/<frame id>&f=…` (the built site, and `sb dev`) draws the frames it names live, each
 under its `look`, beside each other in a wide window and one after the other in a narrow one. The address, the messages with the
 page around it and what counts as seen are in `src/studio/pins.ts`; `spec/index.json` has `"together": 1` in a build that has the page.
 
 ### On your own Cloudflare account
 
 ```
-specbeacon deploy
+sb deploy
 ```
 
 This publishes the studio to Cloudflare Pages, behind a password (HTTP Basic auth, any user name). It only runs when
@@ -302,7 +302,7 @@ STUDIO_PASSWORD --project-name <project>`): while it is set, anyone who knows it
 
 **Taking access back.** A changed secret reaches only new deployments, and every older deployment stays online at its
 own address (`https://<id>.<project>.pages.dev`) with the secrets it was deployed with. To remove someone (or change
-the shared password): put `STUDIO_USERS` again without them, run `specbeacon deploy` again, then delete the older
+the shared password): put `STUDIO_USERS` again without them, run `sb deploy` again, then delete the older
 deployments:
 
 ```
@@ -310,7 +310,7 @@ npx wrangler pages deployment list --project-name <project>
 npx wrangler pages deployment delete <id> --project-name <project>     # each one but the newest
 ```
 
-No Cloudflare account? `specbeacon build` writes the static site to `.design-studio/dist` for any static host, but
+No Cloudflare account? `sb build` writes the static site to `.design-studio/dist` for any static host, but
 the password gate only runs on Cloudflare Pages: elsewhere the site and its `/spec/` index are public.
 
 The deployed site also carries an index for developers' agents under `/spec/` (frames, flows, components, tokens and
@@ -390,11 +390,11 @@ one screen; a section link (right-click a section > Copy section link) at a page
 
 | Command | What it does |
 |---|---|
-| `specbeacon typecheck` | TypeScript check of the project. |
-| `specbeacon check` | The typecheck and the other five parts below, on the whole design. Needs Chrome or Chromium; `specbeacon dev` need not run. |
-| `specbeacon drift` | Specs whose PRD changed since they were written (section 5). |
+| `sb typecheck` | TypeScript check of the project. |
+| `sb check` | The typecheck and the other five parts below, on the whole design. Needs Chrome or Chromium; `sb dev` need not run. |
+| `sb drift` | Specs whose PRD changed since they were written (section 5). |
 
-`specbeacon check` clicks through the design and lists what is broken, with the file or screen to open:
+`sb check` clicks through the design and lists what is broken, with the file or screen to open:
 
 | Part | Broken means |
 |---|---|
@@ -415,7 +415,7 @@ steps: { fill: { 'Postal code': '520123' } } // label of the field: what the che
 
 ## 10. Rules worth keeping
 
-- Use tokens only, including motion. If a value has no token, add it to `design/tokens.json` and run `specbeacon tokens`.
+- Use tokens only, including motion. If a value has no token, add it to `design/tokens.json` and run `sb tokens`.
 - Shared screen parts live in components, not inside screens.
 - Every screen has a spec (`<Screen>.md`) beside it, with an Implementation section per target. Keep it current when behaviour changes: developers' agents build from it.
 - Fake data lives in `design/data/`, shared by the canvas, the prototypes and the tests.

@@ -5,11 +5,12 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT } from './project.mjs'
+import { cli } from './cli-name.mjs'
 
 const run = (cmd, args) => spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8' })
 const version = () => JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
 const fail = (msg) => {
-  console.error(`\nspecbeacon update: ${msg}\n`)
+  console.error(`\n${cli()} update: ${msg}\n`)
   process.exit(1)
 }
 const num = (v) => v.split('.').map(Number)
@@ -46,5 +47,5 @@ try {
 } catch {}
 const entries = log.split(/^(?=## \d)/m).filter((e) => /^## \d/.test(e) && newer(e.match(/^## (\d+\.\d+\.\d+)/)?.[1] ?? '0.0.0', before))
 console.log(entries.length ? entries.join('').trim() : 'No changelog entries for this range.')
-console.log('\nIn each workspace: specbeacon update-rules (the design rules in AGENTS.md for this version), then restart the agent.')
-if (entries.some((e) => /needs action/i.test(e))) console.log('\nSome entries say "Needs action": check the design/ folder of each workspace (specbeacon typecheck shows breakage).')
+console.log(`\nIn each workspace: ${cli()} update-rules (the design rules in AGENTS.md for this version), then restart the agent.`)
+if (entries.some((e) => /needs action/i.test(e))) console.log(`\nSome entries say "Needs action": check the design/ folder of each workspace (${cli()} typecheck shows breakage).`)

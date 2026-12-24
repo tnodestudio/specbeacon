@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { ask, yes } from './ask.mjs'
 import { ROOT, deployStateFile, deployTarget, outDir } from './project.mjs'
+import { cli } from './cli-name.mjs'
 
 const [step, ...args] = process.argv.slice(2)
 const i = args.indexOf('--project')
@@ -23,7 +24,7 @@ const tty = process.stdin.isTTY && process.stdout.isTTY
 const ci = !tty || !!process.env.CI
 
 const fail = (msg) => {
-  console.error(`\nspecbeacon deploy: ${msg}\n`)
+  console.error(`\n${cli()} deploy: ${msg}\n`)
   process.exit(1)
 }
 // wrangler, from the studio install (so it uploads the install's functions/: the password gate; that folder also keeps
@@ -85,7 +86,7 @@ async function preflight() {
     if (ci)
       fail(
         `not logged in to Cloudflare, and there is no browser to log in with.\n` +
-          `Set CLOUDFLARE_API_TOKEN (a token with "Cloudflare Pages: Edit"; https://dash.cloudflare.com/profile/api-tokens) and CLOUDFLARE_ACCOUNT_ID, then run specbeacon deploy again.`,
+          `Set CLOUDFLARE_API_TOKEN (a token with "Cloudflare Pages: Edit"; https://dash.cloudflare.com/profile/api-tokens) and CLOUDFLARE_ACCOUNT_ID, then run ${cli()} deploy again.`,
       )
     console.log('You are not logged in to Cloudflare. Opening the Cloudflare login in your browser...')
     if (wrangler(['login'], { inherit: true }).status !== 0 || !/logged in/i.test(out(wrangler(['whoami'])))) fail('Cloudflare login did not finish. Nothing was deployed.')
@@ -111,7 +112,7 @@ async function preflight() {
   if (!/\bSTUDIO_(PASSWORD|USERS)\b/.test(out(secrets))) {
     let pw = process.env.STUDIO_PASSWORD
     if (!pw) {
-      if (ci) fail(`"${project}" has no password yet. Set one (it is stored only on Cloudflare):  npx wrangler pages secret put STUDIO_PASSWORD --project-name ${project}  or run specbeacon deploy in a terminal, or with STUDIO_PASSWORD set.`)
+      if (ci) fail(`"${project}" has no password yet. Set one (it is stored only on Cloudflare):  npx wrangler pages secret put STUDIO_PASSWORD --project-name ${project}  or run ${cli()} deploy in a terminal, or with STUDIO_PASSWORD set.`)
       console.log(`"${project}" has no password yet. Everyone who opens the site (people and developers' agents) needs it; share it with them, not in the repo.`)
       pw = await askHidden('Password for the site: ')
       if (pw.length < 8) fail('use at least 8 characters. Nothing was deployed.')
@@ -127,7 +128,7 @@ async function preflight() {
 }
 
 function upload() {
-  if (!existsSync(dist)) fail(`nothing to deploy: ${dist} does not exist (run specbeacon build first).`)
+  if (!existsSync(dist)) fail(`nothing to deploy: ${dist} does not exist (run ${cli()} build first).`)
   const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : {}
   console.log(`Uploading ${dist} to Cloudflare Pages project "${project}"...`)
   const r = wrangler(['pages', 'deploy', dist, '--project-name', project, '--branch', 'main', '--commit-dirty=true'], { inherit: true })

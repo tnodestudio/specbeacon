@@ -11,7 +11,7 @@ import { preparePublish, publish } from '../scripts/publish.mjs'
 
 // the commands commit as whoever runs them, and CI has nobody
 const WHO = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }
-const ENV = ['STUDIO_SITE', 'STUDIO_TOKEN', 'XDG_CONFIG_HOME', 'GITHUB_HEAD_REF', 'GITHUB_REF_NAME', 'CI_COMMIT_REF_NAME', ...Object.keys(WHO)]
+const ENV = ['SPECBEACON_CALLED_AS', 'STUDIO_SITE', 'STUDIO_TOKEN', 'XDG_CONFIG_HOME', 'GITHUB_HEAD_REF', 'GITHUB_REF_NAME', 'CI_COMMIT_REF_NAME', ...Object.keys(WHO)]
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]))
 let ws, server, calls, answer, log, said
 
@@ -359,6 +359,14 @@ test('without a terminal an ended sign-in is not made again, and the error says 
   const { dir, dist } = workspace()
   await assert.rejects(publish(await preparePublish(dir), dist, { pause: 1 }), /answered 401: Sign in with specbeacon login/)
   assert.ok(!calls.some((c) => c.path === '/oauth/token'))
+})
+
+test('what the hosted studio answers names the command this one was called by, and only that', async () => {
+  process.env.SPECBEACON_CALLED_AS = 'sb'
+  answer = (call) => (call.token === 'Bearer old' ? [401, { error: 'Sign in with specbeacon login. Update specbeacon.' }, { 'www-authenticate': 'Bearer' }] : service(call))
+  signedInBefore(Date.now() + 3600_000)
+  const { dir, dist } = workspace()
+  await assert.rejects(publish(await preparePublish(dir), dist, { pause: 1 }), /answered 401: Sign in with sb login\. Update specbeacon\.$/)
 })
 
 test('it stops instead of asking when there is nothing to choose', async () => {

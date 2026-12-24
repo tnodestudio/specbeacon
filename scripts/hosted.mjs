@@ -8,6 +8,7 @@ import { call, login, openBrowser, site } from './account.mjs'
 import { yes } from './ask.mjs'
 import { branchOf, changesIn, commitOnly, git } from './git.mjs'
 import { projectSettings } from './project.mjs'
+import { cli } from './cli-name.mjs'
 
 const projectUrl = (id) => `${site()}/projects/${encodeURIComponent(id)}`
 
@@ -119,10 +120,10 @@ export async function status(dir) {
   })
   const lines = [`Signed in to ${site()} as ${s.person}.`]
   if (!dir) return [...lines, 'There is no design/ folder here.'].join('\n')
-  if (!id) return [...lines, 'This design has no project there yet:  specbeacon publish'].join('\n')
+  if (!id) return [...lines, `This design has no project there yet:  ${cli()} publish`].join('\n')
   lines.push(`Project ${s.project.name}, in ${s.project.team}: ${projectUrl(id)}`)
   const v = s.version
-  if (!v) return [...lines, `Nothing is published${branch ? ` from ${branch}` : ''} yet:  specbeacon publish`].join('\n')
+  if (!v) return [...lines, `Nothing is published${branch ? ` from ${branch}` : ''} yet:  ${cli()} publish`].join('\n')
   const here = git(dirname(dir), 'rev-parse', '--verify', 'HEAD')
   return [
     ...lines,

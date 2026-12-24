@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ask, inTerminal, yes } from './ask.mjs'
 import { stackLines } from './index-text.mjs'
+import { cli } from './cli-name.mjs'
 
 export { stackLines }
 
@@ -163,9 +164,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const stack = readStack(dir)
   if (!rest.includes('--refresh')) {
     const lines = stackLines(stack, Object.keys(stack))
-    console.log(lines.length ? lines.map((l) => `  ${l}`).join('\n') : '  No stack yet: run specbeacon stack --refresh to look up the current releases.')
+    console.log(lines.length ? lines.map((l) => `  ${l}`).join('\n') : `  No stack yet: run ${cli()} stack --refresh to look up the current releases.`)
     const none = used.filter((t) => !stack[t])
-    if (none.length) console.log(`\n  No stack for ${none.join(', ')} (in use): specbeacon stack --refresh adds it.`)
+    if (none.length) console.log(`\n  No stack for ${none.join(', ')} (in use): ${cli()} stack --refresh adds it.`)
     process.exit(0)
   }
   console.log('Looking up the current releases...')

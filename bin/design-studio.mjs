@@ -28,6 +28,10 @@ import { readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { ROOT, findWorkspaceProject, outDir, resolveDep } from '../scripts/project.mjs'
 import { writeWorkspaceTsconfig } from '../scripts/typecheck.mjs'
+import { CALLED_AS, cli } from '../scripts/cli-name.mjs'
+
+// the name this command was called by, for every hint printed here and by the scripts it starts (scripts/cli-name.mjs)
+process.env[CALLED_AS] = globalThis.specbeaconCalledAs ?? 'specbeacon'
 
 const [cmd, ...rest] = process.argv.slice(2)
 const script = (f) => join(ROOT, 'scripts', f)
@@ -35,7 +39,7 @@ const node = (file, args = [], env = {}) => {
   const r = spawnSync(process.execPath, [file, ...args], { stdio: 'inherit', cwd: ROOT, env: { ...process.env, ...env } })
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
-const usage = `specbeacon <command>, or sb <command> for short
+const usage = `${cli() === 'sb' ? 'sb <command>, short for specbeacon <command>' : 'specbeacon <command>, or sb <command> for short'}
 
   init [name]      create design/ in this workspace (asks for the name when none is given)
   dev [--port N]   run the studio
@@ -72,7 +76,7 @@ const usage = `specbeacon <command>, or sb <command> for short
   --version        the installed studio version`
 
 const stop = (e) => {
-  console.error(`\nspecbeacon ${cmd}: ${e.message}\n`)
+  console.error(`\n${cli()} ${cmd}: ${e.message}\n`)
   process.exit(1)
 }
 
@@ -92,11 +96,11 @@ if (cmd === 'update') {
 if (cmd === 'login' || cmd === 'logout') {
   const account = await import('../scripts/account.mjs')
   const said = await account[cmd]().catch(stop)
-  console.log(said ?? 'Publish with  specbeacon publish')
+  console.log(said ?? `Publish with  ${cli()} publish`)
   process.exit(0)
 }
 if (cmd === 'status' || (cmd === 'browse' && rest[0] !== 'dev')) {
-  if (cmd === 'browse' && rest.length) stop(new Error(`there is no "${rest.join(' ')}" to open. Use  specbeacon browse  or  specbeacon browse dev`))
+  if (cmd === 'browse' && rest.length) stop(new Error(`there is no "${rest.join(' ')}" to open. Use  ${cli()} browse  or  ${cli()} browse dev`))
   const hosted = await import('../scripts/hosted.mjs')
   const dir = findWorkspaceProject()
   if (cmd === 'browse') hosted.browse(dir)
@@ -111,14 +115,14 @@ if (cmd === 'init') {
 
 const known = ['dev', 'browse', 'build', 'tokens', 'typecheck', 'check', 'deploy', 'publish', 'mcp', 'setup-mcp', 'update-rules', 'stack', 'drift']
 if (!known.includes(cmd)) {
-  console.error(`specbeacon: unknown command "${cmd}".\n\n${usage}`)
+  console.error(`${cli()}: unknown command "${cmd}".\n\n${usage}`)
   process.exit(1)
 }
 if (cmd === 'mcp' && rest.includes('--url')) {
   // remote: a deployed studio; no design/ folder needed
   const url = rest[rest.indexOf('--url') + 1]
   if (!url || !/^https?:\/\//.test(url)) {
-    console.error('specbeacon mcp --url <https://your-design.pages.dev>: give the deployed studio\'s address.')
+    console.error(`${cli()} mcp --url <https://your-design.pages.dev>: give the deployed studio's address.`)
     process.exit(1)
   }
   node(script('studio-mcp.mjs'), [], { STUDIO_URL: url, STUDIO_REMOTE: '1' })
@@ -126,7 +130,7 @@ if (cmd === 'mcp' && rest.includes('--url')) {
 }
 const dir = findWorkspaceProject()
 if (!dir) {
-  console.error('specbeacon: no design/ folder in this directory or its parents. Run  specbeacon init  in the workspace first.')
+  console.error(`${cli()}: no design/ folder in this directory or its parents. Run  ${cli()} init  in the workspace first.`)
   process.exit(1)
 }
 const env = { STUDIO_PROJECT_DIR: dir }
