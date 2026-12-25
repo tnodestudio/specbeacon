@@ -4,6 +4,12 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.43.2 (2026-12-25)
+- A frame's page is no longer blank when its title, notes or code hold a dollar sign before a quote
+- The page that draws frames together is no longer blank in a build made on a Mac
+- Let the studio of the MCP test answer whoever asks its port first
+- Update-rules writes a design's title with a dollar sign as it is
+
 ## 0.43.1 (2026-12-24)
 - Publish's small pictures show each frame scrolled as it is, once it has settled
 
