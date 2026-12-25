@@ -28,7 +28,7 @@ for (const [says, other] of [['sb', 'specbeacon'], ['specbeacon', 'sb']])
   test(`called as ${says}: help, errors and hints say ${says}, what is for an agent says specbeacon`, () => {
     const ws = join(dir, `${says}-ws`)
     mkdirSync(join(ws, 'design'), { recursive: true })
-    writeFileSync(join(ws, 'design', 'studio.json'), '{}')
+    writeFileSync(join(ws, 'design', 'studio.json'), JSON.stringify({ title: "Kid$' Shop" }))
     // the name an outer run left in the environment does not count
     const run = (args, cwd = ws) => spawnSync(process.execPath, [join(ROOT, bin[says]), ...args], { cwd, encoding: 'utf8', timeout: 20_000, input: '', env: { ...clean, SPECBEACON_CALLED_AS: other } })
     assert.match(run(['help']).stdout, says === 'sb' ? /^sb <command>, short for specbeacon <command>\n/ : /^specbeacon <command>, or sb <command> for short\n/)
@@ -39,6 +39,7 @@ for (const [says, other] of [['sb', 'specbeacon'], ['specbeacon', 'sb']])
     const rules = run(['update-rules'])
     assert.equal(rules.status, 0, rules.stderr)
     const written = readFileSync(join(ws, 'AGENTS.md'), 'utf8')
+    assert.ok(written.includes("Kid$' Shop"))
     assert.match(written, /specbeacon (dev|init|publish)/)
     assert.doesNotMatch(written, /\bsb (dev|init|publish|check)\b/)
     // init without a terminal has no name to ask for and tells the agent what to run

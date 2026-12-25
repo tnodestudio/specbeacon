@@ -16,7 +16,7 @@ const OURS = /^(design \(design\/\)|commands \(run in this workspace\)|layout of
 export function workspaceRules(designDir) {
   const s = projectSettings(designDir)
   return readFileSync(join(ROOT, 'templates', 'workspace', 'AGENTS.md'), 'utf8')
-    .replaceAll('__TITLE__', s.title)
+    .replaceAll('__TITLE__', () => s.title)
     .replaceAll('__PREFIX__', s.prefix)
     .trimEnd()
 }
