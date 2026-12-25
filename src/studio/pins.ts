@@ -20,7 +20,8 @@ import type { FrameName } from './together'
 // The frames of one screen drawn together, for one verdict (TogetherPage.tsx). Its address, in the built site and in
 // `specbeacon dev`: /together/?f=<file id>/<frame id>&f=... (the ids encoded as in a URL; at most 30 frames, in this order;
 // a name the design does not have is left out, and with none left the page says so). `spec/index.json` has `"together": 1`
-// in builds that have the page: a host reads it before it uses the address. The same two ends, and nothing else leaves it:
+// in builds that have the page: a host reads it before it uses the address. The hosted studio also looks for the page's code,
+// `assets/Together*.js`, so the name of its module keeps that beginning. The same two ends, and nothing else leaves it:
 //   page to studio: { type: 'studio:marks', marks: { file, frame, mark: 'approved' | 'changes' | null, out: boolean }[] }
 //                   (`mark` shows beside the frame's name, as a shape and for a screen reader, not only in colour; `out` dims
 //                   the frame: the person left it out. Frames it does not name keep none; the list replaces the last one.)
