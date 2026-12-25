@@ -12,7 +12,7 @@ import { setSpecSource } from '../scripts/spec-source.mjs'
 
 // the MCP server on a small design project, with a stand-in for the studio it takes screenshots from
 let ws, dir, client, studio
-let answer
+let answer = (_, res) => res.writeHead(404).end() // hosted.test.mjs asks the ports just below its own, and one can be this studio's
 const write = (name, text) => {
   mkdirSync(dirname(join(dir, name)), { recursive: true })
   writeFileSync(join(dir, name), text)

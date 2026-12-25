@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
 import { test } from 'node:test'
 
 // together.ts is TypeScript; Node strips their types from 22.18 / 23.6 on. Older Node skips this test.
@@ -44,4 +45,12 @@ test('a frame is seen once half of it, or half of the window for a taller one, h
   assert.equal(isSeen(50, 100, 5000), true)
   assert.equal(isSeen(40, 3200, 80), true)
   for (const [v, f] of [[0, 0], [0, 100], [100, 0]]) assert.equal(isSeen(v, f, 800), false)
+})
+
+test('no two modules have names that differ only in case: on a Mac, an import of one can load the other', () => {
+  for (const root of ['src', 'templates']) {
+    const names = readdirSync(new URL(`../${root}/`, import.meta.url), { recursive: true }).flatMap((file) => /^(.*?)(?:\.d)?\.tsx?$/.exec(file)?.[1] ?? [])
+    assert.ok(names.length, root)
+    assert.deepEqual(names.filter((a) => names.some((b) => a !== b && a.toLowerCase() === b.toLowerCase())), [])
+  }
 })

@@ -106,6 +106,15 @@ test('a build carries no host: the index and every frame and section spec link r
   for (const [f, html] of pages) assert.doesNotMatch(html, /https?:\/\/[^\s"<]*\/[fs]\/|deployed\.example|origin\.example/, f)
 })
 
+test('a page holds its spec as it is written, and one root, whatever the title and the code have in them', () => {
+  const text = "'$' + price, $& $` $1 $$"
+  const page = injectSpec('<html><head><title>x</title></head><body class="a"><div id="root"></div></body></html>', { title: text, markdown: text }, '/f/app/price.md')
+  assert.equal(page.match(/<div id="root">/g).length, 1)
+  assert.ok(page.includes(`<title>${text} · Design Studio</title>`))
+  assert.ok(page.includes('<body class="a">\n'))
+  assert.ok(page.includes(`<pre>${text.replace('&', '&amp;')}</pre>`))
+})
+
 test('absoluteLinks gives every studio link the host, and leaves notes, code and hosted links alone', () => {
   for (const [f, md] of files) {
     const out = absoluteLinks(md, ORIGIN)

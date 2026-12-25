@@ -287,5 +287,6 @@ export function injectSpec(html, { title, markdown }, mdHref) {
   const safe = markdown.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const head = `<title>${title.replace(/</g, '&lt;')} · Design Studio</title>\n    <link rel="alternate" type="text/markdown" href="${mdHref}" />\n    <meta name="description" content="Frame spec for AI agents and developers: code, components, tokens, notes. Raw markdown: ${mdHref}" />`
   const body = `<article id="frame-spec" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:pre-wrap" aria-hidden="true"><p>Frame spec (markdown: <a href="${mdHref}">${mdHref}</a>)</p><pre>${safe}</pre></article>`
-  return html.replace(/<title>[^<]*<\/title>/, head).replace(/<body([^>]*)>/, `<body$1>\n    ${body}`)
+  // functions, because a replacement given as text reads "$'" and its like, which code such as '$' + price holds, as parts of the page
+  return html.replace(/<title>[^<]*<\/title>/, () => head).replace(/<body[^>]*>/, (open) => `${open}\n    ${body}`)
 }
