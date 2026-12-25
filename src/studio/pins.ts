@@ -17,7 +17,7 @@ import type { FrameName } from './together'
 //                   { type: 'studio:place', file, frame, x, y }, { type: 'studio:cancel' } (Escape while picking),
 //                   { type: 'studio:at', file, frame } (each time it is another one, and after each hello)
 //
-// The frames of one screen drawn together, for one verdict (Together.tsx). Its address, in the built site and in
+// The frames of one screen drawn together, for one verdict (TogetherPage.tsx). Its address, in the built site and in
 // `specbeacon dev`: /together/?f=<file id>/<frame id>&f=... (the ids encoded as in a URL; at most 30 frames, in this order;
 // a name the design does not have is left out, and with none left the page says so). `spec/index.json` has `"together": 1`
 // in builds that have the page: a host reads it before it uses the address. The same two ends, and nothing else leaves it:

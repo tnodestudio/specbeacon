@@ -1,4 +1,4 @@
-// The page that draws several frames together (/together/, Together.tsx): what is read from its address, how the frames
+// The page that draws several frames together (/together/, TogetherPage.tsx): what is read from its address, how the frames
 // are laid out, and what counts as seen. No imports: tests run this file as it is.
 
 /** A frame by the id of its studio file and its own id. The ids of files hold no "/". */

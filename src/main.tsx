@@ -15,5 +15,5 @@ import { ConceptApp } from './concept/ConceptApp'
 
 // /together/ draws some frames and nothing else (studio/together.ts); /concept/... opens concept pages on their own (real pages); everything else is the studio
 const root = createRoot(document.getElementById('root')!)
-if (location.pathname.replace(/\/+$/, '') === '/together') import('./studio/Together').then(({ Together }) => root.render(<Together />))
+if (location.pathname.replace(/\/+$/, '') === '/together') import('./studio/TogetherPage').then(({ TogetherPage }) => root.render(<TogetherPage />))
 else root.render(location.pathname.startsWith('/concept') ? <ConceptApp /> : <App />)

@@ -151,7 +151,7 @@ function LookView({ look, mark, scale, size, onSize, onSeen }: LookViewProps) {
 }
 
 /** The page /together/?f=<file>/<frame>&f=...: the frames its address names, and nothing else. */
-export function Together() {
+export function TogetherPage() {
   const names = useMemo(() => readAddress(location.search), [])
   const looks = useLooks(names)
   const host = useHostLooks()
