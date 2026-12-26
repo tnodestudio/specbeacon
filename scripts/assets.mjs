@@ -6,7 +6,7 @@
 // ones as data: URLs; the sha256 (or svgKey: Vite rewrites the quotes and spaces of an SVG it inlines) maps an image
 // rendered in a frame back to its file.
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 
@@ -171,15 +171,30 @@ export function saveFile(base, to, name, data) {
   const root = realPath(resolve(base))
   const asked = to.replace(/^~(?=[/\\])/, homedir())
   if (!isAbsolute(asked) && [parse(root).root, realPath(homedir())].includes(root)) throw new Error(`The agent was started in ${root}, not in a project: give save_to as an absolute path.`)
-  let path = realPath(resolve(root, asked))
+  // not resolve(), which takes a `..` after a link for the link's own folder
+  let path = realPath(isAbsolute(asked) ? asked : `${root}${sep}${asked}`)
   const isFolder = /[/\\]$/.test(to) || !!statSync(path, { throwIfNoEntry: false })?.isDirectory()
-  if (isFolder) path = realPath(join(path, name.split(/[/\\]/).pop()))
+  const own = name.split(/[/\\]/).pop()
+  if (isFolder) path = realPath(join(path, own))
   const rel = relative(root, path)
   if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new Error(`save_to must be a file inside ${root} (the folder the agent was started in), not ${path}.`)
-  if (kind(path) !== kind(name)) throw new Error(`${name} cannot be saved as ${path}: the file must end in ${kind(name)}, and a folder in /.`)
+  if (kind(path) !== kind(own)) throw new Error(`${name} cannot be saved as ${path}: the file must ${extname(own) ? 'end in' : 'be named'} ${kind(own)}, and a folder must end in /.`)
   const replaced = existsSync(path)
-  if (replaced && isFolder && !readFileSync(path).equals(data)) throw new Error(`${path} is there already, with other content. Give the whole path of the file in save_to, to replace it or to save under another name.`)
+  if (replaced && isFolder) {
+    if (!readFileSync(path).equals(data)) throw new Error(`${path} is there already, with other content. Give the whole path of the file in save_to, to replace it or to save under another name.`)
+    return { path, replaced }
+  }
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, data)
+  if (isFolder) writeFileSync(path, data, { flag: 'wx' }) // fails when another agent was quicker
+  else {
+    // the old file goes only when the new one is whole, and keeps its content where it has another name
+    const part = `${path}.${process.pid}.part`
+    try {
+      writeFileSync(part, data)
+      renameSync(part, path)
+    } finally {
+      rmSync(part, { force: true })
+    }
+  }
   return { path, replaced }
 }

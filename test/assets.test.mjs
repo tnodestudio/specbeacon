@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
@@ -152,6 +152,9 @@ test('saveFile stays inside the base folder, also through links', { skip: proces
   assert.equal(save('new/folder/'), join('new', 'folder', 'x.png'))
   assert.equal(save('.'), 'x.png')
   assert.equal(save('src/assets/', 'img\\..\\..\\y.png'), join('src', 'assets', 'y.png'))
+  mkdirSync(join(base, 'versions', 'v2'), { recursive: true })
+  symlinkSync(join(base, 'versions', 'v2'), join(base, 'current'))
+  assert.equal(save('current/../b.png'), join('versions', 'b.png')) // as the system reads it
   symlinkSync(base, join(other, 'app'))
   assert.equal(save(join(other, 'app', 'a.png')), 'a.png') // the same folder by another path
   writeFileSync(join(other, 'theirs.png'), 'old')
@@ -171,8 +174,12 @@ test('saveFile replaces only what the agent names, and only a file of the same k
   assert.equal(readFileSync(join(dir, 'a', 'logo.svg'), 'utf8'), '1')
   assert.equal(save('a/logo.svg', 'dark/logo.svg', '2'), true)
   assert.equal(save('a/photo.jpg', 'photo.JPEG', '3'), false)
+  linkSync(join(dir, 'a', 'photo.jpg'), join(dir, 'also.jpg'))
+  assert.equal(save('a/photo.jpg', 'photo.jpg', '4'), true)
+  assert.deepEqual([readFileSync(join(dir, 'also.jpg'), 'utf8'), readdirSync(join(dir, 'a')).sort()], ['3', ['logo.svg', 'photo.jpg']])
+  assert.equal(save('b/', 'brand\\LICENSE', '5'), false)
   for (const to of ['package.json', '.zshrc', '.git/hooks/pre-commit', 'src/icons']) assert.throws(() => save(to, 'logo.svg', '4'), /must end in \.svg/, to)
-  assert.throws(() => save('.zshrc', 'LICENSE', '4'), /cannot be saved/)
+  assert.throws(() => save('.zshrc', 'LICENSE', '4'), /must be named LICENSE/)
 })
 
 test('svgKey matches an SVG file with the text Vite inlines it as', () => {
