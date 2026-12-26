@@ -4,6 +4,10 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.43.3 (2026-12-26)
+- Run where the install cannot be written
+- Skip the dev server's sandbox test on Windows
+
 ## 0.43.2 (2026-12-25)
 - A frame's page is no longer blank when its title, notes or code hold a dollar sign before a quote
 - The page that draws frames together is no longer blank in a build made on a Mac
