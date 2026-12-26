@@ -5,7 +5,8 @@
 // the project is projects/$PROJECT (default: the first folder under projects/, which is git-ignored: a local project).
 //
 //   <project dir>/studio.json   { "title": "Acme", "prefix": "acme", "deploy": "<Cloudflare Pages project>", "icon": "assets/logo.svg" }
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
@@ -18,7 +19,27 @@ export const MODULES = dirname(dirname(require.resolve('react/package.json')))
 /** Path of a file inside a dependency, e.g. resolveDep('vite', 'bin/vite.js') (works for packages with an "exports" map). */
 export const resolveDep = (pkg, file) => join(dirname(require.resolve(`${pkg}/package.json`)), file)
 /** The workspace's private cache folder (vite's pre-bundle cache, the built site). */
-export const cacheDir = () => join(process.env.STUDIO_PROJECT_DIR ? dirname(resolve(process.env.STUDIO_PROJECT_DIR)) : ROOT, process.env.STUDIO_PROJECT_DIR ? '.design-studio' : 'node_modules/.vite')
+export const cacheDir = (dir = process.env.STUDIO_PROJECT_DIR) => (dir ? join(dirname(resolve(dir)), '.design-studio') : join(ROOT, 'node_modules/.vite'))
+/**
+ * The config to start Vite with: a file in the cache folder that hands on the studio's vite.config.ts. Vite writes a
+ * bundle of its config into the node_modules nearest to the file it is given, and an agent's sandbox lets nothing write
+ * in the install. Its loaders that write no file are no way out: `native` reads no TypeScript in node_modules, and after
+ * `runner` every import() of the scripts fails, so a build passes without its frames' hashes and flows.
+ * Each install has a file of its own, written once: a dev server restarts when its config is written. It comes into
+ * place whole, because two commands may start at the same moment.
+ */
+export function viteConfig(dir) {
+  const cache = cacheDir(dir)
+  const text = `export { default } from ${JSON.stringify(join(ROOT, 'vite.config.ts'))}\n`
+  const file = join(cache, `vite.config.${createHash('sha256').update(text).digest('hex').slice(0, 8)}.mjs`)
+  // without a node_modules here Vite takes one further up, which a sandbox may refuse too
+  mkdirSync(join(cache, 'node_modules'), { recursive: true })
+  if (!existsSync(file)) {
+    writeFileSync(`${file}.${process.pid}`, text)
+    renameSync(`${file}.${process.pid}`, file)
+  }
+  return file
+}
 const read = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {})
 
 /** Name of the local project used inside the studio repo: $PROJECT, else the first folder under projects/. */

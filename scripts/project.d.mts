@@ -12,7 +12,8 @@ export function projectSettings(dir?: string): { title: string; prefix: string; 
 export function projectIcon(dir?: string): { file: string; type: string; problem?: string }
 export const MODULES: string
 export function resolveDep(pkg: string, file: string): string
-export function cacheDir(): string
+export function cacheDir(dir?: string): string
+export function viteConfig(dir?: string): string
 export function deployStateFile(): string
 export function targetsInUse(projectTs: string, fallback: string[]): string[]
 export function targetsInUseIn(dir: string): string[]

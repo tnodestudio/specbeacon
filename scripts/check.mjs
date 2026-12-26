@@ -18,7 +18,7 @@ import { launchBrowser } from './browser.mjs'
 import { checkLinks } from './check-links.mjs'
 import { fixHeights } from './frame-heights.mjs'
 import { loadProjectFrames } from './load-frames.mjs'
-import { ROOT, cacheDir, projectDir, projectSettings, workspaceRoot } from './project.mjs'
+import { ROOT, cacheDir, projectDir, projectSettings, viteConfig, workspaceRoot } from './project.mjs'
 import { cli } from './cli-name.mjs'
 
 export const PARTS = ['types', 'flows', 'prototypes', 'heights', 'looks', 'links']
@@ -42,7 +42,7 @@ async function startStudio() {
   const errors = []
   const customLogger = { ...createLogger('silent'), error: (m) => void errors.push(m) }
   const port = await freePort()
-  const server = await createServer({ configFile: join(ROOT, 'vite.config.ts'), root: ROOT, customLogger, clearScreen: false, cacheDir: join(cacheDir(), 'check'), server: { port, strictPort: true, host: '127.0.0.1', watch: null, hmr: false } })
+  const server = await createServer({ configFile: viteConfig(), root: ROOT, customLogger, clearScreen: false, cacheDir: join(cacheDir(), 'check'), server: { port, strictPort: true, host: '127.0.0.1', watch: null, hmr: false } })
   await server.listen()
   return { url: `http://127.0.0.1:${port}`, errors, close: () => server.close() }
 }

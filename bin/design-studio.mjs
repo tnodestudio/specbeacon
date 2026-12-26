@@ -26,7 +26,7 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { ROOT, findWorkspaceProject, outDir, resolveDep } from '../scripts/project.mjs'
+import { ROOT, findWorkspaceProject, outDir, resolveDep, viteConfig } from '../scripts/project.mjs'
 import { writeWorkspaceTsconfig } from '../scripts/typecheck.mjs'
 import { CALLED_AS, cli } from '../scripts/cli-name.mjs'
 
@@ -138,7 +138,7 @@ const vite = resolveDep('vite', 'bin/vite.js')
 const build = (extra = {}) => {
   node(script('build-tokens.mjs'), [], env)
   node(script('typecheck.mjs'), [], env)
-  node(vite, ['build', '--config', join(ROOT, 'vite.config.ts')], { ...env, ...extra })
+  node(vite, ['build', '--config', viteConfig(dir)], { ...env, ...extra })
 }
 if (cmd === 'drift') {
   // a path is relative to where the command runs; the report itself works from the workspace
@@ -177,7 +177,7 @@ else if (cmd === 'dev' || cmd === 'browse') {
   }
   node(script('build-tokens.mjs'), [], env)
   writeWorkspaceTsconfig(dir) // keeps the editor's paths current
-  node(vite, ['--config', join(ROOT, 'vite.config.ts'), ...port.flatMap((p) => ['--port', p]), ...(cmd === 'browse' ? ['--open'] : [])], env)
+  node(vite, ['--config', viteConfig(dir), ...port.flatMap((p) => ['--port', p]), ...(cmd === 'browse' ? ['--open'] : [])], env)
 } else if (cmd === 'build') build()
 else if (cmd === 'deploy') {
   // login, Pages project and password first (nothing is built or uploaded when they are missing), then build, then upload
