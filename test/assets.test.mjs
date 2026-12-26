@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { assetList, assetNames, imageSize, mimeOf, readAsset, saveTarget, sha256, svgKey, writeAssets } from '../scripts/assets.mjs'
+import { assetList, assetNames, imageSize, mimeOf, readAsset, saveFile, sha256, svgKey, writeAssets } from '../scripts/assets.mjs'
 
 let dir
 
@@ -143,16 +143,44 @@ test('writeAssets copies the files and writes the manifest for remote mode', () 
   assert.deepEqual(JSON.parse(readFileSync(join(dist, 'spec', 'assets.json'), 'utf8')), rows)
 })
 
-test('saveTarget resolves inside the base folder and refuses paths outside it', () => {
-  mkdirSync(join(dir, 'src', 'assets'), { recursive: true })
-  assert.equal(saveTarget(dir, 'src/assets/logo.png', 'x.png'), join(dir, 'src', 'assets', 'logo.png'))
-  assert.equal(saveTarget(dir, 'src/assets', 'x.png'), join(dir, 'src', 'assets', 'x.png'))
-  assert.equal(saveTarget(dir, 'new/folder/', 'x.png'), join(dir, 'new', 'folder', 'x.png'))
-  assert.equal(saveTarget(dir, join(dir, 'a.png'), 'x.png'), join(dir, 'a.png'))
-  assert.throws(() => saveTarget(dir, '../a.png', 'x.png'), /inside/)
-  assert.throws(() => saveTarget(dir, '/etc/a.png', 'x.png'), /inside/)
-  assert.equal(saveTarget(dir, '.', 'x.png'), join(dir, 'x.png'))
-  assert.throws(() => saveTarget(dir, '.', ''), /inside/)
+test('saveFile stays inside the base folder, also through links', { skip: process.platform === 'win32' && 'links need rights there' }, () => {
+  const [base, other] = ['app', 'other'].map((d) => join(realpathSync(dir), d))
+  for (const d of [join(base, 'src', 'assets'), other]) mkdirSync(d, { recursive: true })
+  const save = (to, name = 'x.png', data = 'new') => relative(base, saveFile(base, to, name, Buffer.from(data)).path)
+  assert.equal(save('src/assets/logo.png'), join('src', 'assets', 'logo.png'))
+  assert.equal(save('src/assets'), join('src', 'assets', 'x.png'))
+  assert.equal(save('new/folder/'), join('new', 'folder', 'x.png'))
+  assert.equal(save('.'), 'x.png')
+  assert.equal(save('src/assets/', 'img\\..\\..\\y.png'), join('src', 'assets', 'y.png'))
+  mkdirSync(join(base, 'versions', 'v2'), { recursive: true })
+  symlinkSync(join(base, 'versions', 'v2'), join(base, 'current'))
+  assert.equal(save('current/../b.png'), join('versions', 'b.png')) // as the system reads it
+  symlinkSync(base, join(other, 'app'))
+  assert.equal(save(join(other, 'app', 'a.png')), 'a.png') // the same folder by another path
+  writeFileSync(join(other, 'theirs.png'), 'old')
+  symlinkSync(other, join(base, 'out'))
+  symlinkSync(join(other, 'theirs.png'), join(base, 'link.png'))
+  symlinkSync(join(other, 'none.png'), join(base, 'none.png'))
+  for (const to of ['../a.png', '/etc/a.png', '~/a.png', 'out/', 'out/a.png', 'link.png']) assert.throws(() => save(to), /must be a file inside/, to)
+  assert.throws(() => save('none.png'), /a link to something that does not exist/)
+  assert.throws(() => save('none/../out/a.png'), /none does not exist/)
+  assert.deepEqual([readdirSync(other).sort(), readFileSync(join(other, 'theirs.png'), 'utf8')], [['app', 'theirs.png'], 'old'])
+  for (const root of ['/', homedir()]) assert.throws(() => saveFile(root, 'src/', 'x.png', Buffer.from('')), /absolute path/)
+})
+
+test('saveFile replaces only what the agent names, and only a file of the same kind', () => {
+  const save = (to, name, data) => saveFile(dir, to, name, Buffer.from(data)).replaced
+  assert.deepEqual([save('a/', 'light/logo.svg', '1'), save('a/', 'light/logo.svg', '1')], [false, true])
+  assert.throws(() => save('a/', 'dark/logo.svg', '2'), /there already, with other content/)
+  assert.equal(readFileSync(join(dir, 'a', 'logo.svg'), 'utf8'), '1')
+  assert.equal(save('a/logo.svg', 'dark/logo.svg', '2'), true)
+  assert.equal(save('a/photo.jpg', 'photo.JPEG', '3'), false)
+  linkSync(join(dir, 'a', 'photo.jpg'), join(dir, 'also.jpg'))
+  assert.equal(save('a/photo.jpg', 'photo.jpg', '4'), true)
+  assert.deepEqual([readFileSync(join(dir, 'also.jpg'), 'utf8'), readdirSync(join(dir, 'a')).sort()], ['3', ['logo.svg', 'photo.jpg']])
+  assert.equal(save('b/', 'brand\\LICENSE', '5'), false)
+  for (const to of ['package.json', '.zshrc', '.git/hooks/pre-commit', 'src/icons']) assert.throws(() => save(to, 'logo.svg', '4'), /must end in \.svg/, to)
+  assert.throws(() => save('.zshrc', 'LICENSE', '4'), /must be named LICENSE/)
 })
 
 test('svgKey matches an SVG file with the text Vite inlines it as', () => {

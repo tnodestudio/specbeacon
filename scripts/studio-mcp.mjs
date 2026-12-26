@@ -11,15 +11,16 @@
 //                                             /f/<file>/<frame>.md, sends STUDIO_USER and STUDIO_PASSWORD as HTTP Basic auth
 // env: STUDIO_URL (the studio: dev server or deployed site), STUDIO_PASSWORD (deployed site's password: the shared one,
 //      or yours when the site has one per person), STUDIO_USER (your user name on such a site; default "agent"),
-//      STUDIO_REMOTE=1 (remote mode; set by --url), STUDIO_PROJECT_DIR (local mode; set by specbeacon)
+//      STUDIO_REMOTE=1 (remote mode; set by --url), STUDIO_PROJECT_DIR (local mode; set by specbeacon),
+//      STUDIO_SAVE_DIR (where save_to starts: the folder specbeacon was called from; set by it)
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assetList, readAsset, saveTarget, sha256, svgKey } from './assets.mjs'
+import { assetList, readAsset, saveFile, sha256, svgKey } from './assets.mjs'
 import { launchBrowser } from './browser.mjs'
 import { PARTS } from './check.mjs'
 import { CALLED_AS } from './cli-name.mjs'
@@ -235,18 +236,14 @@ server.registerTool(
 )
 
 // ---- assets: the files, and elements of a frame rendered as PNG or SVG ----
-/** Writes bytes to save_to (inside this server's folder) and says where. */
+/** Writes bytes to save_to and says where. */
 function save(to, name, data) {
-  let abs
   try {
-    abs = saveTarget(process.cwd(), to, name)
+    const { path, replaced } = saveFile(process.env.STUDIO_SAVE_DIR || process.cwd(), to, name, data)
+    return `${replaced ? 'Replaced' : 'Saved'} ${path} (${kb(data.length)}).`
   } catch (e) {
     throw new Fail(e.message)
   }
-  mkdirSync(dirname(abs), { recursive: true })
-  const existed = existsSync(abs)
-  writeFileSync(abs, data)
-  return `${existed ? 'Replaced' : 'Saved'} ${abs} (${kb(data.length)}).`
 }
 
 /** Asset rows by sha256 and svgKey, or an empty map when the design does not publish them (older deploy). */
@@ -411,7 +408,7 @@ server.registerTool(
       element: z.string().optional().describe('CSS selector inside the frame (list_assets with the frame); omit for the whole frame'),
       format: z.enum(['png', 'svg']).optional().describe('png (default) or svg'),
       scale: z.number().min(1).max(4).optional().describe('png: device pixels per CSS pixel, 1-4 (default 1)'),
-      save_to: z.string().optional().describe('file or folder (ending with /) to write it to, e.g. src/assets/logo@2x.png'),
+      save_to: z.string().optional().describe('file or folder (ending with /) to write it to, e.g. src/assets/logo@2x.png. Name the file when you take several pictures of one frame, or to replace one'),
     },
   },
   tool(async (args) => {

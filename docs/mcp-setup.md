@@ -53,7 +53,7 @@ It runs in two modes:
    | Swift (SwiftUI) | `tokens.swift` |
    | Email templates | `tokens.email.json` (resolved values to inline) |
 
-   Images, logos and icons need no designer: `list_assets` with a frame lists the images, vectors and composed pictures that screen shows (a logo imported from Figma is often several pieces; they are listed as one group), and `export_node` renders any of them as PNG at 1x-4x on a transparent background (2 and 3 for @2x and @3x) or as SVG with the token colours written in. `get_asset` returns a file of `design/assets/` (images, fonts, audio) as the designer added it. Both write into your project with `save_to` (a path inside the folder the agent was started in), for example:
+   Images, logos and icons need no designer: `list_assets` with a frame lists the images, vectors and composed pictures that screen shows (a logo imported from Figma is often several pieces; they are listed as one group), and `export_node` renders any of them as PNG at 1x-4x on a transparent background (2 and 3 for @2x and @3x) or as SVG with the token colours written in. `get_asset` returns a file of `design/assets/` (images, fonts, audio) as the designer added it. Both write into your project with `save_to` (a path inside the folder the agent was started in; from the home folder, an absolute path). A file that is there already is replaced only when `save_to` names it. For example:
 
    > Add the logo and the icons of https://acme-design.pages.dev/f/mobile/sign-in to `src/assets/` (PNG @2x and @3x for the logo, SVG for the icons).
 

@@ -39,6 +39,8 @@ const node = (file, args = [], env = {}) => {
   const r = spawnSync(process.execPath, [file, ...args], { stdio: 'inherit', cwd: ROOT, env: { ...process.env, ...env } })
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
+/** The server for agents. A file that one asks for is saved where it was started, and not in the install. */
+const mcp = (env) => node(script('studio-mcp.mjs'), [], { ...env, STUDIO_SAVE_DIR: process.cwd() })
 const usage = `${cli() === 'sb' ? 'sb <command>, short for specbeacon <command>' : 'specbeacon <command>, or sb <command> for short'}
 
   init [name]      create design/ in this workspace (asks for the name when none is given;
@@ -126,7 +128,7 @@ if (cmd === 'mcp' && rest.includes('--url')) {
     console.error(`${cli()} mcp --url <https://your-design.pages.dev>: give the deployed studio's address.`)
     process.exit(1)
   }
-  node(script('studio-mcp.mjs'), [], { STUDIO_URL: url, STUDIO_REMOTE: '1' })
+  mcp({ STUDIO_URL: url, STUDIO_REMOTE: '1' })
   process.exit(0)
 }
 const dir = findWorkspaceProject()
@@ -197,4 +199,4 @@ else if (cmd === 'deploy') {
   build({ STUDIO_BUILD_REPORT: file })
   const report = JSON.parse(readFileSync(file, 'utf8'))
   console.log(`\nPublished: ${await publish(plan, outDir(), { report, shots: addShots }).catch(stop)}`)
-} else if (cmd === 'mcp') node(script('studio-mcp.mjs'), [], env)
+} else if (cmd === 'mcp') mcp(env)

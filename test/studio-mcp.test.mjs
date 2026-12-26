@@ -151,6 +151,29 @@ test('set_spec_source records several specs in one call, and says which ones it 
   assert.match((await call('set_spec_source', { path: 'screens/C.md' })).text, /Give prd/)
 })
 
+test('a file is saved where the agent was started, from this design and from one on the web', async () => {
+  const logo = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+  write('assets/logo.svg', logo)
+  answer = (req, res) => {
+    const file = { '/spec/index.json': '{}', '/spec/assets.json': JSON.stringify([{ name: 'logo.svg', type: 'image/svg+xml', bytes: logo.length }]), '/spec/assets/logo.svg': logo }[req.url]
+    res.writeHead(file ? 200 : 404, { 'content-type': 'application/octet-stream' }).end(file)
+  }
+  for (const [folder, ...args] of [['app'], ['elsewhere', '--url', `http://127.0.0.1:${studio.address().port}`]]) {
+    const cwd = join(ws, folder)
+    mkdirSync(cwd)
+    const agent = new Client({ name: 'test', version: '1' })
+    await agent.connect(new StdioClientTransport({ command: process.execPath, args: [join(ROOT, 'bin', 'sb.mjs'), 'mcp', ...args], cwd, stderr: 'ignore' }))
+    try {
+      const r = await agent.callTool({ name: 'get_asset', arguments: { name: 'logo.svg', save_to: 'src/assets/' } })
+      const saved = join(cwd, 'src', 'assets', 'logo.svg')
+      assert.ok(r.content[0].text.startsWith(`Saved ${saved} `), r.content[0].text)
+      assert.equal(readFileSync(saved, 'utf8'), logo)
+    } finally {
+      await agent.close()
+    }
+  }
+})
+
 // what an agent may do: end a team's approvals only by a person's hand, so the tool's options are written out here
 test('publish stops with the reason when the code does not run, and offers an agent no way past it', async () => {
   const own = join(ws, 'own', 'design')
