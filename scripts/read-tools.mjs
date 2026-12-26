@@ -268,7 +268,7 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
     'get_asset',
     {
       description: save
-        ? 'One asset file of the design (an image, font or audio file; a name from list_assets), as the designer added it. With save_to (a file or folder path inside your project, relative to where this server runs) it is written there; without, a PNG, JPEG, GIF or WebP up to 1 MB comes back as an image and an SVG up to 50 KB as text; other files need save_to.'
+        ? 'One asset file of the design (an image, font or audio file; a name from list_assets), as the designer added it. With save_to (a file or folder path inside your project, relative to the folder you were started in) it is written there; without, a PNG, JPEG, GIF or WebP up to 1 MB comes back as an image and an SVG up to 50 KB as text; other files need save_to.'
         : 'One asset file of the design (a name from list_assets): a PNG, JPEG, GIF or WebP up to 1 MB as an image, an SVG up to 50 KB as text. For any other file, its place in the repository of the design.',
       inputSchema: {
         ...inputs,
@@ -285,7 +285,7 @@ export function registerReadTools(server, { open, inputs = {}, frameAssets, save
       const data = await design.asset(name)
       if (!data) return fail(`"${name}" is listed but could not be read.`)
       const about = `${name} · ${aboutAsset(row)}`
-      if (save_to) return text(`${save(save_to, name.split('/').pop(), data)}\n${about}`)
+      if (save_to) return text(`${save(save_to, name, data)}\n${about}`)
       if (VIEWABLE.includes(row.type) && data.length <= INLINE_IMAGE) return { content: [{ type: 'image', data: data.toString('base64'), mimeType: row.type }, { type: 'text', text: about }] }
       if (row.type === 'image/svg+xml' && data.length <= INLINE_SVG) return text(`${about}\n\n${data.toString('utf8')}`)
       return fail(`${about}: it cannot be shown here (only images up to 1 MB and SVG up to 50 KB can); pass save_to to write it into your project.`)

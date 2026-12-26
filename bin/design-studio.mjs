@@ -35,12 +35,12 @@ process.env[CALLED_AS] = globalThis.specbeaconCalledAs ?? 'specbeacon'
 
 const [cmd, ...rest] = process.argv.slice(2)
 const script = (f) => join(ROOT, 'scripts', f)
-const node = (file, args = [], env = {}, cwd = ROOT) => {
-  const r = spawnSync(process.execPath, [file, ...args], { stdio: 'inherit', cwd, env: { ...process.env, ...env } })
+const node = (file, args = [], env = {}) => {
+  const r = spawnSync(process.execPath, [file, ...args], { stdio: 'inherit', cwd: ROOT, env: { ...process.env, ...env } })
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
-/** Runs where the agent started it, because that is where the files it asks for are saved. */
-const mcp = (env) => node(script('studio-mcp.mjs'), [], env, process.cwd())
+/** The server for agents. A file that one asks for is saved where it was started, and not in the install. */
+const mcp = (env) => node(script('studio-mcp.mjs'), [], { ...env, STUDIO_SAVE_DIR: process.cwd() })
 const usage = `${cli() === 'sb' ? 'sb <command>, short for specbeacon <command>' : 'specbeacon <command>, or sb <command> for short'}
 
   init [name]      create design/ in this workspace (asks for the name when none is given;

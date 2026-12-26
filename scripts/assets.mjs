@@ -6,8 +6,9 @@
 // ones as data: URLs; the sha256 (or svgKey: Vite rewrites the quotes and spaces of an SVG it inlines) maps an image
 // rendered in a frame back to its file.
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 
 export const MIME = {
   '.png': 'image/png',
@@ -149,15 +150,36 @@ export function writeAssets(dist, dir) {
   return rows
 }
 
+/** A path with its links followed, spelled as on the disk. Its last parts may not exist yet. */
+function realPath(path) {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${path} is a link to something that does not exist.`)
+    return dirname(path) === path ? path : join(realPath(dirname(path)), basename(path))
+  }
+}
+const kind = (file) => extname(file).toLowerCase().replace('.jpeg', '.jpg') || basename(file)
+
 /**
- * Where to save a file the agent asked for: `to` resolved against `base` (the folder the MCP server runs in), and
- * when it names a folder (ends with / or exists as one) the file `name` inside it. Throws when it is outside `base`.
+ * Saves a file the agent asked for and returns its path, and whether it replaced one. `to` is resolved against `base`,
+ * the folder the agent was started in; when it names a folder (ends with / or exists as one), the file gets the design's
+ * `name`. The design can be a stranger's, so a file stays in `base`, also through links, takes the place only of its own
+ * kind (no logo becomes .zshrc or package.json), and replaces another one only when `to` names it.
  */
-export function saveTarget(base, to, name) {
-  const root = resolve(base)
-  let abs = resolve(root, to)
-  if (/[/\\]$/.test(to) || (existsSync(abs) && statSync(abs).isDirectory())) abs = join(abs, name)
-  const rel = relative(root, abs)
-  if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new Error(`save_to must be a file inside ${root} (the folder this MCP server runs in), not ${abs}.`)
-  return abs
+export function saveFile(base, to, name, data) {
+  const root = realPath(resolve(base))
+  const asked = to.replace(/^~(?=[/\\])/, homedir())
+  if (!isAbsolute(asked) && [parse(root).root, realPath(homedir())].includes(root)) throw new Error(`The agent was started in ${root}, not in a project: give save_to as an absolute path.`)
+  let path = realPath(resolve(root, asked))
+  const isFolder = /[/\\]$/.test(to) || !!statSync(path, { throwIfNoEntry: false })?.isDirectory()
+  if (isFolder) path = realPath(join(path, name.split(/[/\\]/).pop()))
+  const rel = relative(root, path)
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new Error(`save_to must be a file inside ${root} (the folder the agent was started in), not ${path}.`)
+  if (kind(path) !== kind(name)) throw new Error(`${name} cannot be saved as ${path}: the file must end in ${kind(name)}, and a folder in /.`)
+  const replaced = existsSync(path)
+  if (replaced && isFolder && !readFileSync(path).equals(data)) throw new Error(`${path} is there already, with other content. Give the whole path of the file in save_to, to replace it or to save under another name.`)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, data)
+  return { path, replaced }
 }
