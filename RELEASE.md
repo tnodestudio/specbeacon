@@ -4,6 +4,12 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.44.1 (2026-12-26)
+- Save the files an agent asks for into its project
+- Replace a file only when save_to names it, and keep to the project through links
+- Save a file whole, and never over one that another agent has just written
+- Refuse a save_to that goes back out of a folder that does not exist
+
 ## 0.44.0 (2026-12-26)
 - Keep the studio's class names out of the designs it draws
 - Send agents a light picture of a long or heavy frame
