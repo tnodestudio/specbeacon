@@ -183,6 +183,9 @@ a function of the session also works, for choices that are off depending on earl
 
 Ask for one change at a time and check it before asking for the next.
 
+The studio's classes do not style your design, whatever its own are called. Your css does reach the studio, so a rule for
+`.panel` or `.sidebar` in a `.css` file can move the studio's own panels: put a name of your own in front, as `.acme-panel`.
+
 ## 5. Connect agents to the studio (MCP)
 
 The studio has an MCP server, so agents can see the design as well as edit its files: open a studio link, list files,
