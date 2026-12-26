@@ -195,9 +195,10 @@ async function withFrame(t, scale, fn) {
 // end the session. The Claude API refuses a picture with a side longer than SHOT_SIDE.
 const SHOT_BYTES = 300 * 1024
 const SHOT_SIDE = 8000
-/** The picture of a frame, or of the first element in it that a selector finds, for a conversation: the PNG at 1:1, or a JPEG as large as the limits allow. */
+/** The picture of a frame's root, or of the first element in the frame that a selector finds, for a conversation: the PNG at 1:1, or a JPEG as large as the limits allow. */
 async function framePicture(page, frame, selector) {
-  const parts = selector ? frame.locator(`css=${selector}`) : frame
+  // a frame can have several elements side by side, and the root is the first
+  const parts = selector ? frame.locator('xpath=..').locator(`css=${selector}`) : frame
   const count = await parts.count().catch(() => {
     throw new Fail(`Not a valid CSS selector: ${selector}`)
   })

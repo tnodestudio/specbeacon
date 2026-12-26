@@ -120,7 +120,7 @@ test('screenshot of a frame: the PNG as it is, or a JPEG light enough for a conv
     }, `data:${picture.mimeType};base64,${picture.data}`)
     assert.deepEqual(await ends(low.content[0]), [[1, 0, 0], [0, 0, 1]])
     // a part, on the background that it has in the frame
-    const part = await shows('<div style="background:#f00"><p id="part" style="width:300px;height:100px;margin:0">Part</p>Rest</div>', { element: '#part' })
+    const part = await shows('<div style="background:#f00"><p style="margin:0">First</p></div><div style="background:#f00"><p id="part" style="width:300px;height:100px;margin:0">Part</p></div>', { element: '#part' })
     assert.deepEqual([part.content[0].mimeType, await ends(part.content[0])], ['image/png', [[1, 0, 0], [1, 0, 0]]])
     assert.match((await shows('<p>Hello</p>', { element: '#gone' })).content[0].text, /No element matches `#gone`/)
   } finally {

@@ -4,7 +4,7 @@ import postcss from 'postcss'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { createActivity, createActivityLog } from './scripts/activity.mjs'
 import { createSpecs, fileIdFor, injectSpec } from './scripts/frame-spec.mjs'
 import { frameList, frameSpecFor, invalidateFrames, sectionSpecFor, writeSectionPages, writeSpecIndex } from './scripts/spec-index.mjs'
@@ -318,16 +318,19 @@ function installDeps(): Plugin {
  * What a design's own css says of a class still reaches the studio.
  */
 function ownStyles(): Plugin {
-  // native: in the letter case of the disk, as Vite names its files
-  const src = normalizePath(realpathSync.native(path.join(__dirname, 'src'))) + '/'
+  // both sides by the same way, because Vite may name a file by another path, as in another letter case or on a mapped drive
+  const real = (file: string) => normalizePath(realpathSync.native(file))
+  const src = real(path.join(__dirname, 'src')) + '/'
   // :where() adds no weight, so the rules keep their order among themselves
   const outside = ':not(:where([data-frame-body] *, .live-screen *, .live-layer *, .concept-layer *, body > :not(#root), body > :not(#root) *))'
   return {
     name: 'own-styles',
     enforce: 'pre',
     transform(css, id) {
-      const file = id.split('?')[0]
-      if (!file.startsWith(src) || !file.endsWith('.css') || file === `${src}studio/in-design.css`) return
+      const named = id.split('?')[0]
+      if (!named.endsWith('.css') || !existsSync(named)) return
+      const file = real(named)
+      if (!file.startsWith(src) || file === `${src}studio/in-design.css`) return
       const root = postcss.parse(css, { from: file })
       root.walkRules(/\.[a-z]/i, (rule) => {
         rule.selectors = rule.selectors.map((s) => (/\.[a-z]/i.test(s) ? s.replace(/(::.*)?$/, `${outside}$1`) : s))

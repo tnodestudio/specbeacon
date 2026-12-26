@@ -20,9 +20,11 @@ import { updateRules } from './update-rules.mjs'
 import { initStack, stackLines } from './stack.mjs'
 import { cli } from './cli-name.mjs'
 
-const args = process.argv.slice(2).flatMap((a) => (/^--[a-z]+=/.test(a) ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a]))
-const flag = (k) => args.includes(`--${k}`)
-const opt = (k) => (flag(k) ? args[args.indexOf(`--${k}`) + 1] : undefined)
+const args = process.argv.slice(2)
+const at = (k) => args.findIndex((a) => a === `--${k}` || a.startsWith(`--${k}=`))
+const flag = (k) => at(k) >= 0
+/** The value of `--key value` or `--key=value`. */
+const opt = (k) => (!flag(k) ? undefined : args[at(k)] === `--${k}` ? args[at(k) + 1] : args[at(k)].slice(k.length + 3))
 const valueOf = new Set(['--title', '--prefix', '--targets'])
 /** The targets of a design, by what it is for. */
 const USES = { web: ['react'], phones: ['react-native', 'flutter'], both: ['react', 'react-native', 'flutter'] }
