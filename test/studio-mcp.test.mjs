@@ -92,10 +92,10 @@ test('screenshot when the port shows another project: names both folders, also w
 })
 
 test('screenshot of a frame: the PNG as it is, or a JPEG light enough for a conversation when it is heavy', { skip: browser ? false : 'no browser on this machine' }, async () => {
-  const shows = (design) => {
+  const shows = (design, args) => {
     answer = (_, res) =>
       res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><i id="frame-spec"></i><div data-frame-id="home">${design}</div><script>window.__studio = { frames: () => [{ id: 'home' }], renderOnly() {} }</script>`)
-    return client.callTool({ name: 'screenshot_frame', arguments: { file: 'app', frame: 'home' } })
+    return client.callTool({ name: 'screenshot_frame', arguments: { file: 'app', frame: 'home', ...args } })
   }
   const small = await shows('<div style="width:400px;height:300px;background:#fff">Hello</div>')
   assert.deepEqual([small.content[0].mimeType, small.content[1].text], ['image/png', 'app/home'])
@@ -104,7 +104,28 @@ test('screenshot of a frame: the PNG as it is, or a JPEG light enough for a conv
   const [picture, said] = heavy.content
   assert.equal(picture.mimeType, 'image/jpeg', said?.text)
   assert.ok(Buffer.from(picture.data, 'base64').length <= 300 * 1024)
-  assert.match(said.text, /^app\/home\nThe frame is 1200×9000 px .* JPEG at \d+%.*export_node/)
+  assert.match(said.text, /^app\/home\nIt is 1200×9000 px .* JPEG at \d+%.*element/)
+  // one that begins below the top of the page, with a red first and a blue last 300 px
+  const low = await shows('<svg width="1200" height="3000" style="display:block;margin-top:1500px"><filter id="n"><feTurbulence baseFrequency="0.9"/></filter><rect width="1200" height="3000" filter="url(#n)"/><rect width="1200" height="300" fill="red"/><rect y="2700" width="1200" height="300" fill="blue"/></svg>')
+  assert.equal(low.content[0].mimeType, 'image/jpeg')
+  const b = await launchBrowser()
+  try {
+    const page = await b.newPage()
+    const ends = (picture) => page.evaluate(async (src) => {
+      const img = Object.assign(new Image(), { src })
+      await img.decode()
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d')
+      c.drawImage(img, 0, 0)
+      return [0.01, 0.99].map((y) => [...c.getImageData(img.width / 2, Math.floor(img.height * y), 1, 1).data].slice(0, 3).map((v) => Math.round(v / 255)))
+    }, `data:${picture.mimeType};base64,${picture.data}`)
+    assert.deepEqual(await ends(low.content[0]), [[1, 0, 0], [0, 0, 1]])
+    // a part, on the background that it has in the frame
+    const part = await shows('<div style="background:#f00"><p id="part" style="width:300px;height:100px;margin:0">Part</p>Rest</div>', { element: '#part' })
+    assert.deepEqual([part.content[0].mimeType, await ends(part.content[0])], ['image/png', [[1, 0, 0], [1, 0, 0]]])
+    assert.match((await shows('<p>Hello</p>', { element: '#gone' })).content[0].text, /No element matches `#gone`/)
+  } finally {
+    await b.close()
+  }
 })
 
 test('set_spec_source records several specs in one call, and says which ones it could not', async () => {
