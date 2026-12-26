@@ -7,8 +7,11 @@ import { dirname, join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { launchBrowser } from '../scripts/browser.mjs'
 import { ROOT } from '../scripts/project.mjs'
 import { setSpecSource } from '../scripts/spec-source.mjs'
+
+const browser = await launchBrowser().then((b) => b.close().then(() => true), () => false)
 
 // the MCP server on a small design project, with a stand-in for the studio it takes screenshots from
 let ws, dir, client, studio
@@ -88,6 +91,22 @@ test('screenshot when the port shows another project: names both folders, also w
   assert.ok(r.text.includes(other) && r.text.includes(dir), r.text)
 })
 
+test('screenshot of a frame: the PNG as it is, or a JPEG light enough for a conversation when it is heavy', { skip: browser ? false : 'no browser on this machine' }, async () => {
+  const shows = (design) => {
+    answer = (_, res) =>
+      res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><i id="frame-spec"></i><div data-frame-id="home">${design}</div><script>window.__studio = { frames: () => [{ id: 'home' }], renderOnly() {} }</script>`)
+    return client.callTool({ name: 'screenshot_frame', arguments: { file: 'app', frame: 'home' } })
+  }
+  const small = await shows('<div style="width:400px;height:300px;background:#fff">Hello</div>')
+  assert.deepEqual([small.content[0].mimeType, small.content[1].text], ['image/png', 'app/home'])
+  // noise, which no format makes small
+  const heavy = await shows('<svg width="1200" height="9000" style="display:block"><filter id="n"><feTurbulence baseFrequency="0.9"/></filter><rect width="1200" height="9000" filter="url(#n)"/></svg>')
+  const [picture, said] = heavy.content
+  assert.equal(picture.mimeType, 'image/jpeg', said?.text)
+  assert.ok(Buffer.from(picture.data, 'base64').length <= 300 * 1024)
+  assert.match(said.text, /^app\/home\nThe frame is 1200×9000 px .* JPEG at \d+%.*export_node/)
+})
+
 test('set_spec_source records several specs in one call, and says which ones it could not', async () => {
   const prd = '# P\n\n## Version History\n\n| Version | Date | Changes |\n|---|---|---|\n| 1.0 | 2026-12-15 | Initial |\n\n## Rules\n\n### Form\n\nOne field.\n\n### Errors\n\nNone.\n'
   mkdirSync(join(ws, 'docs'), { recursive: true })
@@ -116,7 +135,7 @@ test('publish stops with the reason when the code does not run, and offers an ag
   const own = join(ws, 'own', 'design')
   mkdirSync(dirname(own))
   execFileSync(process.execPath, [join(ROOT, 'bin', 'design-studio.mjs'), 'init', 'Own'], { cwd: dirname(own), stdio: 'ignore' })
-  writeFileSync(join(own, 'studio.json'), JSON.stringify({ title: 'Own', prefix: 'own', publish: 'p1' }))
+  writeFileSync(join(own, 'studio.json'), JSON.stringify({ title: 'Own', prefix: 'own', publish: 'p1', targets: ['react'] }))
   const frames = join(own, 'screens', 'frames.tsx')
   writeFileSync(frames, `export const title = document.title\n${readFileSync(frames, 'utf8')}`)
   const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dirname(own) })
