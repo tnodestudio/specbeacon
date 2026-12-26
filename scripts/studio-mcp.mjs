@@ -191,15 +191,46 @@ async function withFrame(t, scale, fn) {
   }
 }
 
+// Every picture stays in the agent's conversation and is sent again with each request: a few long pages at full weight
+// end the session. The Claude API refuses a picture with a side longer than SHOT_SIDE.
+const SHOT_BYTES = 300 * 1024
+const SHOT_SIDE = 8000
+/** The picture of a frame's root, or of the first element in the frame that a selector finds, for a conversation: the PNG at 1:1, or a JPEG as large as the limits allow. */
+async function framePicture(page, frame, selector) {
+  // a frame can have several elements side by side, and the root is the first
+  const parts = selector ? frame.locator('xpath=..').locator(`css=${selector}`) : frame
+  const count = await parts.count().catch(() => {
+    throw new Fail(`Not a valid CSS selector: ${selector}`)
+  })
+  if (!count) throw new Fail(`No element matches \`${selector}\` in this frame.`)
+  const root = parts.first()
+  if (!(await root.isVisible())) throw new Fail(`${selector ? `\`${selector}\`` : 'The frame'} has no size or is hidden.`)
+  const png = await root.screenshot({ type: 'png' })
+  const box = await root.boundingBox()
+  const long = Math.max(box.width, box.height)
+  if (png.length <= SHOT_BYTES && long <= SHOT_SIDE) return { data: png, mimeType: 'image/png' }
+  const cdp = await page.context().newCDPSession(page)
+  // Chrome counts from the top of the page, and the box from what is scrolled into view.
+  const [x, y] = await page.evaluate(() => [scrollX, scrollY])
+  const clip = { ...box, x: box.x + x, y: box.y + y }
+  let scale = Math.min(1, SHOT_SIDE / long)
+  for (;;) {
+    const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 80, captureBeyondViewport: true, clip: { ...clip, scale } })
+    const data = Buffer.from(shot.data, 'base64')
+    if (data.length <= SHOT_BYTES) return { data, mimeType: 'image/jpeg', about: `It is ${px(box.width)}×${px(box.height)} px and ${kb(png.length)} as PNG, so this is a JPEG at ${Math.round(scale * 100)}%. To see a part of it larger, give that part's element.` }
+    scale *= Math.min(0.9, Math.sqrt(SHOT_BYTES / data.length))
+  }
+}
+
 server.registerTool(
   'screenshot_frame',
-  { description: `PNG screenshot of a frame at 1:1, rendered by the studio at ${STUDIO_URL}. Use it to compare a build with the design.`, inputSchema: target, annotations: { readOnlyHint: true } },
+  { description: `Picture of a frame, rendered by the studio at ${STUDIO_URL}: PNG at 1:1, or a smaller JPEG of a long or heavy one, and then it says so. Use it to compare a build with the design.`, inputSchema: { ...target, element: z.string().optional().describe('CSS selector of a part to show instead of the whole frame, as it looks there') }, annotations: { readOnlyHint: true } },
   tool(async (args) => {
     open(args)
     const t = parseTarget(args)
     if (!t) return fail('Give a frame link or file and frame.')
-    const png = await withFrame(t, 1, (page, root) => root.screenshot({ type: 'png' }))
-    return { content: [{ type: 'image', data: png.toString('base64'), mimeType: 'image/png' }, { type: 'text', text: `${t.file}/${t.frame}` }] }
+    const { data, mimeType, about } = await withFrame(t, 1, (page, root) => framePicture(page, root, args.element?.trim()))
+    return { content: [{ type: 'image', data: data.toString('base64'), mimeType }, { type: 'text', text: [`${t.file}/${t.frame}`, about].filter(Boolean).join('\n') }] }
   }),
 )
 

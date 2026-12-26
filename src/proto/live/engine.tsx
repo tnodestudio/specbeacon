@@ -387,7 +387,7 @@ export function LiveScreen({ def, frames, kit, session, scale, go, replace, back
           ),
         )}
         {flash.map((b, i) => (
-          <span key={i} className="hotspot is-flash" style={{ left: b.x, top: b.y, width: b.w, height: b.h }} />
+          <span key={i} data-studio-hotspot="flash" style={{ left: b.x, top: b.y, width: b.w, height: b.h }} />
         ))}
       </div>
       {layer &&

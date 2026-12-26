@@ -1,0 +1,29 @@
+/*
+  What the studio draws inside a design, or changes there: the card in place of a frame that could not be drawn, and the
+  hotspots, toasts and dialogs of the prototype player. These rules reach the design's own elements, so they name only
+  what no design would.
+*/
+.frame-body img, .frame-body svg { image-rendering: auto; }
+.frame-error { box-sizing: border-box; width: 100%; min-width: 280px; max-width: 390px; display: grid; gap: var(--s-2); padding: var(--s-5); background: #fff; color: #5a5850; font: 400 14px/1.45 var(--font-text); }
+.frame-error b { color: #b42318; font-weight: 600; }
+.frame-error code { font: 400 12px/1.5 var(--font-mono); color: #26251e; white-space: pre-wrap; overflow-wrap: anywhere; }
+.device-content [data-component], .device-content [data-layer] { cursor: default; }
+[data-studio-hotspot] { position: absolute; pointer-events: none; border-radius: 6px; }
+[data-studio-hotspot="flash"] { animation: hotspot-flash 0.7s var(--ease); }
+@keyframes hotspot-flash { 0%, 60% { background: color-mix(in oklab, var(--accent) 28%, transparent); box-shadow: 0 0 0 2px var(--accent); } 100% { background: transparent; box-shadow: none; } }
+.live-layer > * { pointer-events: auto; }
+.live-toast { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 32px); animation: live-in var(--live-toast, 0.2s var(--ease)) backwards; }
+.live-modal { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 20px; background: rgb(18 25 38 / 0.45); animation: live-fade var(--live-modal, 0.15s var(--ease)) both; }
+.live-modal > * { animation: live-pop var(--live-modal, 0.15s var(--ease)) backwards; }
+.live-modal .is-single [data-layer="button"]:has(span:empty) { display: none; }
+.live-modal [data-layer="button"], .live-modal [data-layer="icons/ X"] { cursor: pointer; }
+.live-screen input { cursor: text; }
+.live-screen [data-component="button"], .live-screen [data-component^="checkbox"], .live-screen [data-component^="Checkbox"], .live-screen [data-component="social buttons"], .live-screen [data-component="log in with singpass"] { cursor: pointer; }
+@keyframes live-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+@keyframes live-fade { from { opacity: 0; } }
+@keyframes live-pop { from { opacity: 0; transform: scale(0.96); } }
+.device--phone .live-toast { top: 60px; }
+.live-screen input::placeholder { color: inherit; opacity: 0.5; }
+.concept-layer > * { pointer-events: auto; }
+.concept-layer .live-toast { position: fixed; top: 72px; }
+.concept-layer .live-modal { position: fixed; }

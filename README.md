@@ -25,7 +25,7 @@ From a clone of this repo instead: `npm install && npm link`. Releases: [RELEASE
 
 ```
 cd <PRD workspace>
-sb init "Acme"        # creates design/ (asks for a name when none is given)
+sb init "Acme"        # creates design/ (asks for a name when none is given, and whether it is for the web or phones)
 sb dev                # the studio on http://localhost:5173
 ```
 
@@ -87,8 +87,8 @@ studio file, which inspector tabs show, which token columns each spec lists, whi
 asks for, and which token files are generated. Nothing is produced for a platform no file uses, so agents and
 developers do not spend time or tokens on languages the product does not ship.
 
-- **Project default:** `targets` in `design/studio.json` (set with `sb init --targets react-native,flutter`;
-  default `react-native, flutter`).
+- **Project default:** `targets` in `design/studio.json` (set with `sb init --targets react-native,flutter`).
+  A `studio.json` without them counts as `react-native, flutter`.
 - **Main files:** a main file inherits the project's targets unless it sets its own. Main files that group sub-files
   (Mobile App over Walker and Contractor) set theirs in `parents` in `design/project.ts`.
 - **Sub-files:** a sub-file inherits its main file's targets unless it sets its own.

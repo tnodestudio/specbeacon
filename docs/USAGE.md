@@ -33,8 +33,8 @@ change, `design/tokens.json` included (`dev` regenerates `design/generated/` on 
 When asking an agent to start a project, give it the name: it asks when you do not.
 
 `init` options: `--title "Acme Inc"` (display title), `--prefix acme` (token names: `--acme-color-…`, Flutter
-and Swift `AcmeColors`), `--targets` (the platforms developers build in: `react`, `nextjs`, `react-native`, `flutter`, `swift`, `email`, `hono`; default
-`react-native,flutter`; add `react` or `nextjs` for a web app). The example is drawn for a phone, or 1280 wide when no target is a phone platform.
+and Swift `AcmeColors`), `--targets` (the platforms developers build in: `react`, `nextjs`, `react-native`, `flutter`, `swift`, `email`, `hono`; without it,
+`init` asks whether the design is for the web, `react`, or for phones, `react-native,flutter`, and an agent gets the web). The example is drawn for a phone, or 1280 wide when no target is a phone platform. Changing `targets` in `design/studio.json` later changes the token files and the specs, not the size of the screens.
 
 ### Your own icon
 
@@ -182,6 +182,10 @@ a function of the session also works, for choices that are off depending on earl
 5. Commit when it is right (you can ask the agent to commit).
 
 Ask for one change at a time and check it before asking for the next.
+
+The studio's classes do not style your design, but for the few that it draws inside one: `live-modal`, `live-toast`,
+`live-screen`, `frame-error`. Your css does reach the studio, so a rule for
+`.panel` or `.sidebar` in a `.css` file can move the studio's own panels: put a name of your own in front, as `.acme-panel`.
 
 ## 5. Connect agents to the studio (MCP)
 

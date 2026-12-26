@@ -41,7 +41,8 @@ const node = (file, args = [], env = {}) => {
 }
 const usage = `${cli() === 'sb' ? 'sb <command>, short for specbeacon <command>' : 'specbeacon <command>, or sb <command> for short'}
 
-  init [name]      create design/ in this workspace (asks for the name when none is given)
+  init [name]      create design/ in this workspace (asks for the name when none is given;
+                   --targets nextjs or react-native,flutter says what it is built with)
   dev [--port N]   run the studio
   build            build the static site (.design-studio/dist)
   tokens           regenerate design/generated from design/tokens.json
