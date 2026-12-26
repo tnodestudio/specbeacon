@@ -313,13 +313,15 @@ function installDeps(): Plugin {
 }
 
 /**
- * The studio's classes style the studio, and not the designs it draws, so a design may name a class as it likes, also
- * "section" or "panel". Rules without a class, as `button` and `*`, do reach a design: every design was drawn on them.
+ * The studio's classes style the studio, and not the designs it draws, nor what a design puts on the page beside the
+ * studio, as its dialogs. Rules without a class, as `button` and `*`, do reach a design: every design was drawn on them.
+ * What a design's own css says of a class still reaches the studio.
  */
 function ownStyles(): Plugin {
-  const src = normalizePath(realpathSync(path.join(__dirname, 'src'))) + '/'
+  // native: in the letter case of the disk, as Vite names its files
+  const src = normalizePath(realpathSync.native(path.join(__dirname, 'src'))) + '/'
   // :where() adds no weight, so the rules keep their order among themselves
-  const outside = ':not(:where([data-frame-body], .live-screen, .live-layer, .concept-layer) *)'
+  const outside = ':not(:where([data-frame-body] *, .live-screen *, .live-layer *, .concept-layer *, body > :not(#root), body > :not(#root) *))'
   return {
     name: 'own-styles',
     enforce: 'pre',

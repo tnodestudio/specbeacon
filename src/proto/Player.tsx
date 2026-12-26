@@ -167,7 +167,7 @@ export function Player({ flow, file, site, startAt, onClose }: Props) {
                   <Draw render={frame.render} />
                 </FrameBoundary>
                 {bound.map((b, i) => (
-                  <span key={`${flash}-${i}`} className={`proto-hotspot ${flash ? 'is-flash' : ''}`} style={{ left: b.rect.x, top: b.rect.y, width: b.rect.w, height: b.rect.h }} />
+                  <span key={`${flash}-${i}`} data-studio-hotspot={flash ? 'flash' : ''} style={{ left: b.rect.x, top: b.rect.y, width: b.rect.w, height: b.rect.h }} />
                 ))}
               </div>
             </div>

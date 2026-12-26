@@ -8,8 +8,8 @@
 .frame-error b { color: #b42318; font-weight: 600; }
 .frame-error code { font: 400 12px/1.5 var(--font-mono); color: #26251e; white-space: pre-wrap; overflow-wrap: anywhere; }
 .device-content [data-component], .device-content [data-layer] { cursor: default; }
-.proto-hotspot { position: absolute; pointer-events: none; border-radius: 6px; }
-.proto-hotspot.is-flash { animation: hotspot-flash 0.7s var(--ease); }
+[data-studio-hotspot] { position: absolute; pointer-events: none; border-radius: 6px; }
+[data-studio-hotspot="flash"] { animation: hotspot-flash 0.7s var(--ease); }
 @keyframes hotspot-flash { 0%, 60% { background: color-mix(in oklab, var(--accent) 28%, transparent); box-shadow: 0 0 0 2px var(--accent); } 100% { background: transparent; box-shadow: none; } }
 .live-layer > * { pointer-events: auto; }
 .live-toast { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 32px); animation: live-in var(--live-toast, 0.2s var(--ease)) backwards; }
