@@ -50,7 +50,7 @@ test('build works where the install cannot be written, and gives every frame its
 
 test('so does check', { skip: browser ? false : 'no browser on this machine' }, () => run('check', '--only', 'heights'))
 
-test('so does dev', async () => {
+test('so does dev', { skip: process.platform === 'win32' && 'it ends a process group' }, async () => {
   const port = await new Promise((done) => {
     const s = createServer().listen(0, () => {
       const { port } = s.address()
