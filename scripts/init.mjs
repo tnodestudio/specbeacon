@@ -20,7 +20,7 @@ import { updateRules } from './update-rules.mjs'
 import { initStack, stackLines } from './stack.mjs'
 import { cli } from './cli-name.mjs'
 
-const args = process.argv.slice(2)
+const args = process.argv.slice(2).flatMap((a) => (/^--[a-z]+=/.test(a) ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)] : [a]))
 const flag = (k) => args.includes(`--${k}`)
 const opt = (k) => (flag(k) ? args[args.indexOf(`--${k}`) + 1] : undefined)
 const valueOf = new Set(['--title', '--prefix', '--targets'])
@@ -152,7 +152,7 @@ const samples = [
 console.log(`
 Created ${relative(workspace, dest)}/  (${title}, token prefix "${prefix}", targets ${targets.join(", ")}, Flutter / Swift types ${prefix.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('')}Colors, ...)
 ${changed.map((c) => `  updated ${c}`).join('\n')}
-${use && !inTerminal() ? `\nMade for the web, because nothing said otherwise. For phones, set "targets" in design/studio.json to ${JSON.stringify(USES.phones)} and run  ${cli()} stack --refresh --yes\n` : ''}
+${use && !inTerminal() ? `\nMade for the web, because nothing said otherwise. For phones, delete design/ and run this again with  --targets ${USES.phones}\n` : ''}
 Next:
   1. ${cli()} dev                    the studio opens on the starter (an example Welcome / Home flow)
   2. edit design/tokens.json           the starter values are placeholders: put the brand's colours, type, spacing, radius, shadows (${cli()} tokens)

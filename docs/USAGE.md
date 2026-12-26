@@ -34,7 +34,7 @@ When asking an agent to start a project, give it the name: it asks when you do n
 
 `init` options: `--title "Acme Inc"` (display title), `--prefix acme` (token names: `--acme-color-…`, Flutter
 and Swift `AcmeColors`), `--targets` (the platforms developers build in: `react`, `nextjs`, `react-native`, `flutter`, `swift`, `email`, `hono`; without it,
-`init` asks whether the design is for the web, `react`, or for phones, `react-native,flutter`, and an agent gets the web). The example is drawn for a phone, or 1280 wide when no target is a phone platform.
+`init` asks whether the design is for the web, `react`, or for phones, `react-native,flutter`, and an agent gets the web). The example is drawn for a phone, or 1280 wide when no target is a phone platform. Changing `targets` in `design/studio.json` later changes the token files and the specs, not the size of the screens.
 
 ### Your own icon
 

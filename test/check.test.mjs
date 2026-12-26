@@ -55,7 +55,7 @@ test('a design is for the web unless something else is said, and starts with pag
   mkdirSync(cwd)
   const r = spawnSync(process.execPath, [CLI, 'init', 'Web'], { cwd, encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
-  assert.match(r.stdout, /For phones, set "targets" in design\/studio\.json to \["react-native","flutter"\]/)
+  assert.match(r.stdout, /For phones, delete design\/ and run this again with  --targets react-native,flutter/)
   assert.deepEqual(JSON.parse(readFileSync(join(cwd, 'design', 'studio.json'), 'utf8')).targets, ['react'])
   const made = ['project.ts', 'prototypes/index.tsx', 'screens/Example.tsx', 'screens/Example.md', 'screens/frames.tsx'].map((f) => readFileSync(join(cwd, 'design', f), 'utf8')).join('')
   assert.equal(made.match(/platform: 'mobile'|\b(390|844)\b|mobile-/g), null)
