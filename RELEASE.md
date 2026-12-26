@@ -4,6 +4,17 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.44.0 (2026-12-26)
+- Keep the studio's class names out of the designs it draws
+- Send agents a light picture of a long or heavy frame
+- Ask what a design is for, and start one for the web without an answer
+- Leave a design's own dialogs alone, and mark hotspots without a class
+- Show a long frame from its first pixel to its last, and one part of it on request
+- Say how to start for phones, and read --targets=nextjs
+- Say which class names of a design are its own
+  - **Needs action**: a frame with a class that the studio has too (chip, link, panel, section, box, label, row and others) no longer gets the studio's look, and shows what your own css says. Its approval stays, so look at such frames once.
+- Find a part among all the elements of a frame, and take --title=-h as a title
+
 ## 0.43.3 (2026-12-26)
 - Run where the install cannot be written
 - Skip the dev server's sandbox test on Windows
