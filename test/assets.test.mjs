@@ -163,6 +163,7 @@ test('saveFile stays inside the base folder, also through links', { skip: proces
   symlinkSync(join(other, 'none.png'), join(base, 'none.png'))
   for (const to of ['../a.png', '/etc/a.png', '~/a.png', 'out/', 'out/a.png', 'link.png']) assert.throws(() => save(to), /must be a file inside/, to)
   assert.throws(() => save('none.png'), /a link to something that does not exist/)
+  assert.throws(() => save('none/../out/a.png'), /none does not exist/)
   assert.deepEqual([readdirSync(other).sort(), readFileSync(join(other, 'theirs.png'), 'utf8')], [['app', 'theirs.png'], 'old'])
   for (const root of ['/', homedir()]) assert.throws(() => saveFile(root, 'src/', 'x.png', Buffer.from('')), /absolute path/)
 })

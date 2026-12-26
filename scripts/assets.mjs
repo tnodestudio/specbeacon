@@ -5,7 +5,7 @@
 // The studio itself loads them through Vite (master/ds.ts asset()), which renames them with a hash or inlines small
 // ones as data: URLs; the sha256 (or svgKey: Vite rewrites the quotes and spaces of an SVG it inlines) maps an image
 // rendered in a frame back to its file.
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
@@ -156,6 +156,7 @@ function realPath(path) {
     return realpathSync.native(path)
   } catch {
     if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${path} is a link to something that does not exist.`)
+    if (basename(path) === '..') throw new Error(`${dirname(path)} does not exist.`)
     return dirname(path) === path ? path : join(realPath(dirname(path)), basename(path))
   }
 }
@@ -171,8 +172,8 @@ export function saveFile(base, to, name, data) {
   const root = realPath(resolve(base))
   const asked = to.replace(/^~(?=[/\\])/, homedir())
   if (!isAbsolute(asked) && [parse(root).root, realPath(homedir())].includes(root)) throw new Error(`The agent was started in ${root}, not in a project: give save_to as an absolute path.`)
-  // not resolve(), which takes a `..` after a link for the link's own folder
-  let path = realPath(isAbsolute(asked) ? asked : `${root}${sep}${asked}`)
+  // a `..` after a link: Windows drops both, as resolve() does, and other systems follow the link first
+  let path = realPath(sep === '\\' ? resolve(root, asked) : isAbsolute(asked) ? asked : `${root}/${asked}`)
   const isFolder = /[/\\]$/.test(to) || !!statSync(path, { throwIfNoEntry: false })?.isDirectory()
   const own = name.split(/[/\\]/).pop()
   if (isFolder) path = realPath(join(path, own))
@@ -188,7 +189,8 @@ export function saveFile(base, to, name, data) {
   if (isFolder) writeFileSync(path, data, { flag: 'wx' }) // fails when another agent was quicker
   else {
     // the old file goes only when the new one is whole, and keeps its content where it has another name
-    const part = `${path}.${process.pid}.part`
+    const part = `${path}.${randomUUID()}.part`
+    writeFileSync(part, '', { flag: 'wx' })
     try {
       writeFileSync(part, data)
       renameSync(part, path)
