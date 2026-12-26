@@ -1,7 +1,8 @@
 // `specbeacon init [name]`: sets up the design folder (design/) of the workspace you are in, from templates/project.
 //
 // The name is required (the user names the project: ask them when they have not). In a terminal the command asks
-// for it; without one it stops with an error, so an agent cannot invent a name.
+// for it; without one it stops with an error, so an agent cannot invent a name. What the design is for is asked too;
+// without a terminal it is the web, and the output says how to choose phones.
 //
 // Creates design/ (tokens.json, studio.json, project.ts, master/, screens/, flows.ts, prototypes/, assets/), builds its
 // tokens, writes design/tsconfig.json (for editors and the typecheck), adds the design rules to the workspace's AGENTS.md
@@ -12,7 +13,7 @@ import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ask, inTerminal } from './ask.mjs'
 import { git, offerRepository } from './git.mjs'
-import { DEFAULT_TARGETS, ROOT, TARGETS } from './project.mjs'
+import { ROOT, TARGETS } from './project.mjs'
 import { writeWorkspaceTsconfig } from './typecheck.mjs'
 import { setupMcp } from './setup-mcp.mjs'
 import { updateRules } from './update-rules.mjs'
@@ -23,16 +24,19 @@ const args = process.argv.slice(2)
 const flag = (k) => args.includes(`--${k}`)
 const opt = (k) => (flag(k) ? args[args.indexOf(`--${k}`) + 1] : undefined)
 const valueOf = new Set(['--title', '--prefix', '--targets'])
+/** The targets of a design, by what it is for. */
+const USES = { web: ['react'], phones: ['react-native', 'flutter'], both: ['react', 'react-native', 'flutter'] }
 const positional = args.filter((a, i) => !a.startsWith('--') && !valueOf.has(args[i - 1]))
 
 if (flag('help') || args.includes('-h')) {
-  console.log(`Usage: ${cli()} init [name] [--title "Display Title"] [--prefix <token-prefix>] [--targets react-native,flutter]
+  console.log(`Usage: ${cli()} init [name] [--title "Display Title"] [--prefix <token-prefix>] [--targets nextjs]
 
   Run it in the workspace (the PRD folder) that should get a design/ folder.
   name      the project's name, e.g. "acme" or "Acme Dashboard"; required (asked for when missing)
   --title   display title (default: the name, title-cased)
   --prefix  prefix of the design-token names: --<prefix>-color-..., Flutter / Swift <Prefix>Colors (default: the slug)
-  --targets platforms developers build it in, comma-separated: ${TARGETS.join(', ')} (default: ${DEFAULT_TARGETS.join(',')})`)
+  --targets platforms developers build it in, comma-separated: ${TARGETS.join(', ')} (asked for when missing;
+            without a terminal ${USES.web}, for the web; for phones ${USES.phones})`)
   process.exit(0)
 }
 
@@ -62,7 +66,12 @@ if (!/^[a-z][a-z0-9-]{1,29}$/.test(slug)) fail(`"${name}" is not a usable projec
 const title = opt('title') ?? (/[A-Z\s]/.test(name) ? name.trim().replace(/\s+/g, ' ') : words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' '))
 if (/["'\\`$<>{}]/.test(title)) fail(`the title "${title}" has a character that cannot go into the project files (" ' \\ \` $ < > { }); pass another with --title.`)
 const prefix = opt('prefix') ?? slug
-const targets = (opt('targets') ?? DEFAULT_TARGETS.join(',')).split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
+let use = flag('targets') || inTerminal() ? undefined : 'web'
+while (!flag('targets') && !use) {
+  const said = await ask('What is it for: the web, phones or both? [web] ').catch(() => fail('cancelled. Nothing was created.'))
+  use = Object.keys(USES).find((k) => k.startsWith(said.toLowerCase())) // Enter is the first, the web
+}
+const targets = (use ? USES[use].join(',') : opt('targets') ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
 const unknown = targets.filter((t) => !TARGETS.includes(t))
 if (unknown.length || !targets.length) fail(`unknown target ${unknown.join(', ') || '(none)'}: use ${TARGETS.join(', ')}.`)
 if (!/^[a-z][a-z0-9-]*$/.test(prefix)) fail(`the token prefix "${prefix}" must be lowercase letters, digits and hyphens, starting with a letter.`)
@@ -143,7 +152,7 @@ const samples = [
 console.log(`
 Created ${relative(workspace, dest)}/  (${title}, token prefix "${prefix}", targets ${targets.join(", ")}, Flutter / Swift types ${prefix.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('')}Colors, ...)
 ${changed.map((c) => `  updated ${c}`).join('\n')}
-
+${use && !inTerminal() ? `\nMade for the web, because nothing said otherwise. For phones, set "targets" in design/studio.json to ${JSON.stringify(USES.phones)} and run  ${cli()} stack --refresh --yes\n` : ''}
 Next:
   1. ${cli()} dev                    the studio opens on the starter (an example Welcome / Home flow)
   2. edit design/tokens.json           the starter values are placeholders: put the brand's colours, type, spacing, radius, shadows (${cli()} tokens)

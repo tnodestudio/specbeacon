@@ -30,7 +30,7 @@ const check = (...args) =>
 
 before(() => {
   ws = realpathSync(mkdtempSync(join(tmpdir(), 'ds-check-')))
-  const r = spawnSync(process.execPath, [CLI, 'init', 'Check'], { cwd: ws, encoding: 'utf8' })
+  const r = spawnSync(process.execPath, [CLI, 'init', 'Check', '--targets', 'react-native,flutter'], { cwd: ws, encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /no repository\. Run:\n {2}git init\n {2}git add design AGENTS\.md /)
 })
@@ -44,10 +44,19 @@ test('a new project passes, and both branches of its decision are tried', { skip
   assert.deepEqual(r.prototypes.notes, [])
 })
 
-test('a design that is only for the web starts with pages as wide as one', { skip }, async () => {
+test('a design may name its classes as the studio names its own', { skip }, async () => {
+  edit('screens/frames.tsx', '\n]', "\n  { id: 'named', title: 'named', page: 'Home', width: 390, height: 300, render: () => <div><div className=\"panel\" style={{ height: 300 }} /></div> },\n]")
+  const r = await check('--only', 'heights', '--match', 'named')
+  assert.deepEqual([r.heights.about, r.heights.problems], ['1 frame', []])
+})
+
+test('a design is for the web unless something else is said, and starts with pages as wide as one', async () => {
   const cwd = join(ws, 'web')
   mkdirSync(cwd)
-  assert.equal(spawnSync(process.execPath, [CLI, 'init', 'Web', '--targets', 'nextjs'], { cwd, encoding: 'utf8' }).status, 0)
+  const r = spawnSync(process.execPath, [CLI, 'init', 'Web'], { cwd, encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /For phones, set "targets" in design\/studio\.json to \["react-native","flutter"\]/)
+  assert.deepEqual(JSON.parse(readFileSync(join(cwd, 'design', 'studio.json'), 'utf8')).targets, ['react'])
   const made = ['project.ts', 'prototypes/index.tsx', 'screens/Example.tsx', 'screens/Example.md', 'screens/frames.tsx'].map((f) => readFileSync(join(cwd, 'design', f), 'utf8')).join('')
   assert.equal(made.match(/platform: 'mobile'|\b(390|844)\b|mobile-/g), null)
 })
