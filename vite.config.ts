@@ -1,9 +1,10 @@
-import { defineConfig, type Plugin, type ViteDevServer } from 'vite'
+import { defineConfig, normalizePath, type Plugin, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
+import postcss from 'postcss'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { createActivity, createActivityLog } from './scripts/activity.mjs'
 import { createSpecs, fileIdFor, injectSpec } from './scripts/frame-spec.mjs'
 import { frameList, frameSpecFor, invalidateFrames, sectionSpecFor, writeSectionPages, writeSpecIndex } from './scripts/spec-index.mjs'
@@ -311,6 +312,29 @@ function installDeps(): Plugin {
   }
 }
 
+/**
+ * The studio's classes style the studio, and not the designs it draws, so a design may name a class as it likes, also
+ * "section" or "panel". Rules without a class, as `button` and `*`, do reach a design: every design was drawn on them.
+ */
+function ownStyles(): Plugin {
+  const src = normalizePath(realpathSync(path.join(__dirname, 'src'))) + '/'
+  // :where() adds no weight, so the rules keep their order among themselves
+  const outside = ':not(:where([data-frame-body], .live-screen, .live-layer, .concept-layer) *)'
+  return {
+    name: 'own-styles',
+    enforce: 'pre',
+    transform(css, id) {
+      const file = id.split('?')[0]
+      if (!file.startsWith(src) || !file.endsWith('.css') || file === `${src}studio/in-design.css`) return
+      const root = postcss.parse(css, { from: file })
+      root.walkRules(/\.[a-z]/i, (rule) => {
+        rule.selectors = rule.selectors.map((s) => (/\.[a-z]/i.test(s) ? s.replace(/(::.*)?$/, `${outside}$1`) : s))
+      })
+      return { code: root.toString(), map: null }
+    },
+  }
+}
+
 /** Dev server: says whether this studio runs for the design folder asked about (`specbeacon browse dev`). */
 function whichDesign(): Plugin {
   return {
@@ -325,7 +349,7 @@ function whichDesign(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [installDeps(), react(), whichDesign(), studioIcon(), liveTokens(), liveActivity(), frameLinks()],
+  plugins: [installDeps(), ownStyles(), react(), whichDesign(), studioIcon(), liveTokens(), liveActivity(), frameLinks()],
   resolve: {
     alias: {
       '@project': dir,
