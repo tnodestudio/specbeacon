@@ -41,7 +41,11 @@ for (const path of ['CLAUDE.md', 'app/.claude/CLAUDE.md', 'app/CLAUDE.local.md']
     assert.equal(readFileSync(join(top, path), 'utf8'), 'Use pnpm.')
   })
 
-test('a file that imports AGENTS.md already is enough', () => {
+test('a file that imports AGENTS.md already is enough, and one that imports another AGENTS.md is not', () => {
   put('app/.claude/CLAUDE.md', 'Read @../AGENTS.md first.')
   assert.equal(reachClaude(ws), null)
+  put('app/.claude/CLAUDE.md', '@AGENTS.md')
+  put('app/CLAUDE.md', '@../AGENTS.md')
+  assert.equal(reachClaude(ws), 'one line added')
+  assert.equal(own(), '@../AGENTS.md\n\n@AGENTS.md\n')
 })

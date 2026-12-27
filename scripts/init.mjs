@@ -66,7 +66,7 @@ if (!name) {
 const words = name.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, (d) => (d === 'đ' ? 'd' : 'D')).split(/[^a-zA-Z0-9]+/).filter(Boolean)
 const slug = words.join('-').toLowerCase()
 if (!/^[a-z][a-z0-9-]{1,29}$/.test(slug)) fail(`"${name}" is not a usable project name: use 2 to 30 letters, digits or hyphens, starting with a letter.`)
-const title = opt('title') ?? (/[A-Z\s]/.test(name) ? name.trim().replace(/\s+/g, ' ') : words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' '))
+const title = opt('title') ?? (/[\p{Lu}\s]/u.test(name) ? name.trim().replace(/\s+/g, ' ') : words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' '))
 if (/["'\\`$<>{}]/.test(title)) fail(`the title "${title}" has a character that cannot go into the project files (" ' \\ \` $ < > { }); pass another with --title.`)
 const prefix = opt('prefix') ?? slug
 let use = flag('targets') || inTerminal() ? undefined : 'web'

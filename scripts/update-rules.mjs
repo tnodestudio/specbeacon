@@ -4,7 +4,7 @@
 // marker existed end at the first heading that is not one of the studio's. Everything else in AGENTS.md is kept.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ROOT, projectSettings } from './project.mjs'
 
@@ -69,7 +69,7 @@ const IMPORT = '@AGENTS.md'
  * when nothing is needed.
  */
 export function reachClaude(workspace, { dryRun = false } = {}) {
-  const rules = join(workspace, 'AGENTS.md')
+  const rules = resolve(workspace, 'AGENTS.md')
   const own = join(workspace, 'CLAUDE.md')
   const inFolder = (dir) => ['CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md'].map((f) => join(dir, f)).filter((f) => existsSync(f))
   const here = inFolder(workspace)
@@ -80,7 +80,9 @@ export function reachClaude(workspace, { dryRun = false } = {}) {
     if (dir === dirname(dir)) break
   }
   if (!here.length && !above.length) return null
-  const reads = (f) => /(^|\s)@(\.{1,2}\/)?AGENTS\.md(?![\w/])/m.test(readFileSync(f, 'utf8')) || (existsSync(rules) && realpathSync(f) === realpathSync(rules))
+  // an import goes by the folder of the file it stands in
+  const imports = (f) => [...readFileSync(f, 'utf8').matchAll(/(?:^|\s)@(\S*AGENTS\.md)(?![\w/])/gm)].map(([, to]) => resolve(dirname(f), to))
+  const reads = (f) => imports(f).includes(rules) || (existsSync(rules) && realpathSync(f) === realpathSync(rules))
   if (here.some(reads)) return null
   const was = existsSync(own) ? readFileSync(own, 'utf8') : ''
   if (!dryRun) writeFileSync(own, `${was}${was && !was.endsWith('\n') ? '\n' : ''}${was ? '\n' : ''}${IMPORT}\n`)

@@ -62,16 +62,15 @@ test('a design is for the web unless something else is said, and starts with pag
   assert.equal(spawnSync(process.execPath, [CLI, 'init', '--title=-h', 'Named', '--targets=nextjs'], { cwd: named, encoding: 'utf8' }).status, 0)
   const { title, targets } = JSON.parse(readFileSync(join(named, 'design', 'studio.json'), 'utf8'))
   assert.deepEqual([title, targets], ['-h', ['nextjs']])
+  // a name keeps its letters when their marks go
+  for (const [name, is] of [['Đặt lịch cắt tóc', 'dat-lich-cat-toc'], ['Éclair', 'eclair']]) {
+    rmSync(join(named, 'design'), { recursive: true })
+    assert.equal(spawnSync(process.execPath, [CLI, 'init', name], { cwd: named, encoding: 'utf8' }).status, 0)
+    const { title, prefix } = JSON.parse(readFileSync(join(named, 'design', 'studio.json'), 'utf8'))
+    assert.deepEqual([title, prefix], [name, is])
+  }
   const made = ['project.ts', 'prototypes/index.tsx', 'screens/Example.tsx', 'screens/Example.md', 'screens/frames.tsx'].map((f) => readFileSync(join(cwd, 'design', f), 'utf8')).join('')
   assert.equal(made.match(/platform: 'mobile'|\b(390|844)\b|mobile-/g), null)
-})
-
-test('a name keeps its letters when their marks go', () => {
-  const cwd = join(ws, 'marks')
-  mkdirSync(cwd)
-  assert.equal(spawnSync(process.execPath, [CLI, 'init', 'Đặt lịch cắt tóc'], { cwd, encoding: 'utf8' }).status, 0)
-  const { title, prefix } = JSON.parse(readFileSync(join(cwd, 'design', 'studio.json'), 'utf8'))
-  assert.deepEqual([title, prefix], ['Đặt lịch cắt tóc', 'dat-lich-cat-toc'])
 })
 
 test('each kind of fault is found and says where; --fix corrects the height', { skip }, async () => {
