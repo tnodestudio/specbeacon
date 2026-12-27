@@ -62,6 +62,9 @@ interface Props {
   worldOverlay?: (ctx: { world: HTMLDivElement | null; k: number; positions: Record<string, { x: number; y: number }> }) => React.ReactNode
 }
 
+/** Sizes of the frames by `<file>/<frame>`, which `publish` measures and writes into the built page (scripts/shots.mjs). With them the canvas draws only what is in view. */
+const builtSizes = (window as { __sizes?: Record<string, Size> }).__sizes
+
 export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, openPin, still, pinColor, onPin, onPick, onAt }, ref) {
   const [menu, setMenu] = useState<{ x: number; y: number; id: string; section?: string } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -92,7 +95,12 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
   }, [view])
   const fitted = useRef<string | null>(null)
 
-  const sizeOf = useCallback((f: FrameDef): Size | undefined => sizes[f.id] ?? (f.width && f.height ? { w: f.width, h: f.height } : undefined), [sizes])
+  // Sizes go by file and frame: two files may each have a frame of one id, and one that is out of sight is not measured.
+  const file = fileKey.split('::')[0]
+  const sizeOf = useCallback(
+    (f: FrameDef): Size | undefined => sizes[`${file}/${f.id}`] ?? (f.width && f.height ? { w: f.width, h: f.height } : builtSizes?.[`${file}/${f.id}`]),
+    [file, sizes],
+  )
 
   // Shelf-pack frames that have no explicit position.
   const positions = useMemo(() => {
@@ -177,7 +185,14 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     return out
   }, [frames, sizeOf])
 
-  // Measure frame bodies.
+  // Measure frame bodies. One that comes into view later is observed as it is drawn (its ref, below).
+  const observer = useRef<ResizeObserver | null>(null)
+  const observed = useRef(new WeakSet<Element>())
+  const observe = (el: Element) => {
+    if (!observer.current || observed.current.has(el)) return
+    observed.current.add(el)
+    observer.current.observe(el)
+  }
   useLayoutEffect(() => {
     const ro = new ResizeObserver(() => {
       setSizes((prev) => {
@@ -186,17 +201,20 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
         for (const [id, el] of bodies.current) {
           const w = el.offsetWidth
           const h = el.offsetHeight
-          if (!prev[id] || prev[id].w !== w || prev[id].h !== h) {
-            next[id] = { w, h }
+          const key = `${file}/${id}`
+          if (!prev[key] || prev[key].w !== w || prev[key].h !== h) {
+            next[key] = { w, h }
             changed = true
           }
         }
         return changed ? next : prev
       })
     })
-    for (const el of bodies.current.values()) ro.observe(el)
+    observer.current = ro
+    observed.current = new WeakSet()
+    bodies.current.forEach(observe)
     return () => ro.disconnect()
-  }, [frames])
+  }, [file, frames])
 
   const bounds = useCallback(
     (ids?: string[]) => {
@@ -473,12 +491,14 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
   const ch = container.current?.clientHeight ?? 1000
   const margin = 300
   const inView = (f: FrameDef) => {
-    if (!(f.width && f.height)) return true
+    // measured alone does not count: a frame may change its size as long as it is drawn
+    const s = f.width && f.height ? { w: f.width, h: f.height } : builtSizes?.[`${file}/${f.id}`] && sizeOf(f)
+    if (!s) return true
     const p = positions[f.id]
     if (!p) return true
     const x0 = p.x * view.k + view.x
     const y0 = p.y * view.k + view.y
-    return x0 < cw + margin && x0 + f.width * view.k > -margin && y0 < ch + margin && y0 + f.height * view.k > -margin
+    return x0 < cw + margin && x0 + s.w * view.k > -margin && y0 < ch + margin && y0 + s.h * view.k > -margin
   }
   const selectedFrameId = selected?.closest('[data-frame-id]')?.getAttribute('data-frame-id')
 
@@ -599,8 +619,9 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
                   data-frame-id={f.id}
                   data-live={f.live || undefined}
                   ref={(el) => {
-                    if (el) bodies.current.set(f.id, el)
-                    else bodies.current.delete(f.id)
+                    if (!el) return void bodies.current.delete(f.id)
+                    bodies.current.set(f.id, el)
+                    observe(el)
                   }}
                 >
                   <FrameBoundary source={f.render}>
@@ -608,7 +629,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
                   </FrameBoundary>
                 </div>
               ) : (
-                <div className={`frame-body ${f.bare ? 'is-bare' : ''}`} style={{ width: f.width, height: f.height }} />
+                <div className={`frame-body ${f.bare ? 'is-bare' : ''}`} style={{ width: sizeOf(f)?.w, height: sizeOf(f)?.h }} />
               )}
               {/* frames are static on the canvas (FrameDef.live): the cover takes the pointer, inspection finds the
                   layers under it by position */}

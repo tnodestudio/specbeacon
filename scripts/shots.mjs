@@ -2,10 +2,14 @@
 // spec/shots/<file>/<frame>.webp, each name encoded as in an address. They show the whole frame, down to TALLEST times
 // its width; below that the foot is cut, and the frame's entry in spec/index.json gets `shotCut: true` (the index is
 // written before the pictures, so this step adds it). A frame is taken once it has settled (drawFrame says what that is),
-// with each of its parts scrolled as it then is. A picture is an extra: a frame that cannot be drawn gets none, and without a browser there are none, but the publish goes on.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+// with each of its parts scrolled as it then is. A frame whose hash had its picture taken before gets that one again:
+// the pictures are kept beside the built site, in shots/<version of the studio>. The size of each frame goes into the
+// site's page too, for the canvas (src/studio/Canvas.tsx, builtSizes). A picture is an extra: a frame that cannot be drawn gets none, and without a browser there are none, but the publish goes on.
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { launchBrowser } from './browser.mjs'
+import { ROOT } from './project.mjs'
+import { filesToSend } from './publish.mjs'
 
 const WIDTH = 240 // three times the width they are shown at
 const TALLEST = 12 // times the frame's width; our longest frame is 7.7. At WIDTH it stays far below WebP's 16,383 px
@@ -122,14 +126,81 @@ async function showCopy({ html, css }) {
   return { x, y, width, height }
 }
 
-/** Takes the pictures of the built site in `dist` into it. Returns how many, of how many frames. Throws without a browser. */
+/** Writes a file whole or not at all: a write that breaks off (a full disk) leaves the one that was there. */
+function writeWhole(path, text) {
+  const part = `${path}.part`
+  try {
+    writeFileSync(part, text)
+    renameSync(part, path)
+  } finally {
+    rmSync(part, { force: true })
+  }
+}
+
+/** The pictures taken before with this version of the studio: { [hash]: { w, h, cut } }, and where each is. Those of other versions go. */
+function openKept(dist) {
+  const all = join(dirname(dist), 'shots')
+  const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  const dir = join(all, version)
+  mkdirSync(dir, { recursive: true })
+  for (const old of readdirSync(all)) if (old !== version) rmSync(join(all, old), { recursive: true, force: true })
+  const list = join(dir, 'frames.json')
+  let frames = {}
+  try {
+    frames = JSON.parse(readFileSync(list, 'utf8'))
+  } catch {
+    // none yet
+  }
+  const at = (hash) => join(dir, `${hash}.webp`)
+  return { frames, at, has: (hash) => Boolean(hash && frames[hash] && existsSync(at(hash))), save: () => writeWhole(list, JSON.stringify(frames)) }
+}
+
+/** Takes the pictures of the built site in `dist` into it. Returns how many, of how many frames. Throws without a browser if one is needed. */
 export async function takeShots(dist, { within = 180_000 } = {}) {
   const index = JSON.parse(readFileSync(join(dist, 'spec/index.json'), 'utf8'))
   rmSync(join(dist, 'spec/shots'), { recursive: true, force: true })
+  const kept = openKept(dist)
+  const sizes = {} // by <file>/<frame>
+  const cut = new Set() // frames whose picture ends above their foot
+  let taken = 0
+  const have = (frame, { w, h, cut: short }) => {
+    sizes[`${frame.file}/${frame.id}`] = { w, h }
+    if (short) cut.add(frame)
+    taken++
+  }
+  const place = (frame) => {
+    const to = join(dist, shotPath(frame.file, frame.id))
+    mkdirSync(dirname(to), { recursive: true })
+    return to
+  }
+  const missing = index.frames.filter((f) => !kept.has(f.hash))
+  for (const f of index.frames) {
+    if (!kept.has(f.hash)) continue
+    copyFileSync(kept.at(f.hash), place(f))
+    have(f, kept.frames[f.hash])
+  }
+  if (missing.length) await draw(dist, missing, within, (frame, picture, size) => {
+    writeFileSync(place(frame), picture)
+    have(frame, size)
+    if (!frame.hash) return
+    writeFileSync(kept.at(frame.hash), picture)
+    kept.frames[frame.hash] = size
+  })
+  kept.save()
+  for (const f of index.frames) {
+    if (cut.has(f)) f.shotCut = true
+    else delete f.shotCut
+  }
+  writeWhole(join(dist, 'spec/index.json'), JSON.stringify(index, null, 1))
+  const page = join(dist, 'index.html')
+  writeWhole(page, readFileSync(page, 'utf8').replace('</head>', () => `<script>window.__sizes=${JSON.stringify(sizes).replaceAll('<', '\\u003c')}</script></head>`))
+  return { taken, frames: index.frames.length }
+}
+
+/** Draws `frames` of the built site and gives `done` each one's picture and size, as far as it gets in `within` ms. */
+async function draw(dist, frames, within, done) {
   const browser = await launchBrowser()
   const timer = setTimeout(() => browser.close(), within) // what is under way then fails, and so ends
-  let taken = 0
-  const cut = new Set() // frames whose picture ends above their foot
   try {
     // a window of its own for each page: of the pages in one window, all but the front one get one frame a second, and
     // a frame measures itself as frames are drawn
@@ -142,9 +213,9 @@ export async function takeShots(dist, { within = 180_000 } = {}) {
       })
       return ctx.newPage()
     }
-    const jobs = [...new Set(index.frames.map((f) => f.file))].flatMap((file) => {
-      const frames = index.frames.filter((f) => f.file === file)
-      return Array.from({ length: Math.ceil(frames.length / PER_PAGE) }, (_, i) => [file, frames.slice(i * PER_PAGE, (i + 1) * PER_PAGE)])
+    const jobs = [...new Set(frames.map((f) => f.file))].flatMap((file) => {
+      const own = frames.filter((f) => f.file === file)
+      return Array.from({ length: Math.ceil(own.length / PER_PAGE) }, (_, i) => [file, own.slice(i * PER_PAGE, (i + 1) * PER_PAGE)])
     })
     const take = async ([file, frames]) => {
       const [studio, copy] = await Promise.all([open(), open()])
@@ -165,11 +236,7 @@ export async function takeShots(dist, { within = 180_000 } = {}) {
           const height = Math.min(at.height, at.width * TALLEST)
           const clip = { ...at, height, scale: Math.min(1, WIDTH / at.width) }
           const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality: 80, clip, captureBeyondViewport: true })
-          const to = join(dist, shotPath(file, id))
-          mkdirSync(dirname(to), { recursive: true })
-          writeFileSync(to, Buffer.from(data, 'base64'))
-          taken++
-          if (height < at.height) cut.add(frame)
+          done(frame, Buffer.from(data, 'base64'), { w: Math.round(at.width), h: Math.round(at.height), cut: height < at.height })
         } catch {
           if (!browser.isConnected()) return
         }
@@ -185,20 +252,6 @@ export async function takeShots(dist, { within = 180_000 } = {}) {
     clearTimeout(timer)
     await browser.close().catch(() => {})
   }
-  for (const f of index.frames) {
-    if (cut.has(f)) f.shotCut = true
-    else delete f.shotCut
-  }
-  // whole or not at all: a write that breaks off (a full disk) leaves the index the build wrote
-  const whole = join(dist, 'spec/index.json')
-  const part = `${whole}.part`
-  try {
-    writeFileSync(part, JSON.stringify(index, null, 1))
-    renameSync(part, whole)
-  } finally {
-    rmSync(part, { force: true })
-  }
-  return { taken, frames: index.frames.length }
 }
 
 /** The pictures as a step of `publish`: says how it went, and never stops it. */
@@ -206,7 +259,7 @@ export async function addShots(dist) {
   try {
     const { frames } = JSON.parse(readFileSync(join(dist, 'spec/index.json'), 'utf8'))
     rmSync(join(dist, 'spec/shots'), { recursive: true, force: true })
-    const files = readdirSync(dist, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length
+    const files = filesToSend(dist).length
     if (files + frames.length > MAX_FILES) throw new Error(`with them the build would have more than ${MAX_FILES} files.`)
     const r = await takeShots(dist)
     console.log(`Took small pictures of ${r.taken} of ${r.frames} frames.`)

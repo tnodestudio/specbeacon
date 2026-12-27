@@ -88,7 +88,8 @@ removes the others. Concepts are not built by developers and do not count.
 To get new versions: `sb update`. It prints what changed (`RELEASE.md`). Then, in each workspace, run
 `sb update-rules`: it replaces the design-studio section of `AGENTS.md` (between `<!-- design-studio -->`
 and `<!-- /design-studio -->`) with this version's rules, keeps everything else in the file, and says what changed
-(`--dry-run` to preview). Restart the agent afterwards. You never need `init` again: it refuses a workspace that has
+(`--dry-run` to preview). Claude Code reads only `CLAUDE.md` where there is one, so a workspace with one, or in a folder with one,
+gets the line `@AGENTS.md` in its `CLAUDE.md`. Restart the agent afterwards. You never need `init` again: it refuses a workspace that has
 `design/`, and everything else comes from the installed studio.
 
 ### Prompts for a new project
@@ -243,7 +244,8 @@ Sources recorded before 0.31 have no section hashes, so any edit of the PRD stil
 
 `sb publish` sends the design to https://studio.tnodes.com, where only your team can open it, comment on it and
 approve it. It only runs when you run it. With Chrome or Chromium on the machine it also takes a small picture of each
-frame, for the team's lists; without one it publishes without them. How it goes, versions and drafts, CI: https://studio.tnodes.com/docs/publish.
+frame, for the team's lists; without one it publishes without them. Pictures of frames that did not change are kept in
+`.design-studio/shots/` and used again. How it goes, versions and drafts, CI: https://studio.tnodes.com/docs/publish.
 
 Beyond that page:
 
