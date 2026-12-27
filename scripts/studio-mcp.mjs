@@ -148,7 +148,8 @@ async function withFrame(t, scale, fn) {
   try {
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: scale, ...(PASSWORD ? { httpCredentials: { username: USER, password: PASSWORD, origin: new URL(STUDIO_URL).origin } } : {}) })
     const page = await ctx.newPage()
-    const res = await page.goto(`${STUDIO_URL}/f/${t.file}/${encodeURIComponent(t.frame)}`).catch((e) => e)
+    // the file, not the frame's own link: that one draws every frame of a page without known sizes before it is ready
+    const res = await page.goto(`${STUDIO_URL}/s/${encodeURIComponent(t.file)}`).catch((e) => e)
     if (res instanceof Error) throw new Fail(`Studio not reachable at ${STUDIO_URL}${REMOTE ? '' : ' (start it with specbeacon dev)'}: ${res.message}`)
     await page.waitForFunction(() => window.__studio && window.__studio.frames().length > 0, null, { timeout: 30000 }).catch(() => {
       throw new Fail(`The page at ${STUDIO_URL} did not open as a design studio with frames in 30 seconds.${REMOTE ? '' : ' The design may not compile: run check.'}`)
