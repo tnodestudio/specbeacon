@@ -30,7 +30,7 @@ sb dev                # the studio on http://localhost:5173
 ```
 
 `init` builds `design/` from `templates/project/` (starter tokens, an example screen, flow and prototype), adds the
-design rules to the workspace's `AGENTS.md`, and registers the studio's MCP server for Claude Code (`.mcp.json`), Kiro
+design rules to the workspace's `AGENTS.md` (and a line to its `CLAUDE.md` where Claude Code would not read them), and registers the studio's MCP server for Claude Code (`.mcp.json`), Kiro
 (`.kiro/settings/mcp.json`) and opencode (`opencode.json`). Nothing of the studio is copied into the workspace. Options: `--title`,
 `--prefix` (token names), `--targets` (see below).
 
@@ -46,7 +46,7 @@ design rules to the workspace's `AGENTS.md`, and registers the studio's MCP serv
 | `sb setup-mcp` | Registers that server in the workspace (Claude Code, Kiro, opencode); `init` already does it. Run it in workspaces made before 0.8.0, and with `--force` in ones made before 0.27.0, whose configs start the command by its old name, `design-studio` |
 | `sb drift` | Specs whose PRD sections changed since they were written (`--prd <path>` for one PRD, `--json` for agents). Specs record their PRD and its sections with the MCP tool `set_spec_source`; `--upgrade` adds section hashes to records from before 0.31 |
 | `sb stack` | The developer stack: framework and library per job, per target, with versions (`--refresh` looks up newer releases; `--yes` applies them) |
-| `sb update-rules` | Refreshes the design rules in the workspace's `AGENTS.md` to the installed studio version (only the design-studio section; `--dry-run` previews). Run it after `sb update` |
+| `sb update-rules` | Refreshes the design rules in the workspace's `AGENTS.md` to the installed studio version (only the design-studio section; `--dry-run` previews), and has a `CLAUDE.md` import them. Run it after `sb update` |
 
 Publishing to your team (`publish`, `browse`, `status`, `login`) and keeping up to date: https://studio.tnodes.com/docs/commands.
 

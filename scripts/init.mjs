@@ -16,7 +16,7 @@ import { git, offerRepository } from './git.mjs'
 import { ROOT, TARGETS } from './project.mjs'
 import { writeWorkspaceTsconfig } from './typecheck.mjs'
 import { setupMcp } from './setup-mcp.mjs'
-import { updateRules } from './update-rules.mjs'
+import { reachClaude, updateRules } from './update-rules.mjs'
 import { initStack, stackLines } from './stack.mjs'
 import { cli } from './cli-name.mjs'
 
@@ -79,7 +79,7 @@ if (unknown.length || !targets.length) fail(`unknown target ${unknown.join(', ')
 if (!/^[a-z][a-z0-9-]*$/.test(prefix)) fail(`the token prefix "${prefix}" must be lowercase letters, digits and hyphens, starting with a letter.`)
 
 // what this command may write, so that a first commit holds only the files it made
-const mine = ['design', 'AGENTS.md', '.gitignore', '.mcp.json', '.kiro/settings/mcp.json', 'opencode.json'].filter((f) => !existsSync(join(workspace, f)))
+const mine = ['design', 'AGENTS.md', 'CLAUDE.md', '.gitignore', '.mcp.json', '.kiro/settings/mcp.json', 'opencode.json'].filter((f) => !existsSync(join(workspace, f)))
 
 const template = join(ROOT, 'templates', 'project')
 if (!existsSync(template)) fail('templates/project is missing from the studio install.')
@@ -128,6 +128,8 @@ try {
 const changed = []
 const rules = updateRules(workspace, dest)
 if (rules.status !== 'unchanged') changed.push({ created: 'AGENTS.md (created)', added: 'AGENTS.md (design rules added)', updated: 'AGENTS.md (design rules updated)' }[rules.status])
+const claude = reachClaude(workspace)
+if (claude) changed.push(`CLAUDE.md (${claude}: @AGENTS.md, so that Claude Code reads the design rules)`)
 // the developer stack: today's releases of each target's libraries, pinned in studio.json
 console.log('Looking up the current releases for the developer stack...')
 const stack = await initStack(dest, targets)

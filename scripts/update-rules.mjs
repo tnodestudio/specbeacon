@@ -2,8 +2,9 @@
 // rules (templates/workspace/AGENTS.md), so rule changes in new studio versions reach existing workspaces.
 // The section runs from `<!-- design-studio -->` to `<!-- /design-studio -->`. Sections written before the end
 // marker existed end at the first heading that is not one of the studio's. Everything else in AGENTS.md is kept.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ROOT, projectSettings } from './project.mjs'
 
@@ -60,6 +61,32 @@ export function updateRules(workspace, designDir, { dryRun = false } = {}) {
   return { status: at ? 'updated' : 'added', file, before: md, after: next }
 }
 
+const IMPORT = '@AGENTS.md'
+
+/**
+ * Claude Code reads no AGENTS.md where a CLAUDE.md is in the folder or above it (code.claude.com/docs/en/memory). Then
+ * the workspace's CLAUDE.md gets a line that imports it. Returns what was done ('created' | 'one line added'), or null
+ * when nothing is needed.
+ */
+export function reachClaude(workspace, { dryRun = false } = {}) {
+  const rules = join(workspace, 'AGENTS.md')
+  const own = join(workspace, 'CLAUDE.md')
+  const inFolder = (dir) => ['CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md'].map((f) => join(dir, f)).filter((f) => existsSync(f))
+  const here = inFolder(workspace)
+  const above = []
+  // the one in ~/.claude is for every project, and stops nothing
+  for (let dir = dirname(workspace); ; dir = dirname(dir)) {
+    above.push(...inFolder(dir).filter((f) => f !== join(homedir(), '.claude/CLAUDE.md')))
+    if (dir === dirname(dir)) break
+  }
+  if (!here.length && !above.length) return null
+  const reads = (f) => /(^|\s)@(\.{1,2}\/)?AGENTS\.md(?![\w/])/m.test(readFileSync(f, 'utf8')) || (existsSync(rules) && realpathSync(f) === realpathSync(rules))
+  if (here.some(reads)) return null
+  const was = existsSync(own) ? readFileSync(own, 'utf8') : ''
+  if (!dryRun) writeFileSync(own, `${was}${was && !was.endsWith('\n') ? '\n' : ''}${was ? '\n' : ''}${IMPORT}\n`)
+  return was ? 'one line added' : 'created'
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [workspace, designDir] = process.argv.slice(2)
   const dryRun = process.argv.includes('--dry-run')
@@ -74,5 +101,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`  ${added.length} line(s) new or changed, ${removed.length} replaced. The rest of AGENTS.md is unchanged.`)
     if (dryRun) for (const l of added.slice(0, 40)) console.log(`  + ${l.slice(0, 160)}`)
   }
-  if (r.status !== 'unchanged' && !dryRun) console.log('Restart the agent (or start a new session) so it reads the new rules.')
+  const claude = reachClaude(workspace, { dryRun })
+  if (claude) console.log(`${dryRun ? '(dry run) would have changed ' : ''}CLAUDE.md: ${claude}, ${IMPORT}. Without it Claude Code does not read the design rules.`)
+  if ((r.status !== 'unchanged' || claude) && !dryRun) console.log('Restart the agent (or start a new session) so it reads the new rules.')
 }
