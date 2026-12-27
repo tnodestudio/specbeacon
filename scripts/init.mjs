@@ -62,7 +62,8 @@ if (!name) {
   name = await ask('What is the project called? ').catch(() => fail('cancelled. Nothing was created.'))
   if (!name) fail('no name given.')
 }
-const words = name.split(/[^a-zA-Z0-9]+/).filter(Boolean)
+// letters keep their place without their marks: "Cà phê" gives ca-phe
+const words = name.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, (d) => (d === 'đ' ? 'd' : 'D')).split(/[^a-zA-Z0-9]+/).filter(Boolean)
 const slug = words.join('-').toLowerCase()
 if (!/^[a-z][a-z0-9-]{1,29}$/.test(slug)) fail(`"${name}" is not a usable project name: use 2 to 30 letters, digits or hyphens, starting with a letter.`)
 const title = opt('title') ?? (/[A-Z\s]/.test(name) ? name.trim().replace(/\s+/g, ' ') : words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' '))

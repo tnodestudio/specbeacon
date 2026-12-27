@@ -66,6 +66,14 @@ test('a design is for the web unless something else is said, and starts with pag
   assert.equal(made.match(/platform: 'mobile'|\b(390|844)\b|mobile-/g), null)
 })
 
+test('a name keeps its letters when their marks go', () => {
+  const cwd = join(ws, 'marks')
+  mkdirSync(cwd)
+  assert.equal(spawnSync(process.execPath, [CLI, 'init', 'Đặt lịch cắt tóc'], { cwd, encoding: 'utf8' }).status, 0)
+  const { title, prefix } = JSON.parse(readFileSync(join(cwd, 'design', 'studio.json'), 'utf8'))
+  assert.deepEqual([title, prefix], ['Đặt lịch cắt tóc', 'dat-lich-cat-toc'])
+})
+
 test('each kind of fault is found and says where; --fix corrects the height', { skip }, async () => {
   mkdirSync(join(ws, 'docs'))
   writeFileSync(join(ws, 'docs', 'prd.md'), '# PRD\n\nhttps://check-design.pages.dev/#play/nope\n')
