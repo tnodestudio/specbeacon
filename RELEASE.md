@@ -4,6 +4,17 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.45.0 (2026-12-27)
+- Open a design on its first screens instead of its colours and type
+- Bring the design rules to Claude Code where a CLAUDE.md keeps it from reading AGENTS.md
+  - **Needs action**: run update-rules in each workspace that has a CLAUDE.md, then restart the agent.
+- Keep the letters of a project name when their marks go
+- Show an interactive prototype on a phone
+- Take an agent's screenshot without waiting for every frame of the page
+- Publish only the pictures of frames that changed, and open a large page at once
+  - **Needs action**: publish again for a design to open faster; versions already published stay as they are.
+- A link to a frame on the first page opens on that frame
+
 ## 0.44.1 (2026-12-26)
 - Save the files an agent asks for into its project
 - Replace a file only when save_to names it, and keep to the project through links
