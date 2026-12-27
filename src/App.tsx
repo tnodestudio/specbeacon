@@ -41,7 +41,9 @@ export function App() {
   const [fileId, setFileId] = useState(() => {
     if (linkedFlow.current) return linkedFlow.current.file
     const want = linked.current?.[0] ?? (linkedSection.current && decodeURIComponent(linkedSection.current[0]))
-    return want && project.files.some((f) => f.id === want) ? want : project.files[0].id
+    if (want && project.files.some((f) => f.id === want)) return want
+    // without a link: the first file with screens, not the master's colours and type
+    return (project.files.find((f) => f.kind !== 'master' && (f.frames.length || f.load)) ?? project.files[0]).id
   })
   const [selected, setSelected] = useState<{ el: Element; scale: number } | null>(null)
   const [savedFormat, setFormat] = useState<Format>(() => localStorage.getItem('format') as Format)
