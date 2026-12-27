@@ -30,7 +30,7 @@ const STUDIO = `<!doctype html><link rel="stylesheet" href="/a/s.css"><div id="a
     then[id]?.(at.firstChild.firstChild)
   } }
 </script>`
-let dist, log, said
+let ws, dist, log, said
 const site = (frames) => {
   mkdirSync(join(dist, 'spec'), { recursive: true })
   mkdirSync(join(dist, 'a'))
@@ -48,14 +48,15 @@ const sizeOf = (path) => {
 }
 
 beforeEach(() => {
-  dist = mkdtempSync(join(tmpdir(), 'shots-'))
+  ws = mkdtempSync(join(tmpdir(), 'shots-'))
+  dist = join(ws, 'dist') // the pictures are kept beside it
   log = console.log
   said = []
   console.log = (line) => said.push(line)
 })
 afterEach(() => {
   console.log = log
-  rmSync(dist, { recursive: true, force: true })
+  rmSync(ws, { recursive: true, force: true })
 })
 
 test('takes each frame whole up to the limit, marks a cut one in the index, and takes none that cannot be drawn', { skip }, async () => {
@@ -69,6 +70,22 @@ test('takes each frame whole up to the limit, marks a cut one in the index, and 
   const marked = JSON.parse(readFileSync(join(dist, 'spec/index.json'), 'utf8')).frames.filter((f) => f.shotCut).map((f) => f.id)
   assert.deepEqual(marked, ['tall'])
   assert.ok(!existsSync(join(dist, shotPath('a', 'broken'))) && !existsSync(join(dist, 'spec/shots/old')))
+})
+
+test('a frame with the hash of one drawn before gets that picture again, and the page the size of each', { skip }, async () => {
+  const frames = [{ file: 'a', id: 'one two', hash: 'h1' }, { file: 'a', id: 'tall', hash: 'h2' }]
+  site(frames)
+  await takeShots(dist)
+  const before = frames.map((f) => readFileSync(join(dist, shotPath(f.file, f.id))))
+  // the next build: one frame is new, the others are as they were. Drawn again, `tall` would now have no picture
+  rmSync(dist, { recursive: true })
+  site([...frames, { file: 'b', id: 'one', hash: 'h3' }])
+  writeFileSync(join(dist, 'index.html'), `<head></head>${STUDIO.replace('height:5000px">', '"><i data-frame-error>')}`)
+  assert.deepEqual(await takeShots(dist), { taken: 3, frames: 3 })
+  assert.deepEqual(frames.map((f) => readFileSync(join(dist, shotPath(f.file, f.id)))), before)
+  assert.deepEqual(JSON.parse(readFileSync(join(dist, 'spec/index.json'), 'utf8')).frames.map((f) => f.shotCut), [undefined, true, undefined])
+  const page = readFileSync(join(dist, 'index.html'), 'utf8')
+  assert.deepEqual(JSON.parse(/__sizes=(.*?)<\/script><\/head>/.exec(page)[1]), { 'a/one two': { w: 480, h: 240 }, 'a/tall': { w: 100, h: 5000 }, 'b/one': { w: 480, h: 240 } })
 })
 
 test('takes a frame scrolled as it is, once it has set itself up, and one that never settles all the same', { skip }, async () => {

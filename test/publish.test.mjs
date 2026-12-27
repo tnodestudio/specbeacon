@@ -103,9 +103,13 @@ test('login ends when access is not allowed', async () => {
   await assert.rejects(login({ open: browser({ error: 'access_denied' }) }), /not allowed/)
 })
 
-test('publish sends the commit, every file, and then completes the version', async () => {
+test('publish sends the commit, every file but the pages of single frames and sections, and then completes the version', async () => {
   process.env.STUDIO_TOKEN = 't'
   const { dir, dist, commit } = workspace()
+  for (const d of ['f/a/one', 's/a']) {
+    mkdirSync(join(dist, d), { recursive: true })
+    writeFileSync(join(dist, d, 'index.html'), '<p>')
+  }
   let failures = 1
   answer = (call) => (call.method === 'PUT' && failures-- > 0 ? [503] : service(call))
   assert.equal(await publish(await preparePublish(dir), dist, { pause: 1 }), `${process.env.STUDIO_SITE}/versions/v1/`)

@@ -186,7 +186,9 @@ export function LivePlayer({ project, entry, onClose }: Props) {
   const deviceW = frame?.width ?? (mobile ? 440 : 1440)
   const deviceH = mobile ? 956 : 900
   const chrome = mobile ? 28 : 40
-  const scale = Math.min(1, (vp.h - 150) / (deviceH + chrome), (vp.w - 420 - (anySteps && wide ? 332 : 0)) / (deviceW + (mobile ? 28 : 0)))
+  // in a narrow window the device takes the whole width and the notes stand under it (studio.css, .live-stage)
+  const narrow = vp.w <= 900
+  const scale = Math.min(1, narrow ? 1 : (vp.h - 150) / (deviceH + chrome), (vp.w - (narrow ? 16 : 420) - (anySteps && wide ? 332 : 0)) / (deviceW + (mobile ? 28 : 0)))
   // dialogs and toasts animate with the project's motion; screens change at once, like the apps
   const m = live.motion ?? {}
   const motionVars = { '--live-modal': m.modal, '--live-toast': m.toast } as React.CSSProperties

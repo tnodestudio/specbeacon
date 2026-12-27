@@ -58,6 +58,14 @@ function unhashed(frames) {
   return `No hash for ${names.length} of ${frames.length} frames (${names.slice(0, NAMED).join(', ')}${more > 0 ? ` and ${more} more` : ''}), so nothing tells whether they changed: each new version that is not a draft ends their approvals, so they have to be approved again.`
 }
 
+/** The files of the built site that go to the hosted studio. It answers the address of a frame or section with the root page, so their own pages, which plain static hosting needs, stay here. */
+export const filesToSend = (dist) =>
+  readdirSync(dist, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => join(e.parentPath ?? e.path, e.name))
+    .map((file) => ({ file, path: relative(dist, file).split(sep).join('/'), size: statSync(file).size }))
+    .filter((f) => !/^[fs]\/.+\/index\.html$/.test(f.path))
+
 /**
  * Uploads the built site in `dist` and returns the address of its version. `report` is what the build says of the
  * frames (writeSpecIndex); `shots` adds the pictures to the site, once it is known that it may be published.
@@ -77,10 +85,7 @@ export async function publish({ dir, project, branch, note, endApprovals, before
   const line = report.why ? '' : unhashed(frames)
   if (line) console.log(line)
   await shots?.(dist)
-  const files = readdirSync(dist, { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile())
-    .map((e) => join(e.parentPath ?? e.path, e.name))
-    .map((file) => ({ file, path: relative(dist, file).split(sep).join('/'), size: statSync(file).size }))
+  const files = filesToSend(dist)
   const manifest = JSON.stringify({ branch, commit: before.commit, dirty, note: note || git(dirname(dir), 'log', '-1', '--format=%s', before.commit), files: files.map(({ path, size }) => ({ path, size })) })
   let version
   const start = () => call('POST', `/projects/${encodeURIComponent(project)}/versions`, manifest, pause)

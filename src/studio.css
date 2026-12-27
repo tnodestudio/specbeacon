@@ -291,6 +291,11 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 /* ---------- live (interactive) prototypes ---------- */
 .live-stage { flex-direction: row; align-items: center; gap: var(--s-6, 32px); }
 .live-vp { position: relative; }
+@media (max-width: 900px) {
+  .live-stage { flex-direction: column; justify-content: flex-start; overflow: auto; }
+  .live-stage .device { flex: none; }
+  .live-stage .live-side { flex: none; width: min(300px, 100%); max-height: none; }
+}
 .live-layer { position: absolute; inset: 0; pointer-events: none; }
 /* dialogs, sheets and toasts sit on this layer over the phone's screen: give it the screen's corners, or they stick out of the phone */
 .device--phone .live-layer { border-radius: 48px; overflow: hidden; }

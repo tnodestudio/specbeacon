@@ -41,7 +41,9 @@ export function App() {
   const [fileId, setFileId] = useState(() => {
     if (linkedFlow.current) return linkedFlow.current.file
     const want = linked.current?.[0] ?? (linkedSection.current && decodeURIComponent(linkedSection.current[0]))
-    return want && project.files.some((f) => f.id === want) ? want : project.files[0].id
+    if (want && project.files.some((f) => f.id === want)) return want
+    // without a link: the first file with screens, not the master's colours and type
+    return (project.files.find((f) => f.kind !== 'master' && (f.frames.length || f.load)) ?? project.files[0]).id
   })
   const [selected, setSelected] = useState<{ el: Element; scale: number } | null>(null)
   const [savedFormat, setFormat] = useState<Format>(() => localStorage.getItem('format') as Format)
@@ -117,7 +119,9 @@ export function App() {
   // Each Figma page gets its own canvas: only the current page's frames are laid out and rendered.
   const pages = useMemo(() => [...new Set(file.frames.filter((f) => !f.linkedFrom).map(pageOf))], [file])
   const [pageByFile, setPageByFile] = useState<Record<string, string>>({})
-  const page = pageByFile[file.id] && pages.includes(pageByFile[file.id]) ? pageByFile[file.id] : pages[0]
+  // The frame of a link is known before the first drawing, so its page is the first one drawn, and the canvas goes straight to it.
+  const asked = !linkedFlow.current && linked.current?.[0] === file.id ? file.frames.find((f) => f.id === linked.current![1] && !f.linkedFrom) : undefined
+  const page = asked ? pageOf(asked) : pageByFile[file.id] && pages.includes(pageByFile[file.id]) ? pageByFile[file.id] : pages[0]
   const pageFrames = useMemo(() => file.frames.filter((f) => !f.linkedFrom && pageOf(f) === page), [file, page])
   const [focusOnOpen, setFocusOnOpen] = useState<string | undefined>()
   const openPage = useCallback(
@@ -317,7 +321,7 @@ export function App() {
           </div>
         )}
         {mode === 'design' || !flow ? (
-          <Canvas ref={canvas} frames={visibleFrames} fileKey={`${file.id}::${only ? 'only' : page}`} focusOnOpen={focusOnOpen} linkFor={linkFor} sectionLinkFor={sectionLinkFor} figmaLinkFor={figmaLinkFor} selected={selected?.el ?? null} onSelect={onSelect} pulse={pulse} pins={pins} openPin={host.open} still={host.still} pinColor={host.color} onPin={onPin} onPick={onPick} onAt={onAt} />
+          <Canvas ref={canvas} frames={visibleFrames} fileKey={`${file.id}::${only ? 'only' : page}`} focusOnOpen={asked?.id ?? focusOnOpen} linkFor={linkFor} sectionLinkFor={sectionLinkFor} figmaLinkFor={figmaLinkFor} selected={selected?.el ?? null} onSelect={onSelect} pulse={pulse} pins={pins} openPin={host.open} still={host.still} pinColor={host.color} onPin={onPin} onPick={onPick} onAt={onAt} />
         ) : (
           <FlowMap ref={canvas} flow={flow} file={file} selected={selected?.el ?? null} onSelect={onSelect} onAt={onAt} />
         )}

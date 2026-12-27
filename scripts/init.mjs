@@ -16,7 +16,7 @@ import { git, offerRepository } from './git.mjs'
 import { ROOT, TARGETS } from './project.mjs'
 import { writeWorkspaceTsconfig } from './typecheck.mjs'
 import { setupMcp } from './setup-mcp.mjs'
-import { updateRules } from './update-rules.mjs'
+import { reachClaude, updateRules } from './update-rules.mjs'
 import { initStack, stackLines } from './stack.mjs'
 import { cli } from './cli-name.mjs'
 
@@ -62,10 +62,11 @@ if (!name) {
   name = await ask('What is the project called? ').catch(() => fail('cancelled. Nothing was created.'))
   if (!name) fail('no name given.')
 }
-const words = name.split(/[^a-zA-Z0-9]+/).filter(Boolean)
+// letters keep their place without their marks: "Cà phê" gives ca-phe
+const words = name.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, (d) => (d === 'đ' ? 'd' : 'D')).split(/[^a-zA-Z0-9]+/).filter(Boolean)
 const slug = words.join('-').toLowerCase()
 if (!/^[a-z][a-z0-9-]{1,29}$/.test(slug)) fail(`"${name}" is not a usable project name: use 2 to 30 letters, digits or hyphens, starting with a letter.`)
-const title = opt('title') ?? (/[A-Z\s]/.test(name) ? name.trim().replace(/\s+/g, ' ') : words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' '))
+const title = opt('title') ?? (/[\p{Lu}\s]/u.test(name) ? name.trim().replace(/\s+/g, ' ') : words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' '))
 if (/["'\\`$<>{}]/.test(title)) fail(`the title "${title}" has a character that cannot go into the project files (" ' \\ \` $ < > { }); pass another with --title.`)
 const prefix = opt('prefix') ?? slug
 let use = flag('targets') || inTerminal() ? undefined : 'web'
@@ -79,7 +80,7 @@ if (unknown.length || !targets.length) fail(`unknown target ${unknown.join(', ')
 if (!/^[a-z][a-z0-9-]*$/.test(prefix)) fail(`the token prefix "${prefix}" must be lowercase letters, digits and hyphens, starting with a letter.`)
 
 // what this command may write, so that a first commit holds only the files it made
-const mine = ['design', 'AGENTS.md', '.gitignore', '.mcp.json', '.kiro/settings/mcp.json', 'opencode.json'].filter((f) => !existsSync(join(workspace, f)))
+const mine = ['design', 'AGENTS.md', 'CLAUDE.md', '.gitignore', '.mcp.json', '.kiro/settings/mcp.json', 'opencode.json'].filter((f) => !existsSync(join(workspace, f)))
 
 const template = join(ROOT, 'templates', 'project')
 if (!existsSync(template)) fail('templates/project is missing from the studio install.')
@@ -128,6 +129,8 @@ try {
 const changed = []
 const rules = updateRules(workspace, dest)
 if (rules.status !== 'unchanged') changed.push({ created: 'AGENTS.md (created)', added: 'AGENTS.md (design rules added)', updated: 'AGENTS.md (design rules updated)' }[rules.status])
+const claude = reachClaude(workspace)
+if (claude) changed.push(`CLAUDE.md (${claude}: @AGENTS.md, so that Claude Code reads the design rules)`)
 // the developer stack: today's releases of each target's libraries, pinned in studio.json
 console.log('Looking up the current releases for the developer stack...')
 const stack = await initStack(dest, targets)
