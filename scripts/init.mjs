@@ -167,6 +167,9 @@ Next:
   6. commit design/, then ${cli()} publish   your team opens it at https://studio.tnodes.com; ${cli()} browse opens it for you
   Agents: restart them to load the studio's MCP tools (Claude Code asks once to approve the project's server).
 
+Your design stays on this computer until you run  ${cli()} publish  or  ${cli()} deploy. Your coding agent sends what it reads to its own provider.
+What is sent, and when: https://studio.tnodes.com/docs/where
+
 Sample prompts to give your agent (more in design/README.md):
 ${samples}
 `)

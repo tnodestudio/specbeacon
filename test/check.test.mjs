@@ -55,6 +55,7 @@ test('a design is for the web unless something else is said, and starts with pag
   mkdirSync(cwd)
   const r = spawnSync(process.execPath, [CLI, 'init', 'Web'], { cwd, encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /stays on this computer until you run {2}specbeacon publish /)
   assert.match(r.stdout, /For phones, delete design\/ and run this again with  --targets react-native,flutter/)
   assert.deepEqual(JSON.parse(readFileSync(join(cwd, 'design', 'studio.json'), 'utf8')).targets, ['react'])
   const named = join(ws, 'named')
