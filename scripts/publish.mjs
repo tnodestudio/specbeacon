@@ -7,7 +7,7 @@
 // changed them all. So such a version is not sent, unless --end-approvals says so. A draft ends no approvals.
 // It also carries a note, one line on what changed for people who do not read commits: --note, or the commit's subject.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, relative, sep } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
 import { accessToken, call, login, site } from './account.mjs'
 import { branchOf, changesIn, git, listed } from './git.mjs'
 import { linkProject, signedInAgain } from './hosted.mjs'
@@ -41,6 +41,8 @@ export async function preparePublish(dir, args = [], { ask, open } = {}) {
   const env = process.env
   const branch = option(args, '--branch') || branchOf(workspace) || env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME || env.CI_COMMIT_REF_NAME
   if (!branch) throw new Error(`no branch is checked out. Name the one this version belongs to:  ${cli()} publish --branch <name>`)
+  // the first publish of a design: said before the sign-in, so before anything is sent
+  if (!project) console.log(`${cli()} publish sends a build of ${basename(dir)}/ to ${site()}: its screens with their code, specs, tokens, assets, small pictures, the branch, the commit's id and a note.\nThe rest of this folder stays here. Who can open it, and how to delete it: ${site()}/docs/where\n`)
   await accessToken().catch((e) => {
     if (!links || !e.needsLogin) throw e
     return login({ open })

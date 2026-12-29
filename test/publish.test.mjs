@@ -283,6 +283,7 @@ test('the first publish signs in, creates the project, and commits the line that
   const plan = await preparePublish(dir, [], { ask, open: browser() })
 
   assert.deepEqual(ask.left, [])
+  assert.match(said[0], /^specbeacon publish sends a build of design\/ to .*\n.*\/docs\/where\n$/) // before the sign-in
   assert.match(said.join('\n'), /1\. Old, in Acme\n {2}2\. A new project in Acme\n {2}\(Busy: no room for another project\)\nType a number from 1 to 2\.$/m)
   assert.equal(calls.find((c) => c.path === '/api/teams/t1/projects').body, '{"name":"Studio demo"}')
   assert.equal(plan.project, 'p9')
