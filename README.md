@@ -4,10 +4,17 @@ A Figma-like canvas where designs are React code driven by design tokens. Agents
 view them, inspect them and click through the prototypes. Developers' agents read the deployed design (specs,
 screenshots, flows, tokens) to build the app in React, Next.js, React Native, Flutter or SwiftUI.
 
+![A design in the studio: its files and pages on the left, a screen on the canvas, and the screen's size, colours and spec on the right.](.github/canvas.webp)
+
+**See it work:** [Two AI agents redesign a website, people approve it](https://youtu.be/bnwyD3H57Jw), a film.
+
 **New here? Read https://studio.tnodes.com/docs**: install it, design with your agent, write specs, share the design with
-your team, and build the app from it. What that leaves out comes with this package, in its `docs/` folder: `USAGE.md` for
-targets and a site of your own, and `mcp-setup.md` for connecting an agent to that site. The links to them below open only
-for those who can see the repository.
+your team, and build the app from it. What that leaves out is in [docs/USAGE.md](docs/USAGE.md), for targets and a site of
+your own, and in [docs/mcp-setup.md](docs/mcp-setup.md), for connecting an agent to that site.
+
+**What is open source.** This tool, `sb`, is: all of it is in this repository, under the [MIT license](LICENSE), and it runs
+on your computer without an account. The hosted [tnodes studio](https://studio.tnodes.com), where a team comments on a
+design and approves it, is not. You need it only to share a design there, with `sb publish`.
 
 ## Install
 
@@ -53,7 +60,7 @@ Publishing to your team (`publish`, `browse`, `status`, `login`) and keeping up 
 In the studio: pan by scrolling or dragging, zoom with pinch or ⌘/Ctrl-scroll. Click any element to inspect it; hold
 Alt and hover another element for distances. Right-click a frame, a section, or a file, page or group in the sidebar to copy its link (it opens the studio
 on it, and agents read its spec from it). The inspector copies the element as code for the open file's targets
-(React, CSS and Tailwind for `react` / `nextjs`; React Native; Flutter; SwiftUI; Email), using token names where a value matches a token.
+(React, CSS and Tailwind for `react` / `nextjs` / `hono`; React Native; Flutter; SwiftUI; Email), using token names where a value matches a token.
 
 ## Developers: build the app from the deployed design
 
@@ -108,7 +115,7 @@ uses them), plus the files of the targets in use, and removes the files of targe
 
 | Target | Token files (`design/generated/`, and `/spec/tokens/` on the deployed site) |
 |---|---|
-| React, Next.js | `tokens.css` (CSS variables), `tailwind.css` (Tailwind v4 theme), `tokens.ts` (typed values for code) |
+| React, Next.js, Hono | `tokens.css` (CSS variables), `tailwind.css` (Tailwind v4 theme), `tokens.ts` (typed values for code) |
 | React Native | `tokens.native.ts` (StyleSheet units; spread `typography.*` and `shadows.*` into styles) |
 | Flutter | `tokens.dart` |
 | Swift (SwiftUI) | `tokens.swift` (iOS 16+; `Text(...).textStyle(...)`, `.shadow(...)` and `withAnimation(...)` helpers) |
@@ -132,7 +139,7 @@ Versions stay pinned so every spec matches the app being built. `sb stack --refr
 updates the ones you accept. To add a library, add its job and name (`"audio": "expo-audio"`) and refresh: it gets the
 current version.
 
-`react` and `nextjs` include the CSS and Tailwind formats; there is no separate CSS-only target. `email` is for email
+`react`, `nextjs` and `hono` include the CSS and Tailwind formats; there is no separate CSS-only target. `email` is for email
 templates: its inspector tab copies an inline `style="…"` with the values resolved, and notes what email clients do
 not support (box-shadow, gap, animation).
 
@@ -148,7 +155,8 @@ PROJECT=<name> npm run dev    # runs projects/<name> (git-ignored local test pro
 npm run typecheck
 ```
 
-Or run the local `bin/design-studio.mjs` in a test workspace. `AGENTS.md` describes the repo layout.
+Or run the local `bin/design-studio.mjs` in a test workspace. [AGENTS.md](AGENTS.md) describes the repo layout, and
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change.
 
 ## Releasing
 
