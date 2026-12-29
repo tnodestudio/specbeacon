@@ -60,7 +60,7 @@ Publishing to your team (`publish`, `browse`, `status`, `login`) and keeping up 
 In the studio: pan by scrolling or dragging, zoom with pinch or ⌘/Ctrl-scroll. Click any element to inspect it; hold
 Alt and hover another element for distances. Right-click a frame, a section, or a file, page or group in the sidebar to copy its link (it opens the studio
 on it, and agents read its spec from it). The inspector copies the element as code for the open file's targets
-(React, CSS and Tailwind for `react` / `nextjs`; React Native; Flutter; SwiftUI; Email), using token names where a value matches a token.
+(React, CSS and Tailwind for `react` / `nextjs` / `hono`; React Native; Flutter; SwiftUI; Email), using token names where a value matches a token.
 
 ## Developers: build the app from the deployed design
 
@@ -115,7 +115,7 @@ uses them), plus the files of the targets in use, and removes the files of targe
 
 | Target | Token files (`design/generated/`, and `/spec/tokens/` on the deployed site) |
 |---|---|
-| React, Next.js | `tokens.css` (CSS variables), `tailwind.css` (Tailwind v4 theme), `tokens.ts` (typed values for code) |
+| React, Next.js, Hono | `tokens.css` (CSS variables), `tailwind.css` (Tailwind v4 theme), `tokens.ts` (typed values for code) |
 | React Native | `tokens.native.ts` (StyleSheet units; spread `typography.*` and `shadows.*` into styles) |
 | Flutter | `tokens.dart` |
 | Swift (SwiftUI) | `tokens.swift` (iOS 16+; `Text(...).textStyle(...)`, `.shadow(...)` and `withAnimation(...)` helpers) |
@@ -139,7 +139,7 @@ Versions stay pinned so every spec matches the app being built. `sb stack --refr
 updates the ones you accept. To add a library, add its job and name (`"audio": "expo-audio"`) and refresh: it gets the
 current version.
 
-`react` and `nextjs` include the CSS and Tailwind formats; there is no separate CSS-only target. `email` is for email
+`react`, `nextjs` and `hono` include the CSS and Tailwind formats; there is no separate CSS-only target. `email` is for email
 templates: its inspector tab copies an inline `style="…"` with the values resolved, and notes what email clients do
 not support (box-shadow, gap, animation).
 

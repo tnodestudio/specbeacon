@@ -23,7 +23,7 @@ Run what CI runs, from the root of the repository:
 ```
 git ls-files 'bin/*.mjs' 'scripts/*.mjs' | xargs -n 1 node --check
 npm test
-R="$PWD"; (cd "$(mktemp -d)" && node "$R/bin/design-studio.mjs" init Check && node "$R/bin/design-studio.mjs" typecheck)
+R="$PWD"; (cd "$(mktemp -d)" && node "$R/bin/design-studio.mjs" init Check < /dev/null && node "$R/bin/design-studio.mjs" typecheck)
 ```
 
 Some tests need Chrome or Chromium, and skip without it. On your first pull request the checks wait until a maintainer

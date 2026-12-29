@@ -47,7 +47,7 @@ It runs in two modes:
 
    | Platform | Token file |
    |---|---|
-   | React, Next.js | `tokens.css` (CSS variables) or `tailwind.css` (Tailwind v4 theme), `tokens.ts` for values in code |
+   | React, Next.js, Hono | `tokens.css` (CSS variables) or `tailwind.css` (Tailwind v4 theme), `tokens.ts` for values in code |
    | React Native | `tokens.native.ts` (StyleSheet units; spread `typography.*` and `shadows.*` into styles) |
    | Flutter | `tokens.dart` |
    | Swift (SwiftUI) | `tokens.swift` |

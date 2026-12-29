@@ -11,7 +11,7 @@ specbeacon (`@tnodestudio/specbeacon`) is a Figma-like canvas where designs are 
 **Key Concepts:**
 - **Studio vs project**: this repo is the generic studio. Project design lives in a PRD workspace's `design/` folder (created by `specbeacon init` from `templates/project/`), never in this repo.
 - **Tokens**: `tokens.json` is the source of truth; `specbeacon tokens` writes `generated/` per target (`scripts/build-tokens.mjs`).
-- **Targets**: `react`, `nextjs`, `react-native`, `flutter`, `email`, `hono` (`TARGETS` in `scripts/project.mjs`); they decide copy formats, token files and spec sections.
+- **Targets**: `react`, `nextjs`, `react-native`, `flutter`, `swift`, `email`, `hono` (`TARGETS` in `scripts/project.mjs`); they decide copy formats, token files and spec sections.
 - **Frame specs**: every frame has a link `/f/<fileId>/<frameId>` and a markdown spec at `<link>.md` (`scripts/frame-spec.mjs`, `scripts/spec-index.mjs`).
 - **Studio MCP server**: `scripts/studio-mcp.mjs`, local mode on a workspace or remote mode (`--url`) on a deployed studio.
 
@@ -35,15 +35,15 @@ specbeacon (`@tnodestudio/specbeacon`) is a Figma-like canvas where designs are 
 |---------|-------------|
 | `for f in $(git ls-files 'bin/*.mjs' 'scripts/*.mjs' 'scripts/**/*.mjs'); do node --check "$f" \|\| exit 1; done` | Syntax of every script (the typecheck does not load deploy, update or the MCP server) |
 | `npm test` | Unit tests |
-| `R="$PWD"; D=$(mktemp -d) && cd "$D" && node "$R/bin/design-studio.mjs" init Check && node "$R/bin/design-studio.mjs" typecheck` | From the repo root: typecheck the studio against a fresh starter; catches breakage in `templates/project/` |
+| `R="$PWD"; (cd "$(mktemp -d)" && node "$R/bin/design-studio.mjs" init Check < /dev/null && node "$R/bin/design-studio.mjs" typecheck)` | From the repo root: typecheck the studio against a fresh starter; catches breakage in `templates/project/` |
 
 ### Running Specific Tests
 | Command | Description |
 |---------|-------------|
 | `node --test test/targets.test.mjs` | One test file |
-| `node --test --test-name-pattern="hono"` | Tests whose name matches |
-| `STUDIO_PROJECT_DIR=<workspace>/design node bin/design-studio.mjs check` | Click through a whole design: flows, prototypes, frame heights, looks of a screen, studio links (`--only`, `--match`, `--fix`); needs Chrome or Chromium, no dev server |
-| `node scripts/shot.mjs <frame-id> out.png` | Screenshot one frame (dev server running) |
+| `node --test --test-name-pattern="hono" test/targets.test.mjs` | The tests of a file whose name matches |
+| `STUDIO_PROJECT_DIR=<workspace>/design node scripts/check.mjs` | Click through a whole design: flows, prototypes, frame heights, looks of a screen, studio links (`--only`, `--match`, `--fix`); needs Chrome or Chromium, no dev server |
+| `node scripts/shot.mjs <frame-id> out.png` | Screenshot one frame (dev server running; on a Mac only, elsewhere use the MCP tool `screenshot_frame`) |
 
 ## Architecture
 
@@ -75,7 +75,7 @@ specbeacon/
 |----------|---------|---------|
 | `STUDIO_PROJECT_DIR` | all scripts, Vite | A workspace's `design/` folder; set by the CLI. Unset in this repo |
 | `PROJECT` | `scripts/project.mjs` | Which `projects/<name>` to run inside this repo |
-| `STUDIO_URL`, `STUDIO_PASSWORD`, `STUDIO_USER` | MCP server, smoke scripts | Studio to read (default the dev server) and its HTTP Basic credentials |
+| `STUDIO_URL`, `STUDIO_PASSWORD`, `STUDIO_USER` | MCP server | Studio to read (default the dev server) and its HTTP Basic credentials |
 | `STUDIO_PASSWORD`, `STUDIO_USERS` (Pages secrets) | `functions/_middleware.ts` | Shared password and/or JSON map of user to password; malformed `STUDIO_USERS` returns 503 |
 | `STUDIO_TOKEN` | `scripts/account.mjs` | Project token for `specbeacon publish` in CI, in place of `specbeacon login` |
 | `STUDIO_SITE` | `scripts/account.mjs`, `scripts/publish.mjs` | Another copy of the hosted studio for `login` and `publish` (default https://studio.tnodes.com) |
