@@ -7,7 +7,7 @@ dist
 .DS_Store
 .taste-skill/
 
-# Local design projects (client material, not published) and their smoke tests
+# Local design projects and their smoke tests
 /projects/
 /scripts/live-smoke/apps.mjs
 /scripts/live-smoke/concept-jobs.mjs

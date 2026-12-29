@@ -1,0 +1,41 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Everyone can read this issue.** Do not paste private designs, passwords, keys or tokens, and look through your screenshots and logs for them.
+        A security problem does not belong here: [report it privately](https://github.com/tnodestudio/specbeacon/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `sb --version` prints
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Your operating system and what `node --version` prints. Add your coding agent if it has a part in this.
+      placeholder: macOS 26, Node 24.1.0, Claude Code
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What to do to see it, from `sb init` in an empty folder if you can
+      placeholder: |
+        1. sb init "Try"
+        2. sb dev
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
