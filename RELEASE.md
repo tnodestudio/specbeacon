@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.46.0 (2026-12-29)
+- Say at the end of init and before the first publish what stays on your computer and what is sent
+
 ## 0.45.0 (2026-12-27)
 - Open a design on its first screens instead of its colours and type
 - Bring the design rules to Claude Code where a CLAUDE.md keeps it from reading AGENTS.md
