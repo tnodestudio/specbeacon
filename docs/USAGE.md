@@ -141,7 +141,7 @@ In a narrow window (a phone, a tablet held upright) the two side panels are fold
 
 ### Changes as they happen (`sb dev`)
 
-While the dev server runs, the bar at the bottom left of the canvas lists every saved edit in `design/`: the file, and the frames it touched (a frame whose code, or the code it uses, changed: a shared component reaches every screen that uses it). Touched frames on the open page get a short ring. Click a frame in the list to go to it, also in another file. **Follow** moves the canvas to each edit's frames as they are saved; it waits while a layer is selected (Esc to deselect). When the dev server reloads the page (it does for some edits, such as a new image in `assets/`), the list stays and Follow goes on to the edits saved meanwhile. A `tokens.json` edit lists the tokens whose values changed. The deployed studio has no bar.
+While the dev server runs, the bar at the bottom left of the canvas lists every saved edit in `design/`: the file, and the frames it touched (a frame whose code, or the code it uses, changed: a shared component reaches every screen that uses it). Touched frames on the open page get a short ring. Click a frame in the list to go to it, also in another file. When the dev server reloads the page (it does for some edits, such as a new image in `assets/`), the list stays and takes in the edits saved meanwhile. A `tokens.json` edit lists the tokens whose values changed. The deployed studio has no bar.
 
 ### Decisions beside the phone (interactive prototypes)
 

@@ -240,9 +240,8 @@ export function App() {
     return file.frames.find((f) => f.id === id) ?? null
   }, [selected, file])
 
-  // Activity (dev server): each edit rings the frames it touched; Follow moves the canvas to them, except while a layer
-  // is selected (inspecting). Frames in another file, or not drawn yet, are shown once their file has them.
-  const [follow, setFollow] = useState(() => localStorage.getItem('follow') === '1')
+  // Activity (dev server): each edit rings the frames it touched, and the changes list goes to them. Frames in another
+  // file, or not drawn yet, are shown once their file has them.
   const [pulse, setPulse] = useState<Record<string, number>>({})
   const pending = useRef<{ ids: string[]; open: boolean; opened?: boolean; tries: number } | null>(null)
   const showFrames = (list: ActivityFrame[]) => {
@@ -285,7 +284,6 @@ export function App() {
     const at = Date.now()
     setPulse((p) => ({ ...p, ...Object.fromEntries(e.frames.map((f) => [f.id, at])) }))
     window.setTimeout(() => setPulse((p) => Object.fromEntries(Object.entries(p).filter(([, t]) => t !== at))), 2600)
-    if (follow && !selected && !liveEntry && !playing) showFrames(e.frames)
   })
 
   // Comments of the page around the studio (pins.ts).
@@ -328,12 +326,6 @@ export function App() {
         {activity.live && (
           <ActivityPanel
             entries={activity.entries}
-            follow={follow}
-            onFollow={(on) => {
-              setFollow(on)
-              localStorage.setItem('follow', on ? '1' : '0')
-            }}
-            paused={follow && selected ? 'Follow waits while a layer is selected (Esc to deselect)' : undefined}
             onShow={showFrames}
             onClear={activity.clear}
             fileId={file.id}
