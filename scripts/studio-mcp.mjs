@@ -135,7 +135,7 @@ async function checkShown(t) {
 
 /** Says that a <canvas> in an element is blank in its picture, or gives ''. */
 async function blankIn(element) {
-  const blank = await element.evaluate((el) => [el, ...el.querySelectorAll('canvas')].some((c) => c.blank && c.checkVisibility({ visibilityProperty: true }) && c.getBoundingClientRect().width > 0))
+  const blank = await element.evaluate((el) => [el, ...el.querySelectorAll('canvas')].some((c) => c.blank && c.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && c.offsetWidth * c.offsetHeight > 0))
   return blank ? 'A <canvas> is blank in this picture: what it draws, if anything, could not be read. It is not missing in the design: open the frame in the studio to see it.' : ''
 }
 
@@ -170,22 +170,20 @@ async function withFrame(t, scale, fn) {
     // the studio shows a card in place of a frame whose code throws (src/studio/FrameBoundary.tsx): not the design
     const broken = await page.evaluate((id) => document.querySelector(`[data-frame-id="${id}"] [data-frame-error]`)?.getAttribute('data-frame-error'), t.frame)
     if (broken != null) throw new Fail(`Frame "${t.frame}" in file "${t.file}" could not be drawn, its code throws: ${broken}`)
-    // What each <canvas> shows, which markup does not hold. null: it is empty (a WebGL one is, once it is on the screen), or a picture of another site closes it to reading.
-    const drawings = await page.evaluate(async (id) => {
-      const canvases = [...document.querySelectorAll(`[data-frame-id="${id}"] canvas`)]
-      if (canvases.length) await new Promise((r) => setTimeout(r, 1200)) // a chart takes about a second to grow to its values
-      return canvases.map((c) => {
+    // a chart takes about a second to grow to its values
+    if (await page.locator(`[data-frame-id="${t.frame}"] canvas`).count()) await page.waitForTimeout(1200)
+    // copy the rendered frame and the studio's styles onto a blank page, so it is captured at 1:1 without canvas zoom
+    const { html, css, drawings } = await page.evaluate((id) => ({
+      html: document.querySelector(`[data-frame-id="${id}"]`)?.outerHTML ?? '',
+      // What each <canvas> shows, which markup does not hold. null: it is empty (a WebGL one is, once it is on the screen), or a picture of another site closes it to reading.
+      drawings: [...document.querySelectorAll(`[data-frame-id="${id}"] canvas`)].map((c) => {
         try {
           const drawn = c.toDataURL()
           return drawn === Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }).toDataURL() ? null : drawn
         } catch {
           return null
         }
-      })
-    }, t.frame)
-    // copy the rendered frame and the studio's styles onto a blank page, so it is captured at 1:1 without canvas zoom
-    const { html, css } = await page.evaluate((id) => ({
-      html: document.querySelector(`[data-frame-id="${id}"]`)?.outerHTML ?? '',
+      }),
       // url(...) in rules is relative to its sheet: make it absolute so fonts and images load on the blank page
       css: [...document.styleSheets]
         .map((sh) => {
