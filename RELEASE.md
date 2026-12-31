@@ -4,6 +4,11 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.47.0 (2026-12-31)
+- A page with many 3D frames no longer loses its panels when zoomed out
+- Remove Follow from the canvas
+- Copy an element's text, or a reference to it, from the right-click menu
+
 ## 0.46.1 (2026-12-29)
 - Say what is open source, and how to report a problem or send a change
 - Correct commands and lists that were wrong as written
