@@ -151,6 +151,18 @@ test('a picture shows what a canvas draws, or says that the canvas is blank in i
   assert.doesNotMatch((await drawn('screenshot_frame', `<div>${red}${canvas('', 'display:none')}</div>`)).content[1].text, /blank/)
 })
 
+test('export_node finds the first element of a frame, and one beside it, by a selector that starts at the frame', pictures, async () => {
+  const two = '<div style="width:80px;height:20px"><p style="width:50px;height:10px;margin:0"></p></div><section style="width:70px;height:30px"></section>'
+  const size = async (element) => (await drawn('export_node', two, { element })).content.at(-1).text.split(' CSS')[0]
+  assert.deepEqual(
+    [await size('[data-frame-id="home"] > div:nth-child(1)'), await size('[data-frame-id="home"] > section:nth-child(2)'), await size('[data-frame-id="home"] > div:nth-child(1) > p:nth-child(1)')],
+    ['div 80×20', 'section 70×30', 'p 50×10'],
+  )
+  // what is below the first element comes first, and the frame itself is none of its elements
+  assert.equal(await size('div, p'), 'p 50×10')
+  assert.match(await size('[data-frame-id]'), /^No element matches/)
+})
+
 test('set_spec_source records several specs in one call, and says which ones it could not', async () => {
   const prd = '# P\n\n## Version History\n\n| Version | Date | Changes |\n|---|---|---|\n| 1.0 | 2026-12-15 | Initial |\n\n## Rules\n\n### Form\n\nOne field.\n\n### Errors\n\nNone.\n'
   mkdirSync(join(ws, 'docs'), { recursive: true })

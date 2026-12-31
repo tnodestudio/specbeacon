@@ -459,6 +459,8 @@ server.registerTool(
         let all
         try {
           all = sel === ':scope' ? [r] : [...r.querySelectorAll(sel)]
+          // a reference copied from the canvas can mean the frame's first element itself, or one beside it
+          if (!all.length) all = [...document.querySelectorAll('[data-frame-id] *')].filter((e) => e.matches(sel))
         } catch (e) {
           return { error: `Not a valid CSS selector: ${e.message.split('\n')[0]}` }
         }
