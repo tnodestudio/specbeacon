@@ -4,6 +4,10 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.47.1 (2026-12-31)
+- A copied reference finds the same field where its frame is drawn alone
+- Screenshot_frame finds an element by a selector that starts at its frame
+
 ## 0.47.0 (2026-12-31)
 - A page with many 3D frames no longer loses its panels when zoomed out
 - Remove Follow from the canvas
