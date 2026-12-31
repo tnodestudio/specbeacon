@@ -4,6 +4,7 @@ import { Draw, FrameBoundary } from './FrameBoundary'
 import type { Pin } from './pins'
 import { absoluteLinks, inSection, sectionKey, sectionPath } from './sections'
 import { fitting, inSight, keptIn, middleOf, nearest, pinched, zoomed, type Area, type Point, type View } from './view'
+import { nameOf, referenceTo, textOf } from './element'
 
 export interface CanvasHandle {
   focusFrame: (id: string) => void
@@ -66,7 +67,7 @@ interface Props {
 const builtSizes = (window as { __sizes?: Record<string, Size> }).__sizes
 
 export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, fileKey, focusOnOpen, selected, onSelect, worldOverlay, linkFor, sectionLinkFor, figmaLinkFor, pulse, pins, openPin, still, pinColor, onPin, onPick, onAt }, ref) {
-  const [menu, setMenu] = useState<{ x: number; y: number; id: string; section?: string } | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string; section?: string; el?: Element } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const say = (msg: string) => {
     setNotice(msg)
@@ -406,6 +407,8 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     const svg = t.closest('svg')
     return svg && svg.closest('[data-frame-body]') ? svg : t
   }
+  /** What a click on a point of the window selects: a frame by its label, else the layer there. */
+  const elementAt = (x: number, y: number) => labelAt(x, y) ?? targetInFrame(document.elementsFromPoint(x, y).find((n) => n.closest('[data-frame-body]')) ?? null)
   /** The frame under a point of the window, and the point in that frame's own pixels. */
   const placeAt = (clientX: number, clientY: number) => {
     const r = container.current!.getBoundingClientRect()
@@ -445,10 +448,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
       }
       return
     }
-    const label = labelAt(e.clientX, e.clientY)
-    if (label) return setHover(label)
-    const el = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.closest('[data-frame-body]'))
-    setHover(targetInFrame(el ?? null))
+    setHover(elementAt(e.clientX, e.clientY))
   }
   /** Forgets a finger that left. True when others stay: the last one pans on from where it is, and its release selects nothing. */
   const lifted = (e: React.PointerEvent) => {
@@ -469,11 +469,24 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
         if (at) onPick(at)
         return
       }
-      const label = labelAt(e.clientX, e.clientY)
-      if (label) return onSelect(label, view.k)
-      const el = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.closest('[data-frame-body]'))
-      onSelect(targetInFrame(el ?? null), view.k)
+      onSelect(elementAt(e.clientX, e.clientY), view.k)
     }
+  }
+
+  const copy = (text: string, done: string) => {
+    navigator.clipboard.writeText(text).then(() => say(done), () => say('Could not copy'))
+    setMenu(null)
+  }
+  const reference = (id: string, el: Element) => {
+    const f = frames.find((x) => x.id === id)
+    return referenceTo(el, el.closest('[data-frame-body]')!, { link: linkFor!(id), name: [f?.page, f?.section, f?.group, f?.title].filter((part, i, all) => part && all.indexOf(part) === i).join(' / ') })
+  }
+  /** Keeps the menu whole and beside the panels when the pointer is near an edge. */
+  const inWindow = (el: HTMLDivElement | null) => {
+    if (!el || !menu || !container.current) return
+    const a = areaOf(container.current)
+    el.style.left = `${Math.max(0, Math.min(menu.x, a.x + a.w - el.offsetWidth))}px`
+    el.style.top = `${Math.max(0, Math.min(menu.y, container.current.clientHeight - el.offsetHeight - 8))}px`
   }
 
   // Overlay rects, relative to the container.
@@ -565,7 +578,11 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
         const r = container.current!.getBoundingClientRect()
         if (id && linkFor) {
           e.preventDefault()
-          return setMenu({ x: e.clientX - r.left, y: e.clientY - r.top, id })
+          // the menu is about the selected layer when the pointer is on it, else about what is under the pointer
+          const at = elementAt(e.clientX, e.clientY) ?? bodies.current.get(id)
+          const el = selected?.isConnected && !selected.hasAttribute('data-frame-body') && selected.contains(at ?? null) ? selected : at
+          if (el && el !== selected && !onPick) onSelect(el, view.k)
+          return setMenu({ x: e.clientX - r.left, y: e.clientY - r.top, id, el })
         }
         // a section's label or its empty area (sections take no pointer events: hit-test their boxes; inner first)
         const wx = (e.clientX - r.left - view.x) / view.k
@@ -668,14 +685,24 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
       {menu && (
         <>
           <div className="ctx-backdrop" onPointerDown={(e) => e.stopPropagation()} onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null) }} />
-          <div className="ctx-menu" role="menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
+          <div ref={inWindow} className="ctx-menu" role="menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(e) => e.stopPropagation()}>
             {menu.section && <div className="ctx-title">{sections.find((s) => s.key === menu.section)?.name ?? menu.section.split(' / ').pop()}</div>}
+            {menu.el && (
+              <>
+                <div className="ctx-title">{menu.el.hasAttribute('data-frame-body') ? frames.find((f) => f.id === menu.id)?.title : nameOf(menu.el)}</div>
+                <button role="menuitem" disabled={!textOf(menu.el)} onClick={() => copy(textOf(menu.el!), 'Text copied')}>
+                  Copy text
+                </button>
+                <button role="menuitem" onClick={() => copy(reference(menu.id, menu.el!), 'Reference copied')}>
+                  Copy reference
+                </button>
+              </>
+            )}
             <button
               role="menuitem"
               onClick={() => {
-                const link = menu.section ? sectionLinkFor!(menu.section) : linkFor!(menu.id)
-                navigator.clipboard.writeText(link).then(() => say(menu.section ? 'Section link copied' : 'Link copied'), () => say('Could not copy'))
-                setMenu(null)
+                if (menu.section) copy(sectionLinkFor!(menu.section), 'Section link copied')
+                else copy(linkFor!(menu.id), 'Link copied')
               }}
             >
               {menu.section ? 'Copy section link' : 'Copy link'}
