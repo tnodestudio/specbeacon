@@ -133,6 +133,12 @@ async function checkShown(t) {
   throw new Fail(`No frame "${t.frame}" in file "${t.file}". Use list_frames.`)
 }
 
+/** Says that a <canvas> in an element is blank in its picture, or gives ''. */
+async function blankIn(element) {
+  const blank = await element.evaluate((el) => [el, ...el.querySelectorAll('canvas')].some((c) => c.blank && c.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && c.offsetWidth * c.offsetHeight > 0))
+  return blank ? 'A <canvas> is blank in this picture: what it draws, if anything, could not be read. It is not missing in the design: open the frame in the studio to see it.' : ''
+}
+
 /**
  * Renders a frame in a browser and calls fn(page, root): the frame copied onto a blank page at 1:1 (no canvas zoom),
  * `scale` device pixels per CSS pixel, and a locator of its design root. Uses Chrome or Playwright's Chromium.
@@ -164,9 +170,20 @@ async function withFrame(t, scale, fn) {
     // the studio shows a card in place of a frame whose code throws (src/studio/FrameBoundary.tsx): not the design
     const broken = await page.evaluate((id) => document.querySelector(`[data-frame-id="${id}"] [data-frame-error]`)?.getAttribute('data-frame-error'), t.frame)
     if (broken != null) throw new Fail(`Frame "${t.frame}" in file "${t.file}" could not be drawn, its code throws: ${broken}`)
+    // a chart takes about a second to grow to its values
+    if (await page.locator(`[data-frame-id="${t.frame}"] canvas`).count()) await page.waitForTimeout(1200)
     // copy the rendered frame and the studio's styles onto a blank page, so it is captured at 1:1 without canvas zoom
-    const { html, css } = await page.evaluate((id) => ({
+    const { html, css, drawings } = await page.evaluate((id) => ({
       html: document.querySelector(`[data-frame-id="${id}"]`)?.outerHTML ?? '',
+      // What each <canvas> shows, which markup does not hold. null: it is empty (a WebGL one is, once it is on the screen), or a picture of another site closes it to reading.
+      drawings: [...document.querySelectorAll(`[data-frame-id="${id}"] canvas`)].map((c) => {
+        try {
+          const drawn = c.toDataURL()
+          return drawn === Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }).toDataURL() ? null : drawn
+        } catch {
+          return null
+        }
+      }),
       // url(...) in rules is relative to its sheet: make it absolute so fonts and images load on the blank page
       css: [...document.styleSheets]
         .map((sh) => {
@@ -184,6 +201,17 @@ async function withFrame(t, scale, fn) {
     await clean.route(`${STUDIO_URL}/__frame-shot`, (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head></head><body></body></html>' }))
     await clean.goto(`${STUDIO_URL}/__frame-shot`)
     await clean.setContent(`<style>${css}</style><body style="margin:0;background:#fff"><div style="display:inline-block">${html}</div></body>`)
+    await clean.evaluate(async (drawings) => {
+      for (const [i, canvas] of document.querySelectorAll('[data-frame-id] canvas').entries()) {
+        if (!drawings[i]) {
+          canvas.blank = true // for blankIn
+          continue
+        }
+        const drawn = Object.assign(new Image(), { src: drawings[i] })
+        await drawn.decode()
+        Object.assign(canvas, { width: drawn.width, height: drawn.height }).getContext('2d').drawImage(drawn, 0, 0)
+      }
+    }, drawings)
     await clean.evaluate(() => document.fonts.ready)
     await clean.waitForFunction(() => [...document.images].every((i) => i.complete))
     await clean.waitForTimeout(400)
@@ -210,10 +238,11 @@ async function framePicture(page, frame, selector) {
   if (await none()) throw new Fail(`No element matches \`${selector}\` in this frame.`)
   const root = parts.first()
   if (!(await root.isVisible())) throw new Fail(`${selector ? `\`${selector}\`` : 'The frame'} has no size or is hidden.`)
+  const blank = await blankIn(root)
   const png = await root.screenshot({ type: 'png' })
   const box = await root.boundingBox()
   const long = Math.max(box.width, box.height)
-  if (png.length <= SHOT_BYTES && long <= SHOT_SIDE) return { data: png, mimeType: 'image/png' }
+  if (png.length <= SHOT_BYTES && long <= SHOT_SIDE) return { data: png, mimeType: 'image/png', about: blank }
   const cdp = await page.context().newCDPSession(page)
   // Chrome counts from the top of the page, and the box from what is scrolled into view.
   const [x, y] = await page.evaluate(() => [scrollX, scrollY])
@@ -222,7 +251,7 @@ async function framePicture(page, frame, selector) {
   for (;;) {
     const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 80, captureBeyondViewport: true, clip: { ...clip, scale } })
     const data = Buffer.from(shot.data, 'base64')
-    if (data.length <= SHOT_BYTES) return { data, mimeType: 'image/jpeg', about: `It is ${px(box.width)}×${px(box.height)} px and ${kb(png.length)} as PNG, so this is a JPEG at ${Math.round(scale * 100)}%. To see a part of it larger, give that part's element.` }
+    if (data.length <= SHOT_BYTES) return { data, mimeType: 'image/jpeg', about: [`It is ${px(box.width)}×${px(box.height)} px and ${kb(png.length)} as PNG, so this is a JPEG at ${Math.round(scale * 100)}%. To see a part of it larger, give that part's element.`, blank].filter(Boolean).join('\n') }
     scale *= Math.min(0.9, Math.sqrt(SHOT_BYTES / data.length))
   }
 }
@@ -428,6 +457,8 @@ server.registerTool(
         let all
         try {
           all = sel === ':scope' ? [r] : [...r.querySelectorAll(sel)]
+          // a reference copied from the canvas can mean the frame's first element itself, or one beside it
+          if (!all.length) all = [...document.querySelectorAll('[data-frame-id] *')].filter((e) => e.matches(sel))
         } catch (e) {
           return { error: `Not a valid CSS selector: ${e.message.split('\n')[0]}` }
         }
@@ -464,7 +495,7 @@ server.registerTool(
           [t.frame, scale],
         )
         const png = await page.screenshot({ type: 'png', omitBackground: true, fullPage: true, clip })
-        return { data: png, tag: found.tag, about: `${found.tag} ${px(found.width)}×${px(found.height)} CSS px, PNG at ${scale}x${note}` }
+        return { data: png, tag: found.tag, about: [`${found.tag} ${px(found.width)}×${px(found.height)} CSS px, PNG at ${scale}x${note}`, await blankIn(el)].filter(Boolean).join('\n') }
       }
       const svg = await el.evaluate(async (node) => {
         let s = node.localName === 'svg' ? node : null
