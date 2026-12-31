@@ -324,8 +324,8 @@ export function createActivity(dir) {
 
 /**
  * The events the dev server sent (the last `keep`), each with a distinct, increasing `at`. Vite reloads the page for
- * some edits (a new asset, a tsconfig change): the page then asks for the events it missed, so Follow and the changes
- * list carry on. since(at): the events after `at` (none when `at` is null: the page saw nothing yet) and `now`, the
+ * some edits (a new asset, a tsconfig change): the page then asks for the events it missed, so the changes list
+ * carries on. since(at): the events after `at` (none when `at` is null: the page saw nothing yet) and `now`, the
  * time to ask from next.
  */
 export function createActivityLog(keep = 100) {

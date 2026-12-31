@@ -7,6 +7,8 @@ const quoted = (s: string) => `"${s.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\
 
 /** The text one reads on an element, line by line: what is typed in a field (else its placeholder), or the name of what shows no text (an icon, a picture). */
 export function textOf(el: Element): string {
+  // the value of a checkbox or a radio is not on the screen, and is "on" where the design gives none
+  if (el instanceof HTMLInputElement && /^(checkbox|radio)$/.test(el.type)) return el.getAttribute('aria-label') ?? ''
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value || el.placeholder || el.getAttribute('aria-label') || ''
   if (el instanceof HTMLSelectElement) return el.selectedOptions[0]?.text ?? ''
   const text = el instanceof HTMLElement ? el.innerText : el.textContent
@@ -15,6 +17,12 @@ export function textOf(el: Element): string {
 
 /** What an element is called in the menu and in a reference: its component when it is the root of one, else its layer, else its tag. */
 export const nameOf = (el: Element) => el.getAttribute('data-component') || el.getAttribute('data-layer') || `<${el.localName}>`
+
+/**
+ * An id from React's useId, alone or inside a longer one: `_r_1_`, `«r1»` in 19.1, `:r1:` before. React counts them over
+ * all frames on the canvas, so the same element has another one where its frame is drawn alone, as the MCP server does.
+ */
+const COUNTED = /_r_[0-9a-v]+_|«r[0-9a-v]+»|:r[0-9a-v]+:/
 
 /**
  * A CSS selector that finds this element alone in its frame. It starts at the nearest element that a name of its own
@@ -26,7 +34,7 @@ export function selectorOf(el: Element, body: Element): string {
   for (let e = el; e !== body; e = e.parentElement!) {
     for (const attr of ['id', 'data-component', 'data-layer', 'aria-label', 'alt']) {
       const value = e.getAttribute(attr)
-      if (!value) continue
+      if (!value || COUNTED.test(value)) continue
       const own = `${e.localName}[${attr}=${quoted(value)}]`
       if (body.querySelectorAll(own).length === 1) return [own, ...path].join(' > ')
     }

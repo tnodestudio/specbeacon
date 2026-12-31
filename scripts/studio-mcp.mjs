@@ -200,11 +200,14 @@ const SHOT_SIDE = 8000
 /** The picture of a frame's root, or of the first element in the frame that a selector finds, for a conversation: the PNG at 1:1, or a JPEG as large as the limits allow. */
 async function framePicture(page, frame, selector) {
   // a frame can have several elements side by side, and the root is the first
-  const parts = selector ? frame.locator('xpath=..').locator(`css=${selector}`) : frame
-  const count = await parts.count().catch(() => {
-    throw new Fail(`Not a valid CSS selector: ${selector}`)
-  })
-  if (!count) throw new Fail(`No element matches \`${selector}\` in this frame.`)
+  let parts = selector ? frame.locator('xpath=..').locator(`css=${selector}`) : frame
+  const none = async () =>
+    !(await parts.count().catch(() => {
+      throw new Fail(`Not a valid CSS selector: ${selector}`)
+    }))
+  // Inside a locator, Playwright matches nothing by the element it starts at, and a reference copied from the canvas can start at the frame.
+  if (selector && (await none())) parts = page.locator('[data-frame-id] *').and(page.locator(`css=${selector}`))
+  if (await none()) throw new Fail(`No element matches \`${selector}\` in this frame.`)
   const root = parts.first()
   if (!(await root.isVisible())) throw new Fail(`${selector ? `\`${selector}\`` : 'The frame'} has no size or is hidden.`)
   const png = await root.screenshot({ type: 'png' })
