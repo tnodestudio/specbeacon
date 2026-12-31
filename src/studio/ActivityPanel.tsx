@@ -3,10 +3,6 @@ import { frameLabel, type ActivityEntry, type ActivityFrame } from './activity'
 
 interface Props {
   entries: ActivityEntry[]
-  follow: boolean
-  onFollow: (on: boolean) => void
-  /** Why Follow waits, when it does (a layer is selected). */
-  paused?: string
   /** Show these frames on the canvas (they may be in another file). */
   onShow: (frames: ActivityFrame[]) => void
   onClear: () => void
@@ -35,8 +31,8 @@ function summary(e: ActivityEntry) {
   return e.frames.length ? plural(e.frames.length, 'frame') : 'no frame'
 }
 
-/** The changes list of the dev server (bottom left of the canvas): each edit, the frames it touched, and Follow. */
-export function ActivityPanel({ entries, follow, onFollow, paused, onShow, onClear, fileId, fileName }: Props) {
+/** The changes list of the dev server (bottom left of the canvas): each edit and the frames it touched. */
+export function ActivityPanel({ entries, onShow, onClear, fileId, fileName }: Props) {
   const [open, setOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const latest = entries[0]
@@ -133,10 +129,6 @@ export function ActivityPanel({ entries, follow, onFollow, paused, onShow, onCle
           <svg className="activity-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="m3 7.5 3-3 3 3" />
           </svg>
-        </button>
-        <button className={`activity-follow${follow ? ' is-on' : ''}${paused ? ' is-paused' : ''}`} role="switch" aria-checked={follow} onClick={() => onFollow(!follow)} title={paused ?? (follow ? 'The canvas moves to each frame an edit touches' : 'Move the canvas to each frame an edit touches')}>
-          <i className="switch" aria-hidden />
-          Follow
         </button>
       </div>
     </div>

@@ -351,7 +351,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 .canvas-notice { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 5; padding: 8px 14px; border-radius: var(--r-md); background: var(--ink); color: var(--panel); font-size: var(--t-label); box-shadow: var(--shadow); }
 .insp-links { display: flex; gap: var(--s-4); align-items: center; }
 
-/* ---------- activity (dev server): changes list, Follow, the highlight on touched frames ---------- */
+/* ---------- activity (dev server): changes list, the highlight on touched frames ---------- */
 .activity { position: absolute; left: calc(260px + var(--s-2)); bottom: var(--s-4); z-index: 4; display: grid; justify-items: start; gap: var(--s-2); max-width: calc(50% - 260px - var(--s-2) - 120px); min-width: 220px; }
 .activity-bar { display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 4px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow-sm); }
 .activity-toggle { display: flex; align-items: center; gap: var(--s-2); min-width: 0; height: 28px; padding: 0 var(--s-2) 0 10px; border-radius: var(--r-md); font-size: var(--t-label); color: var(--ink-2); }
@@ -365,14 +365,6 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 .activity-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
 .activity-dot.is-fresh { background: var(--accent); animation: activity-fresh 2.4s var(--ease) forwards; }
 @keyframes activity-fresh { 0%, 60% { box-shadow: 0 0 0 3px var(--accent-tint); } 100% { box-shadow: 0 0 0 0 transparent; background: var(--muted); } }
-.activity-follow { flex: none; display: flex; align-items: center; gap: var(--s-2); height: 28px; padding: 0 10px 0 var(--s-2); border-radius: var(--r-md); font-size: var(--t-label); font-weight: 500; color: var(--muted); }
-.activity-follow:hover { background: var(--hover); color: var(--ink); }
-.activity-follow.is-on { color: var(--ink); }
-.switch { position: relative; width: 24px; height: 14px; border-radius: 7px; background: var(--line-strong); transition: background-color var(--dur) var(--ease); }
-.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 2px rgb(38 37 30 / 0.25); transition: transform var(--dur) var(--ease); }
-.is-on > .switch { background: var(--accent); }
-.is-on > .switch::after { transform: translateX(10px); }
-.is-on.is-paused > .switch { background: color-mix(in oklab, var(--accent) 45%, var(--line-strong)); }
 .activity-list { width: 340px; max-width: calc(100vw - 260px - 360px - var(--s-6)); max-height: min(440px, 60vh); display: flex; flex-direction: column; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
 .activity-list header { display: flex; align-items: center; justify-content: space-between; padding: var(--s-3) var(--s-3) var(--s-2) var(--s-4); border-bottom: 1px solid var(--line); }
 .activity-list h4 { font: 500 var(--t-label)/1 var(--font-text); color: var(--ink); margin: 0; }
@@ -404,7 +396,7 @@ kbd { font: 500 12px/1 var(--font-mono); padding: 3px 6px; border-radius: var(--
 .frame-pulse { position: absolute; inset: calc(-6px / var(--k, 1)); border-radius: calc(6px / var(--k, 1)); box-shadow: 0 0 0 calc(2px / var(--k, 1)) var(--accent); pointer-events: none; animation: frame-pulse 2.4s var(--ease) forwards; }
 .frame:has(.frame-pulse) .frame-title { color: var(--accent); }
 @keyframes frame-pulse { 0% { opacity: 0; } 12%, 65% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .frame-pulse, .activity-dot.is-fresh { animation: none; } .switch, .switch::after, .activity-chevron { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .frame-pulse, .activity-dot.is-fresh { animation: none; } .activity-chevron { transition: none; } }
 
 /* ---------- narrow windows (a phone, a tablet held upright): the panels fold behind a button each, one opens at a time ---------- */
 .canvas { --fit-left: 272px; --fit-right: 352px; } /* what Canvas keeps free for the panels when it fits frames */

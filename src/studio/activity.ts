@@ -61,7 +61,7 @@ function restore(): ActivityEntry[] {
 /**
  * The changes list, and `onEvent` for each edit as it comes. Only the dev server sends edits (import.meta.hot). Vite
  * reloads the page for some edits (a new asset, a tsconfig change), often before the edit's event comes: the page then
- * asks for the events after the last it saw, and they come as if live (Follow moves to the latest).
+ * asks for the events after the last it saw, and they come as if live.
  */
 export function useActivity(onEvent: (e: ActivityEvent) => void) {
   const [entries, setEntries] = useState<ActivityEntry[]>(restore)
