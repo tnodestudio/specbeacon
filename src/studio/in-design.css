@@ -1,9 +1,11 @@
 /*
-  What the studio draws inside a design, or changes there: the card in place of a frame that could not be drawn, and the
-  hotspots, toasts and dialogs of the prototype player. These rules reach the design's own elements, so they name only
+  What the studio draws inside a design, or changes there: the card in place of a frame that could not be drawn, 3D
+  drawn flat on a canvas zoomed out, and the hotspots, toasts and dialogs of the prototype player. These rules reach the design's own elements, so they name only
   what no design would.
 */
 .frame-body img, .frame-body svg { image-rendering: auto; }
+/* 3D drawn flat while the canvas is zoomed out (flat.ts) */
+.world [data-studio-flat] { transform: var(--studio-flat) !important; }
 .frame-error { box-sizing: border-box; width: 100%; min-width: 280px; max-width: 390px; display: grid; gap: var(--s-2); padding: var(--s-5); background: #fff; color: #5a5850; font: 400 14px/1.45 var(--font-text); }
 .frame-error b { color: #b42318; font-weight: 600; }
 .frame-error code { font: 400 12px/1.5 var(--font-mono); color: #26251e; white-space: pre-wrap; overflow-wrap: anywhere; }

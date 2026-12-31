@@ -1,5 +1,6 @@
 import { type CSSProperties, forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FrameDef } from '../types'
+import { FLAT_K, keepFlat } from './flat'
 import { Draw, FrameBoundary } from './FrameBoundary'
 import type { Pin } from './pins'
 import { absoluteLinks, inSection, sectionKey, sectionPath } from './sections'
@@ -93,6 +94,9 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     window.clearTimeout(idle.current)
     idle.current = window.setTimeout(() => setMoving(false), 160)
   }, [view])
+  // A frame drawn alone (for a picture or a spec) keeps its 3D: one needs little memory.
+  const flat = view.k < FLAT_K && frames.length > 1
+  useLayoutEffect(() => (flat && worldRef.current ? keepFlat(worldRef.current) : undefined), [flat])
   const fitted = useRef<string | null>(null)
 
   // Sizes go by file and frame: two files may each have a frame of one id, and one that is out of sight is not measured.
