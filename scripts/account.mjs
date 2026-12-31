@@ -14,16 +14,21 @@ import { cli, shown } from './cli-name.mjs'
 
 const CLIENT = 'design-studio' // the name the hosted studio knows this command by
 export const site = () => (process.env.STUDIO_SITE || 'https://studio.tnodes.com').replace(/\/+$/, '')
-const accountFile = () => join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'design-studio', 'account.json')
+/** A file in this command's folder of the user's own. */
+export const ownFile = (name) => join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'design-studio', name)
+/** Writes one, for its owner only. It comes into place whole: a command running beside this one never reads half a file. */
+export function writeOwn(file, data) {
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  const next = `${file}.${process.pid}`
+  writeFileSync(next, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 })
+  renameSync(next, file)
+}
+const accountFile = () => ownFile('account.json')
 const accounts = () => (existsSync(accountFile()) ? JSON.parse(readFileSync(accountFile(), 'utf8')) : {})
 
 /** Keeps the tokens of this site; none forgets them. */
 function save(account) {
-  const file = accountFile()
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  const next = `${file}.${process.pid}`
-  writeFileSync(next, JSON.stringify({ ...accounts(), [site()]: account }, null, 2) + '\n', { mode: 0o600 })
-  renameSync(next, file) // a publish running beside this one never reads half a file
+  writeOwn(accountFile(), { ...accounts(), [site()]: account })
   return account
 }
 

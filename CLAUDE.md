@@ -78,6 +78,7 @@ specbeacon/
 | `STUDIO_URL`, `STUDIO_PASSWORD`, `STUDIO_USER` | MCP server | Studio to read (default the dev server) and its HTTP Basic credentials |
 | `STUDIO_PASSWORD`, `STUDIO_USERS` (Pages secrets) | `functions/_middleware.ts` | Shared password and/or JSON map of user to password; malformed `STUDIO_USERS` returns 503 |
 | `STUDIO_TOKEN` | `scripts/account.mjs` | Project token for `specbeacon publish` in CI, in place of `specbeacon login` |
+| `STUDIO_NO_UPDATE_CHECK`, `NO_UPDATE_NOTIFIER` | `scripts/new-version.mjs` | Set to anything: `dev` and `publish` do not ask npm for a newer version |
 | `STUDIO_SITE` | `scripts/account.mjs`, `scripts/publish.mjs` | Another copy of the hosted studio for `login` and `publish` (default https://studio.tnodes.com) |
 
 ## Code Style

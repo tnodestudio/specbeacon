@@ -6,18 +6,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROOT } from './project.mjs'
 import { cli } from './cli-name.mjs'
+import { newer } from './new-version.mjs'
 
 const run = (cmd, args) => spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8' })
 const version = () => JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
 const fail = (msg) => {
   console.error(`\n${cli()} update: ${msg}\n`)
   process.exit(1)
-}
-const num = (v) => v.split('.').map(Number)
-const newer = (a, b) => {
-  const [x, y] = [num(a), num(b)]
-  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0)
-  return false
 }
 
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))

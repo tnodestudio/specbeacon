@@ -92,6 +92,11 @@ and `<!-- /design-studio -->`) with this version's rules, keeps everything else 
 gets the line `@AGENTS.md` in its `CLAUDE.md`. Restart the agent afterwards. You never need `init` again: it refuses a workspace that has
 `design/`, and everything else comes from the installed studio.
 
+`sb dev` and `sb publish` say so in one line when a newer version is out. For that they ask the npm registry, at most
+once a day and only in a terminal, not in CI. The request holds the package's name, and nothing about you, the project
+or the design. The answer is kept in `~/.config/design-studio/newest.json`, and nothing is installed until you run
+`sb update`. To turn it off, set `STUDIO_NO_UPDATE_CHECK=1` in your shell; `NO_UPDATE_NOTIFIER=1` works too.
+
 ### Prompts for a new project
 
 (Also printed by `init` and kept in `design/README.md`.)

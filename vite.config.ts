@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { createActivity, createActivityLog } from './scripts/activity.mjs'
 import { createSpecs, fileIdFor, injectSpec } from './scripts/frame-spec.mjs'
 import { frameList, frameSpecFor, invalidateFrames, sectionSpecFor, writeSectionPages, writeSpecIndex } from './scripts/spec-index.mjs'
+import { newVersion } from './scripts/new-version.mjs'
 import { activeProject, cacheDir, outDir, projectDir, projectIcon, workspaceRoot } from './scripts/project.mjs'
 import type { ActivityEvent, ActivityFrame } from './src/studio/activity'
 
@@ -353,8 +354,22 @@ function whichDesign(): Plugin {
   }
 }
 
+/** Dev server: says under its address when a newer version is on npm. The server does not wait for the answer. */
+function sayNewVersion(): Plugin {
+  return {
+    name: 'new-version',
+    configureServer(server) {
+      const print = server.printUrls
+      server.printUrls = () => {
+        print()
+        newVersion().then((line) => line && server.config.logger.info(`\n  ${line}\n`))
+      }
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [installDeps(), ownStyles(), react(), whichDesign(), studioIcon(), liveTokens(), liveActivity(), frameLinks()],
+  plugins: [installDeps(), ownStyles(), react(), whichDesign(), sayNewVersion(), studioIcon(), liveTokens(), liveActivity(), frameLinks()],
   resolve: {
     alias: {
       '@project': dir,
