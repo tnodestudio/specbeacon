@@ -91,12 +91,16 @@ test('screenshot when the port shows another project: names both folders, also w
   assert.ok(r.text.includes(other) && r.text.includes(dir), r.text)
 })
 
-test('screenshot of a frame: the PNG as it is, or a JPEG light enough for a conversation when it is heavy', { skip: browser ? false : 'no browser on this machine' }, async () => {
-  const shows = (design, args) => {
-    answer = (_, res) =>
-      res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><i id="frame-spec"></i><div data-frame-id="home">${design}</div><script>window.__studio = { frames: () => [{ id: 'home' }], renderOnly() {} }</script>`)
-    return client.callTool({ name: 'screenshot_frame', arguments: { file: 'app', frame: 'home', ...args } })
-  }
+/** What a tool answers for a frame with this design in it. */
+const drawn = (name, design, args) => {
+  answer = (_, res) =>
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><i id="frame-spec"></i><div data-frame-id="home">${design}</div><script>window.__studio = { frames: () => [{ id: 'home' }], renderOnly() {} }</script>`)
+  return client.callTool({ name, arguments: { file: 'app', frame: 'home', ...args } })
+}
+const pictures = { skip: browser ? false : 'no browser on this machine' }
+
+test('screenshot of a frame: the PNG as it is, or a JPEG light enough for a conversation when it is heavy', pictures, async () => {
+  const shows = (design, args) => drawn('screenshot_frame', design, args)
   const small = await shows('<div style="width:400px;height:300px;background:#fff">Hello</div>')
   assert.deepEqual([small.content[0].mimeType, small.content[1].text], ['image/png', 'app/home'])
   // noise, which no format makes small
@@ -132,6 +136,19 @@ test('screenshot of a frame: the PNG as it is, or a JPEG light enough for a conv
   } finally {
     await b.close()
   }
+})
+
+test('a picture shows what a canvas draws, or says that the canvas is blank in it', pictures, async () => {
+  const red = '<div style="width:60px;height:40px;background:#f00"></div>'
+  const canvas = (draw, style = '') => `<div><canvas width="60" height="40" style="display:block;${style}"></canvas></div><script>{ const c = document.querySelector('canvas').getContext('2d'); ${draw} }</script>`
+  const late = canvas("setTimeout(() => { c.fillStyle = '#f00'; c.fillRect(0, 0, 60, 40) }, 1000)")
+  for (const tool of ['screenshot_frame', 'export_node']) {
+    const [picture, said] = (await drawn(tool, late)).content
+    assert.equal(picture.data, (await drawn(tool, red)).content[0].data, tool)
+    assert.doesNotMatch(said.text, /blank/)
+    assert.match((await drawn(tool, canvas(''))).content[1].text, /\nA <canvas> is blank in this picture/)
+  }
+  assert.doesNotMatch((await drawn('screenshot_frame', `<div>${red}${canvas('', 'display:none')}</div>`)).content[1].text, /blank/)
 })
 
 test('set_spec_source records several specs in one call, and says which ones it could not', async () => {
