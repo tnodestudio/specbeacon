@@ -31,6 +31,7 @@ before(async () => {
         <button aria-label="Close"><svg><path d="M0 0"/></svg></button>
         <input placeholder="Email"><input value="typed" placeholder="Name">
         <input type="checkbox"><input type="radio" aria-label="Monthly">
+        ${['_r_1_', '_r_1v_', ':r1:', '«r1»', 'radix-_r_1_', 'radix-:r1:-content', 'email', 'user_role', 'step:review'].map((id) => `<i id="${id}"></i>`).join('')}
       </main>
     </div>`)
   await addElement(page)
@@ -42,12 +43,14 @@ test('the text of an element is what one reads on it', opts, async () => {
   assert.deepEqual(texts.map((t) => t.replace(/\n+/g, '\n')), ['Your ride', 'First line\nSecond line', 'Close', 'Email', 'typed', '', 'Monthly', ''])
 })
 
-test('the selector of each element finds that element alone', opts, async () => {
-  const wrong = await page.evaluate(() => {
+test('the selector of each element finds that element alone, by its id unless React counted it', opts, async () => {
+  const [wrong, byId] = await page.evaluate(() => {
     const body = document.querySelector('[data-frame-body]')
-    return [...body.querySelectorAll('*')].map((el) => [window.element.selectorOf(el, body), el]).filter(([s, el]) => { const all = body.querySelectorAll(s); return all.length !== 1 || all[0] !== el }).map(([s]) => s)
+    const wrong = [...body.querySelectorAll('*')].map((el) => [window.element.selectorOf(el, body), el]).filter(([s, el]) => { const all = body.querySelectorAll(s); return all.length !== 1 || all[0] !== el }).map(([s]) => s)
+    return [wrong, [...body.querySelectorAll('i')].filter((el) => window.element.selectorOf(el, body).includes('[id=')).map((el) => el.id)]
   })
   assert.deepEqual(wrong, [])
+  assert.deepEqual(byId, ['email', 'user_role', 'step:review'])
 })
 
 // The canvas draws every frame of a page, the MCP server one frame alone: React's useId then gives the same field another id.
@@ -86,18 +89,6 @@ test('a selector from the canvas finds the same element where its frame is drawn
   }, selectors)
   assert.deepEqual(wrong, [])
   assert.equal(selectors[0], 'form[id="contact_form"]') // an id that the design wrote stays in use
-})
-
-test('an id that React counted is not in a selector, however React writes it', opts, async () => {
-  const used = await page.evaluate(() => {
-    const body = document.createElement('div')
-    return ['_r_1_', '_r_1v_', ':r1:', '«r1»', 'radix-_r_1_', 'radix-:r1:-content', 'email', 'user_role', 'step:review'].filter((id) => {
-      body.innerHTML = '<input>'
-      body.firstChild.id = id
-      return window.element.selectorOf(body.firstChild, body).includes('[id=')
-    })
-  })
-  assert.deepEqual(used, ['email', 'user_role', 'step:review'])
 })
 
 test('a reference names the frame, the element and its component', opts, async () => {
