@@ -4,6 +4,10 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.48.1 (2026-12-31)
+- A picture of a frame shows what a canvas draws, such as a chart
+- Export_node finds the first element of a frame, and one beside it
+
 ## 0.48.0 (2026-12-31)
 - The help of update says what it does for an install from npm
 - Dev and publish say when a newer version is out
