@@ -21,7 +21,7 @@
 //   specbeacon setup-mcp             register the MCP server for Claude Code, Kiro and opencode in this workspace
 //   specbeacon stack [--refresh]     the developer stack (libraries and versions); --refresh looks up newer releases
 //   specbeacon update-rules          refresh the design rules in this workspace's AGENTS.md (after a studio update)
-//   specbeacon update                git pull + npm install in the studio install, then show what changed (RELEASE.md)
+//   specbeacon update                install the newest version (from npm; in a git clone, git pull + npm install), then show what changed (RELEASE.md)
 //   specbeacon --version
 import { spawnSync } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
@@ -75,7 +75,9 @@ const usage = `${cli() === 'sb' ? 'sb <command>, short for specbeacon <command>'
                    opencode.json for opencode)
   stack            the developer stack per target (studio.json "stack"); --refresh looks up newer releases (--yes applies)
   update-rules     refresh the design rules in this workspace's AGENTS.md to this studio version (--dry-run to preview)
-  update           pull the latest studio (git pull, npm install) and show what changed
+  update           install the newest version and show what changed (npm install -g; in a git clone of the studio, git
+                   pull and npm install). dev and publish say when there is one: they ask npm at most once a day, only
+                   in a terminal, and not with STUDIO_NO_UPDATE_CHECK=1
   --version        the installed studio version`
 
 const stop = (e) => {
@@ -198,5 +200,10 @@ else if (cmd === 'deploy') {
   rmSync(file, { force: true })
   build({ STUDIO_BUILD_REPORT: file })
   const report = JSON.parse(readFileSync(file, 'utf8'))
+  const { newVersion } = await import('../scripts/new-version.mjs')
+  const news = newVersion() // asked during the upload, so that nobody waits for it
   console.log(`\nPublished: ${await publish(plan, outDir(), { report, shots: addShots }).catch(stop)}`)
+  const line = await news
+  if (line) console.log(`\n${line}`)
+  process.exit(0) // a name that no server resolves would hold the process
 } else if (cmd === 'mcp') mcp(env)
