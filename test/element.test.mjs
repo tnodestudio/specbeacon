@@ -13,7 +13,7 @@ let page
 
 async function addElement(page) {
   const code = strip(readFileSync(new URL('../src/studio/element.ts', import.meta.url), 'utf8'))
-  await page.addScriptTag({ type: 'module', content: `${code}\nwindow.element = { textOf, selectorOf, referenceTo }` })
+  await page.addScriptTag({ type: 'module', content: `${code}\nwindow.element = { layerAt, textOf, selectorOf, referenceTo }` })
   await page.waitForFunction(() => window.element)
 }
 
@@ -103,4 +103,32 @@ Element: <span> "Start"
 Component: Button {"kind":"primary"} (the element is inside it)
 Selector: [data-frame-id="a\\"b"] > main:nth-child(1) > div:nth-child(2) > span:nth-child(1)`)
   assert.equal(whole, 'http://localhost:5173/f/app/ride\nFrame: Ride / start')
+})
+
+test('the element at a point is the one drawn there, not the owner of a pseudo-element stretched over it', opts, async () => {
+  const p = await browser.newPage()
+  await p.setContent(`
+    <style>
+      body { margin: 0 } [data-frame-body] { position: relative; width: 400px; height: 400px; font: 16px/20px monospace }
+      #card { position: absolute; left: 0; top: 0; width: 200px; height: 200px }
+      #photo { height: 100px } #link::before { content: ''; position: absolute; inset: 0; z-index: 2 }
+      #hairline { position: absolute; left: 0; top: 250.3px; width: 100px; height: 0.4px; background: red }
+      svg { position: absolute; left: 0; top: 300px }
+    </style>
+    <div data-frame-body>
+      <div id="card"><div id="photo"></div><a id="link" href="#">Aesop</a></div>
+      <div id="hairline"></div>
+      <svg width="100" height="40"><path id="line" d="M0 20H100" stroke="red" stroke-width="10"/></svg>
+    </div>`)
+  await addElement(p)
+  const at = (x, y) => p.evaluate(([x, y]) => { const el = window.element.layerAt(x, y); return el && (el.id || el.localName) }, [x, y])
+  assert.equal(await p.evaluate(() => document.elementsFromPoint(50, 50)[0].id), 'link') // what the browser says
+  assert.equal(await at(50, 50), 'photo')
+  assert.equal(await at(150, 180), 'card')
+  assert.equal(await at(10, 110), 'link')
+  assert.equal(await at(50, 250), 'hairline')
+  assert.equal(await at(50, 323), 'line')
+  assert.equal(await at(300, 100), 'div') // the frame
+  assert.equal(await at(600, 100), null)
+  await p.close()
 })

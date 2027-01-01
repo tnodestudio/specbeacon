@@ -1,9 +1,20 @@
-// What the canvas's right-click menu copies of an element in a frame: its text, and a reference that tells an agent
-// which element is meant.
+// Which element of a frame is under the pointer, and what the canvas's right-click menu copies of it: its text, and a
+// reference that tells an agent which element is meant.
 
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
 const short = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)
 const quoted = (s: string) => `"${s.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a ')}"`
+
+/**
+ * The element of a frame that is drawn at a point of the window. The browser also gives an element where only its
+ * ::before or ::after is (a link stretched over its card): those are skipped, for what one sees there.
+ */
+export function layerAt(x: number, y: number): Element | null {
+  // 1px of slack: the browser rounds boxes to whole pixels, and a hairline is thinner than one when zoomed out
+  const inside = (el: Element) => [...el.getClientRects()].some((r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1)
+  // a shape in an svg has no pseudo-elements, and its box leaves out its stroke
+  return document.elementsFromPoint(x, y).find((el) => el.closest('[data-frame-body]') && (el instanceof SVGElement || inside(el))) ?? null
+}
 
 /** The text one reads on an element, line by line: what is typed in a field (else its placeholder), or the name of what shows no text (an icon, a picture). */
 export function textOf(el: Element): string {

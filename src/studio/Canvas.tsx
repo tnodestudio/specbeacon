@@ -5,7 +5,7 @@ import { Draw, FrameBoundary } from './FrameBoundary'
 import type { Pin } from './pins'
 import { absoluteLinks, inSection, sectionKey, sectionPath } from './sections'
 import { fitting, inSight, keptIn, middleOf, nearest, pinched, zoomed, type Area, type Point, type View } from './view'
-import { nameOf, referenceTo, textOf } from './element'
+import { layerAt, nameOf, referenceTo, textOf } from './element'
 
 export interface CanvasHandle {
   focusFrame: (id: string) => void
@@ -412,7 +412,7 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({ frames, 
     return svg && svg.closest('[data-frame-body]') ? svg : t
   }
   /** What a click on a point of the window selects: a frame by its label, else the layer there. */
-  const elementAt = (x: number, y: number) => labelAt(x, y) ?? targetInFrame(document.elementsFromPoint(x, y).find((n) => n.closest('[data-frame-body]')) ?? null)
+  const elementAt = (x: number, y: number) => labelAt(x, y) ?? targetInFrame(layerAt(x, y))
   /** The frame under a point of the window, and the point in that frame's own pixels. */
   const placeAt = (clientX: number, clientY: number) => {
     const r = container.current!.getBoundingClientRect()
