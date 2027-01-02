@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { importCssTokens, toHex, tookLine, toPx } from '../scripts/css-tokens.mjs'
+import { fromCode } from '../scripts/existing.mjs'
 import { ROOT } from '../scripts/project.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'ds-css-'))
@@ -55,6 +56,16 @@ test('fonts reach the text styles, one --radius is the usual corner, and a page 
   assert.deepEqual([tokens.typography.desktop.body.small.regular.$value.fontFamily, tokens.typography.mobile.heading.h1.$value.fontFamily], ['Inter', 'Lora'])
   assert.deepEqual([tokens.radius.medium.$value, tokens.color.background['50'].$value], ['8px', '#FEFEFE'])
   assert.equal(tookLine(took), '1 colour, 1 radius, 2 fonts')
+})
+
+test('two apps: the first value stays, the other is named, and text and page come from one of them', () => {
+  writeFileSync(join(dir, 'b.css'), ':root { --primary: #0f0; --background: #fff; --foreground: #111; --radius: 8px }')
+  writeFileSync(join(dir, 'a.css'), ':root { --primary: #f00; --background: #000; --radius: 8px }')
+  const tokens = starter()
+  const { left } = importCssTokens(dir, ['a.css', 'b.css'], tokens)
+  assert.deepEqual(left, { 'b.css': ['--primary', '--background'] })
+  assert.deepEqual([tokens.color.primary.normal.$value, tokens.color.text.normal.$value, tokens.color.background['50'].$value], ['#FF0000', '#202020', '#FEFEFE'])
+  assert.match(fromCode({ apps: [], styles: [], components: [], screens: [], assets: [] }, 'Shop', '1 colour', left), /`b\.css` \(--primary, --background\)/)
 })
 
 test('a stylesheet with no tokens, or that cannot be read, changes nothing', () => {

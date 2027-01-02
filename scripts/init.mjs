@@ -149,9 +149,10 @@ try {
     const file = join(dest, 'tokens.json')
     const tokens = JSON.parse(readFileSync(file, 'utf8'))
     const code = sources(dest)
-    took = tookLine(importCssTokens(workspace, existing.styles, tokens, (name) => new RegExp(`(\\bc\\('|-color-)${name}(?![\\w-])`).test(code)))
+    const taken = importCssTokens(workspace, existing.styles, tokens, (name) => new RegExp(`(\\bc\\('|-color-)${name}(?![\\w-])`).test(code))
+    took = tookLine(taken)
     if (took) writeFileSync(file, JSON.stringify(tokens, null, 2) + '\n')
-    writeFileSync(join(dest, 'FROM-CODE.md'), fromCode(existing, title, took))
+    writeFileSync(join(dest, 'FROM-CODE.md'), fromCode(existing, title, took, taken.left))
   }
   const t = spawnSync(process.execPath, [join(ROOT, 'scripts', 'build-tokens.mjs')], { cwd: workspace, stdio: 'inherit', env: { ...process.env, STUDIO_PROJECT_DIR: dest } })
   if (t.status !== 0) throw new Error('the token build failed')

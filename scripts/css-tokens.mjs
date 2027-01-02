@@ -19,7 +19,7 @@ const ROLES = {
   'grey.100': ['border'],
   'text.disabled': ['muted-foreground', 'text-muted'],
 }
-/** Text and the page behind it: taken together or not at all, so that text stays readable. */
+/** Text and the page behind it: taken together from one stylesheet or not at all, so that text stays readable. */
 const PAGE = { 'text.normal': ['foreground', 'text'], 'background.50': ['background', 'bg'] }
 const RADII = { sm: 'small', md: 'medium', lg: 'large', xl: 'xlarge' }
 const GENERIC = /^(ui-)?(sans-serif|serif|monospace|rounded|system-ui|cursive|fantasy|inherit|initial|-apple-system|BlinkMacSystemFont)$/i
@@ -81,7 +81,7 @@ export function toPx(css) {
   return a.unit && b.unit ? px(calc[2] === '+' ? a.n + b.n : a.n - b.n) : null
 }
 
-/** The custom properties of the light theme in these stylesheets: name -> { value, file }. The first file that has one wins. */
+/** The custom properties of the light theme in these stylesheets: name -> { value, file, others }. The first file that has one wins; `others` are the files that give it another value. */
 function variables(root, files) {
   const all = new Map()
   for (const file of files.filter((f) => f.endsWith('.css'))) {
@@ -97,7 +97,10 @@ function variables(root, files) {
     } catch {
       continue // not CSS that can be read
     }
-    for (const [k, v] of mine) if (!all.has(k)) all.set(k, v)
+    for (const [k, v] of mine) {
+      if (!all.has(k)) all.set(k, { ...v, others: [] })
+      else if (all.get(k).value !== v.value) all.get(k).others.push(file)
+    }
   }
   return all
 }
@@ -116,7 +119,8 @@ function follow(vars, value, seen = []) {
 /**
  * Puts the variables of these stylesheets into the starter's tokens (changed in place). `uses` says whether the starter
  * still needs a colour of its own ("primary-light"); the others go, because they are not the app's.
- * Returns what it took: { colours, radii, fonts } as counts.
+ * Returns what it took, { colours, radii, fonts } as counts, and `left`: the variables that another stylesheet (of a second
+ * app, say) sets to another value, which was not taken: { file: names }.
  */
 export function importCssTokens(root, files, tokens, uses = () => true) {
   const vars = variables(root, files)
@@ -129,7 +133,7 @@ export function importCssTokens(root, files, tokens, uses = () => true) {
     if (!v) continue
     const key = name.replace(/^--(color-)?/, '').replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()
     const colour = toHex(v)
-    if (colour && key && !colours.has(key)) colours.set(key, { hex: colour, from: from(name) })
+    if (colour && key && !colours.has(key)) colours.set(key, { hex: colour, from: from(name), file: vars.get(name).file })
     const radius = name.match(/^--(?:border-)?radius(?:-([a-z0-9]+))?$/)
     if (radius && toPx(v)) lengths.set(radius[1] ?? '', { px: toPx(v), from: from(name) })
   }
@@ -143,7 +147,7 @@ export function importCssTokens(root, files, tokens, uses = () => true) {
     const pick = (names) => colours.get(names.find((n) => colours.has(n)))
     const roles = Object.entries(ROLES).map(([path, names]) => [path, pick(names)])
     const page = Object.entries(PAGE).map(([path, names]) => [path, pick(names)])
-    const taken = [...roles, ...(page.every(([, c]) => c) ? page : [])].filter(([, c]) => c)
+    const taken = [...roles, ...(page.every(([, c]) => c && c.file === page[0][1]?.file) ? page : [])].filter(([, c]) => c)
     const mine = new Set(taken.map(([path]) => path))
     const prune = (node, path) => {
       for (const [k, v] of Object.entries(node)) {
@@ -182,7 +186,12 @@ export function importCssTokens(root, files, tokens, uses = () => true) {
     }
   }
   styles(tokens.typography, false)
-  return { colours: colours.size, radii: lengths.has('') && given > 1 ? given - 1 : given, fonts: new Set([body?.family, display?.family].filter(Boolean)).size }
+  const left = {}
+  for (const [name, { value, others }] of vars) {
+    const v = follow(vars, value)
+    if (v && (toHex(v) || /^--(border-)?radius(-|$)|^--font-/.test(name))) for (const file of others) (left[file] ??= []).push(name)
+  }
+  return { left, colours: colours.size, radii: lengths.has('') && given > 1 ? given - 1 : given, fonts: new Set([body?.family, display?.family].filter(Boolean)).size }
 }
 
 /** "24 colours, 4 radii, 1 font", or '' when nothing was taken. */
