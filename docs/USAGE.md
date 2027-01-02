@@ -36,6 +36,17 @@ When asking an agent to start a project, give it the name: it asks when you do n
 and Swift `AcmeColors`), `--targets` (the platforms developers build in: `react`, `nextjs`, `react-native`, `flutter`, `swift`, `email`, `hono`; without it,
 `init` asks whether the design is for the web, `react`, or for phones, `react-native,flutter`, and an agent gets the web). The example is drawn for a phone, or 1280 wide when no target is a phone platform. Changing `targets` in `design/studio.json` later changes the token files and the specs, not the size of the screens.
 
+### Starting from an existing app
+
+When the folder already has an app (React or another web framework, Next.js, React Native, Flutter, SwiftUI or UIKit, or a site
+with stylesheets), `init` names what it found and asks whether to start from its design; Enter is yes. Without a terminal it creates
+nothing and tells the agent to ask you. `--from-code` and `--starter` answer in advance.
+
+From the app, `init` takes the targets (unless you give `--targets`) and the versions of its libraries for the developer stack. It does not
+convert the design itself: it writes `design/FROM-CODE.md`, which lists where the colours, components, screens and images are and the
+steps to bring them in. Give it to your agent: "Read design/FROM-CODE.md and bring the existing design into design/". Until that is done the
+tokens and example screens are the starter's. The app's own code is not changed.
+
 ### Your own icon
 
 The browser tab and the sidebar show the studio's icon. To show the project's logo instead, put a square image in `design/assets/` and name it in `design/studio.json` (the path is relative to `design/`; SVG, PNG, ICO, JPEG, WebP or GIF), then reload the studio:

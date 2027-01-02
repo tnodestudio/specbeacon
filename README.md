@@ -41,6 +41,10 @@ design rules to the workspace's `AGENTS.md` (and a line to its `CLAUDE.md` where
 (`.kiro/settings/mcp.json`) and opencode (`opencode.json`). Nothing of the studio is copied into the workspace. Options: `--title`,
 `--prefix` (token names), `--targets` (see below).
 
+In a folder that already has an app, `init` asks whether to start from its design. Yes (`--from-code`) takes the platforms and
+library versions from the code and writes `design/FROM-CODE.md`, with which your agent brings in the tokens, components and
+screens; no (`--starter`) gives the starter.
+
 | Command | What it does |
 |---|---|
 | `sb dev` | The studio (canvas, inspector, prototypes) on http://localhost:5173 |
