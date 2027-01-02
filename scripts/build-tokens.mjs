@@ -50,7 +50,13 @@ const ref = (v) => (typeof v === 'string' && v.startsWith('{') ? flat.find((t) =
 const ms = (v) => parseFloat(v)
 const bezier = (b) => `cubic-bezier(${b.join(', ')})`
 const tokenCss = (t) => `var(--${PREFIX}-${t.path.map(kebab).join('-')})`
-const dartName = (t) => `${{ duration: `${DART}Durations`, cubicBezier: `${DART}Curves` }[t.type]}.${camel(t.path.slice(2))}`
+const DART_KEYWORDS = new Set('assert await break case catch class const continue default do else enum extends false final finally for if in is new null rethrow return super switch this throw true try var void while with yield'.split(' '))
+/** A Dart identifier for a token name: "2xl" -> "$2xl", "default" -> "$default" (a leading _ would make it private to the file). */
+const dartId = (s) => (/^\d/.test(s) || DART_KEYWORDS.has(s) ? `$${s}` : s)
+/** A token name as a key of an object in TypeScript, and how code reaches it: "2xl" -> '2xl' and ['2xl']. */
+const jsKey = (s) => (/^[a-zA-Z_$][\w$]*$/.test(s) ? s : `'${s}'`)
+const jsAt = (s) => (jsKey(s) === s ? `.${s}` : `[${jsKey(s)}]`)
+const dartName = (t) => `${{ duration: `${DART}Durations`, cubicBezier: `${DART}Curves` }[t.type]}.${dartId(camel(t.path.slice(2)))}`
 // SwiftUI: the same type prefix as Flutter (AcmeColors, ...), as caseless enums of static lets
 const SWIFT_KEYWORDS = new Set('as case catch class continue default defer do else enum extension false for func guard if import in init inout internal is let nil operator private protocol public repeat return self static struct subscript super switch throw throws true try typealias var where while Any Self Type'.split(' '))
 /** A Swift identifier for a token name: "2xl" -> "_2xl", "default" -> "`default`". */
@@ -86,78 +92,78 @@ for (const t of flat) {
   if (t.type === 'fontFamily') {
     const name = `--${PREFIX}-font-family-${rest.map(kebab).join('-')}`
     css.push(`  ${name}: "${t.value}";`)
-    dart[`${DART}Fonts`].push(`  static const ${camel(rest)} = '${t.value}';`)
+    dart[`${DART}Fonts`].push(`  static const ${dartId(camel(rest))} = '${t.value}';`)
     tw.push(`  --font-${rest.map(kebab).join('-')}: "${t.value}";`)
-    js.fonts.push(`  ${camel(rest)}: ${q(t.value)},`)
-    rn.fonts.push(`  ${camel(rest)}: ${q(t.value)},`)
+    js.fonts.push(`  ${jsKey(camel(rest))}: ${q(t.value)},`)
+    rn.fonts.push(`  ${jsKey(camel(rest))}: ${q(t.value)},`)
     swift[`${DART}Fonts`].push(`  static let ${sid} = ${q(t.value)}`)
-    Object.assign(rec, { cssVar: name, value: t.value, dart: `${DART}Fonts.${camel(rest)}`, swift: `${DART}Fonts.${sid}`, js: `fonts.${camel(rest)}` })
+    Object.assign(rec, { cssVar: name, value: t.value, dart: `${DART}Fonts.${dartId(camel(rest))}`, swift: `${DART}Fonts.${sid}`, js: `fonts${jsAt(camel(rest))}` })
   } else if (t.type === 'color') {
     const name = `--${PREFIX}-color-${rest.map(kebab).join('-')}`
     css.push(`  ${name}: ${t.value};`)
-    dart[`${DART}Colors`].push(`  static const ${camel(rest)} = ${hex8ToDart(t.value)};`)
+    dart[`${DART}Colors`].push(`  static const ${dartId(camel(rest))} = ${hex8ToDart(t.value)};`)
     tw.push(`  --color-${rest.map(kebab).join('-')}: var(${name});`)
-    js.colors.push(`  ${camel(rest)}: ${q(t.value)},`)
-    rn.colors.push(`  ${camel(rest)}: ${q(t.value)},`)
+    js.colors.push(`  ${jsKey(camel(rest))}: ${q(t.value)},`)
+    rn.colors.push(`  ${jsKey(camel(rest))}: ${q(t.value)},`)
     swift[`${DART}Colors`].push(`  static let ${sid} = ${swiftColor(t.value)} // ${t.value}`)
-    Object.assign(rec, { cssVar: name, value: t.value, dart: `${DART}Colors.${camel(rest)}`, swift: `${DART}Colors.${sid}`, tailwind: rest.map(kebab).join('-'), js: `colors.${camel(rest)}` })
+    Object.assign(rec, { cssVar: name, value: t.value, dart: `${DART}Colors.${dartId(camel(rest))}`, swift: `${DART}Colors.${sid}`, tailwind: rest.map(kebab).join('-'), js: `colors${jsAt(camel(rest))}` })
   } else if (group === 'spacing') {
     const name = `--${PREFIX}-spacing-${rest.map(kebab).join('-')}`
     css.push(`  ${name}: ${t.value};`)
-    dart[`${DART}Spacing`].push(`  static const double ${camel(rest)} = ${px(t.value)};`)
-    js.spacing.push(`  ${camel(rest)}: ${px(t.value)},`)
-    rn.spacing.push(`  ${camel(rest)}: ${px(t.value)},`)
+    dart[`${DART}Spacing`].push(`  static const double ${dartId(camel(rest))} = ${px(t.value)};`)
+    js.spacing.push(`  ${jsKey(camel(rest))}: ${px(t.value)},`)
+    rn.spacing.push(`  ${jsKey(camel(rest))}: ${px(t.value)},`)
     swift[`${DART}Spacing`].push(`  static let ${sid}: CGFloat = ${px(t.value)}`)
-    Object.assign(rec, { cssVar: name, value: t.value, dart: `${DART}Spacing.${camel(rest)}`, swift: `${DART}Spacing.${sid}`, js: `spacing.${camel(rest)}` })
+    Object.assign(rec, { cssVar: name, value: t.value, dart: `${DART}Spacing.${dartId(camel(rest))}`, swift: `${DART}Spacing.${sid}`, js: `spacing${jsAt(camel(rest))}` })
   } else if (group === 'radius') {
     const name = `--${PREFIX}-radius-${rest.map(kebab).join('-')}`
     css.push(`  ${name}: ${t.value};`)
-    dart[`${DART}Radius`].push(`  static const double ${camel(rest)} = ${px(t.value)};`)
+    dart[`${DART}Radius`].push(`  static const double ${dartId(camel(rest))} = ${px(t.value)};`)
     tw.push(`  --radius-${rest.map(kebab).join('-')}: var(${name});`)
-    js.radius.push(`  ${camel(rest)}: ${px(t.value)},`)
-    rn.radius.push(`  ${camel(rest)}: ${px(t.value)},`)
+    js.radius.push(`  ${jsKey(camel(rest))}: ${px(t.value)},`)
+    rn.radius.push(`  ${jsKey(camel(rest))}: ${px(t.value)},`)
     swift[`${DART}Radius`].push(`  static let ${sid}: CGFloat = ${px(t.value)}`)
-    Object.assign(rec, { cssVar: name, value: t.value, dart: `${DART}Radius.${camel(rest)}`, swift: `${DART}Radius.${sid}`, tailwind: rest.map(kebab).join('-'), js: `radius.${camel(rest)}` })
+    Object.assign(rec, { cssVar: name, value: t.value, dart: `${DART}Radius.${dartId(camel(rest))}`, swift: `${DART}Radius.${sid}`, tailwind: rest.map(kebab).join('-'), js: `radius${jsAt(camel(rest))}` })
   } else if (t.type === 'shadow') {
     const name = `--${PREFIX}-shadow-${rest.map(kebab).join('-')}`
     css.push(`  ${name}: ${shadowCss(t.value)};`)
     const items = t.value
       .map((s) => `    BoxShadow(color: ${hex8ToDart(s.color)}, offset: Offset(${px(s.offsetX)}, ${px(s.offsetY)}), blurRadius: ${px(s.blur)}, spreadRadius: ${px(s.spread)}),`)
       .join('\n')
-    dart[`${DART}Shadows`].push(`  static const ${camel(rest)} = <BoxShadow>[\n${items}\n  ];`)
+    dart[`${DART}Shadows`].push(`  static const ${dartId(camel(rest))} = <BoxShadow>[\n${items}\n  ];`)
     tw.push(`  --shadow-${rest.map(kebab).join('-')}: var(${name});`)
-    js.shadows.push(`  ${camel(rest)}: ${q(shadowCss(t.value))},`)
+    js.shadows.push(`  ${jsKey(camel(rest))}: ${q(shadowCss(t.value))},`)
     // React Native 0.76+ (New Architecture) draws CSS box shadows, all layers; older versions draw one layer
     // (shadow* on iOS, elevation on Android): the middle layer of the stack is the closest single-layer look
-    rn.shadows.push(`  ${camel(rest)}: { boxShadow: ${q(shadowCss(t.value))} },`)
+    rn.shadows.push(`  ${jsKey(camel(rest))}: { boxShadow: ${q(shadowCss(t.value))} },`)
     const main = t.value[Math.floor((t.value.length - 1) / 2)]
     const [color, alpha] = splitAlpha(main.color)
     rn.legacyShadows.push(
-      `  ${camel(rest)}: { shadowColor: ${q(color)}, shadowOffset: { width: ${px(main.offsetX)}, height: ${px(main.offsetY)} }, shadowOpacity: ${alpha}, shadowRadius: ${+(px(main.blur) / 2).toFixed(2)}, elevation: ${Math.max(1, Math.round(px(main.blur) / 4))} },`,
+      `  ${jsKey(camel(rest))}: { shadowColor: ${q(color)}, shadowOffset: { width: ${px(main.offsetX)}, height: ${px(main.offsetY)} }, shadowOpacity: ${alpha}, shadowRadius: ${+(px(main.blur) / 2).toFixed(2)}, elevation: ${Math.max(1, Math.round(px(main.blur) / 4))} },`,
     )
     // SwiftUI: radius is about half the CSS blur (as shadowRadius on iOS); it has no spread
     const layers = t.value
       .map((s) => `    ${DART}Shadow(color: ${swiftColor(s.color)}, radius: ${+(px(s.blur) / 2).toFixed(2)}, x: ${px(s.offsetX)}, y: ${px(s.offsetY)}),${px(s.spread) ? ` // spread ${s.spread}: not in SwiftUI` : ''}`)
       .join('\n')
     swift[`${DART}Shadows`].push(`  static let ${sid}: [${DART}Shadow] = [\n${layers}\n  ]`)
-    Object.assign(rec, { cssVar: name, value: shadowCss(t.value), dart: `${DART}Shadows.${camel(rest)}`, swift: `${DART}Shadows.${sid}`, tailwind: rest.map(kebab).join('-'), js: `shadows.${camel(rest)}` })
+    Object.assign(rec, { cssVar: name, value: shadowCss(t.value), dart: `${DART}Shadows.${dartId(camel(rest))}`, swift: `${DART}Shadows.${sid}`, tailwind: rest.map(kebab).join('-'), js: `shadows${jsAt(camel(rest))}` })
   } else if (t.type === 'duration') {
     const name = `--${PREFIX}-${t.path.map(kebab).join('-')}`
     css.push(`  ${name}: ${t.value};`)
-    dart[`${DART}Durations`].push(`  static const ${camel(t.path.slice(2))} = Duration(milliseconds: ${ms(t.value)});`)
-    js.durations.push(`  ${camel(t.path.slice(2))}: ${ms(t.value)},`)
-    rn.durations.push(`  ${camel(t.path.slice(2))}: ${ms(t.value)},`)
+    dart[`${DART}Durations`].push(`  static const ${dartId(camel(t.path.slice(2)))} = Duration(milliseconds: ${ms(t.value)});`)
+    js.durations.push(`  ${jsKey(camel(t.path.slice(2)))}: ${ms(t.value)},`)
+    rn.durations.push(`  ${jsKey(camel(t.path.slice(2)))}: ${ms(t.value)},`)
     swift[`${DART}Durations`].push(`  static let ${sid}: TimeInterval = ${+(ms(t.value) / 1000).toFixed(4)} // ${t.value}`)
-    Object.assign(rec, { cssVar: name, value: t.value, dart: dartName(t), swift: swiftName(t), description: t.description, js: `durations.${camel(t.path.slice(2))}` })
+    Object.assign(rec, { cssVar: name, value: t.value, dart: dartName(t), swift: swiftName(t), description: t.description, js: `durations${jsAt(camel(t.path.slice(2)))}` })
   } else if (t.type === 'cubicBezier') {
     const name = `--${PREFIX}-${t.path.map(kebab).join('-')}`
     css.push(`  ${name}: ${bezier(t.value)};`)
-    dart[`${DART}Curves`].push(`  static const ${camel(t.path.slice(2))} = Cubic(${t.value.join(', ')});`)
+    dart[`${DART}Curves`].push(`  static const ${dartId(camel(t.path.slice(2)))} = Cubic(${t.value.join(', ')});`)
     tw.push(`  --ease-${t.path.slice(2).map(kebab).join('-')}: var(${name});`)
-    js.easings.push(`  ${camel(t.path.slice(2))}: [${t.value.join(', ')}] as const,`)
-    rn.easings.push(`  ${camel(t.path.slice(2))}: [${t.value.join(', ')}] as const,`)
+    js.easings.push(`  ${jsKey(camel(t.path.slice(2)))}: [${t.value.join(', ')}] as const,`)
+    rn.easings.push(`  ${jsKey(camel(t.path.slice(2)))}: [${t.value.join(', ')}] as const,`)
     swift[`${DART}Curves`].push(`  static let ${sid} = ${DART}Curve(${['x1', 'y1', 'x2', 'y2'].map((k, i) => `${k}: ${t.value[i]}`).join(', ')})`)
-    Object.assign(rec, { cssVar: name, value: bezier(t.value), dart: dartName(t), swift: swiftName(t), tailwind: `ease-${t.path.slice(2).map(kebab).join('-')}`, description: t.description, js: `easings.${camel(t.path.slice(2))}` })
+    Object.assign(rec, { cssVar: name, value: bezier(t.value), dart: dartName(t), swift: swiftName(t), tailwind: `ease-${t.path.slice(2).map(kebab).join('-')}`, description: t.description, js: `easings${jsAt(camel(t.path.slice(2)))}` })
   } else if (t.type === 'transition') {
     // a named recipe: duration + easing (+ delay), usable as the time part of `transition` / `animation`
     const name = `--${PREFIX}-${t.path.map(kebab).join('-')}`
@@ -165,16 +171,16 @@ for (const t of flat) {
     const e = ref(t.value.timingFunction)
     const delay = ms(t.value.delay ?? '0ms')
     css.push(`  ${name}: ${tokenCss(d)} ${tokenCss(e)}${delay ? ` ${delay}ms` : ''};`)
-    dart[`${DART}Motion`].push(`  /// ${t.description}\n  static const ${camel(t.path.slice(2))} = ${DART}Transition(${dartName(d)}, ${dartName(e)}${delay ? `, delay: Duration(milliseconds: ${delay})` : ''});`)
+    dart[`${DART}Motion`].push(`  /// ${t.description}\n  static const ${dartId(camel(t.path.slice(2)))} = ${DART}Transition(${dartName(d)}, ${dartName(e)}${delay ? `, delay: Duration(milliseconds: ${delay})` : ''});`)
     const recipe = `{ duration: ${ms(d.value)}, easing: [${e.value.join(', ')}] as const, delay: ${delay} }`
-    js.motion.push(`  /** ${t.description ?? ''} */\n  ${camel(t.path.slice(2))}: { ${recipe.slice(1, -1).trim()}, css: ${q(`${ms(d.value)}ms ${bezier(e.value)}${delay ? ` ${delay}ms` : ''}`)} },`)
-    rn.motion.push(`  /** ${t.description ?? ''} Animated.timing(v, { toValue, duration, delay, easing: Easing.bezier(...easing) }) */\n  ${camel(t.path.slice(2))}: ${recipe},`)
+    js.motion.push(`  /** ${t.description ?? ''} */\n  ${jsKey(camel(t.path.slice(2)))}: { ${recipe.slice(1, -1).trim()}, css: ${q(`${ms(d.value)}ms ${bezier(e.value)}${delay ? ` ${delay}ms` : ''}`)} },`)
+    rn.motion.push(`  /** ${t.description ?? ''} Animated.timing(v, { toValue, duration, delay, easing: Easing.bezier(...easing) }) */\n  ${jsKey(camel(t.path.slice(2)))}: ${recipe},`)
     swift[`${DART}Motion`].push(`${t.description ? `  /// ${t.description}\n` : ''}  static let ${sid} = ${swiftName(e)}.animation(duration: ${swiftName(d)})${delay ? `.delay(${+(delay / 1000).toFixed(4)})` : ''}`)
     Object.assign(rec, {
-      js: `motion.${camel(t.path.slice(2))}`,
+      js: `motion${jsAt(camel(t.path.slice(2)))}`,
       cssVar: name,
       value: { duration: d.value, easing: bezier(e.value), delay: `${delay}ms`, durationToken: d.path.join('/'), easingToken: e.path.join('/') },
-      dart: `${DART}Motion.${camel(t.path.slice(2))}`,
+      dart: `${DART}Motion.${dartId(camel(t.path.slice(2)))}`,
       swift: `${DART}Motion.${sid}`,
       tailwind: `duration-[${d.value}] ease-${e.path.slice(2).map(kebab).join('-')}`,
       description: t.description,
@@ -192,7 +198,7 @@ for (const t of flat) {
     const deco = v.textDecoration && v.textDecoration !== 'none' ? `, decoration: TextDecoration.${v.textDecoration.toLowerCase() === 'underline' ? 'underline' : 'lineThrough'}` : ''
     const ls = px(pct(v.letterSpacing)) === 0 ? '' : `, letterSpacing: ${px(pct(v.letterSpacing)) * px(v.fontSize)}`
     dart[`${DART}Text`].push(
-      `  static const ${camel(rest)} = TextStyle(fontFamily: '${v.fontFamily}', fontSize: ${px(v.fontSize)}, height: ${+(px(v.lineHeight) / px(v.fontSize)).toFixed(4)}, fontWeight: FontWeight.w${v.fontWeight}${ls}${deco});`,
+      `  static const ${dartId(camel(rest))} = TextStyle(fontFamily: '${v.fontFamily}', fontSize: ${px(v.fontSize)}, height: ${+(px(v.lineHeight) / px(v.fontSize)).toFixed(4)}, fontWeight: FontWeight.w${v.fontWeight}${ls}${deco});`,
     )
     const util = rest.map(kebab).join('-')
     tw.push(`@utility typo-${util} {\n  font-family: "${v.fontFamily}";\n  font-weight: ${v.fontWeight};\n  font-size: ${v.fontSize};\n  line-height: ${v.lineHeight};\n}`)
@@ -200,15 +206,15 @@ for (const t of flat) {
     const lsPx = +(px(pct(v.letterSpacing)) * px(v.fontSize)).toFixed(3) || 0
     const decoLine = v.textDecoration && v.textDecoration !== 'none' ? v.textDecoration.toLowerCase().replace('strikethrough', 'line-through') : ''
     // web: React inline styles add px to numbers, so lineHeight is a px string (a bare number would be a multiplier)
-    js.typography.push(`  ${camel(rest)}: { fontFamily: ${q(v.fontFamily)}, fontWeight: ${Number(v.fontWeight)}, fontSize: ${px(v.fontSize)}, lineHeight: ${q(`${lhPx}px`)}, letterSpacing: ${q(`${lsPx}px`)}${decoLine ? `, textDecoration: ${q(decoLine)}` : ''} },`)
+    js.typography.push(`  ${jsKey(camel(rest))}: { fontFamily: ${q(v.fontFamily)}, fontWeight: ${Number(v.fontWeight)}, fontSize: ${px(v.fontSize)}, lineHeight: ${q(`${lhPx}px`)}, letterSpacing: ${q(`${lsPx}px`)}${decoLine ? `, textDecoration: ${q(decoLine)}` : ''} },`)
     const swiftDeco = decoLine.includes('underline') ? ', underline: true' : decoLine.includes('line-through') ? ', strikethrough: true' : ''
     swift[`${DART}Text`].push(`  static let ${sid} = ${DART}TextStyle(family: ${q(v.fontFamily)}, size: ${px(v.fontSize)}, weight: .${swiftWeight[Number(v.fontWeight)] ?? 'regular'}, lineHeight: ${+lhPx.toFixed(2)}, tracking: ${lsPx}${swiftDeco})`)
-    rn.typography.push(`  ${camel(rest)}: { fontFamily: ${q(v.fontFamily)}, fontWeight: ${q(String(v.fontWeight))}, fontSize: ${px(v.fontSize)}, lineHeight: ${lhPx}, letterSpacing: ${lsPx}${decoLine ? `, textDecorationLine: ${q(decoLine)}` : ''} },`)
+    rn.typography.push(`  ${jsKey(camel(rest))}: { fontFamily: ${q(v.fontFamily)}, fontWeight: ${q(String(v.fontWeight))}, fontSize: ${px(v.fontSize)}, lineHeight: ${lhPx}, letterSpacing: ${lsPx}${decoLine ? `, textDecorationLine: ${q(decoLine)}` : ''} },`)
     Object.assign(rec, {
-      js: `typography.${camel(rest)}`,
+      js: `typography${jsAt(camel(rest))}`,
       cssVar: base,
       value: { ...v },
-      dart: `${DART}Text.${camel(rest)}`,
+      dart: `${DART}Text.${dartId(camel(rest))}`,
       swift: `${DART}Text.${sid}`,
       tailwind: `typo-${util}`,
     })

@@ -42,10 +42,14 @@ When the folder already has an app (React or another web framework, Next.js, Rea
 with stylesheets), `init` names what it found and asks whether to start from its design; Enter is yes. Without a terminal it creates
 nothing and tells the agent to ask you. `--from-code` and `--starter` answer in advance.
 
-From the app, `init` takes the targets (unless you give `--targets`) and the versions of its libraries for the developer stack. It does not
-convert the design itself: it writes `design/FROM-CODE.md`, which lists where the colours, components, screens and images are and the
+From the app, `init` takes the targets (unless you give `--targets`) and the versions of its libraries for the developer stack. Colours, radius and
+fonts that the app keeps as CSS variables (`:root`, or Tailwind v4's `@theme`) go into `design/tokens.json`, so the Foundations pages show them from the
+start: all colours under `color.app` by their own names, and the well-known ones (primary, background, destructive…) in the starter token of that role too. Dark themes,
+Tailwind config files and themes in other languages are left to your agent.
+
+The rest of the design is not converted: `init` writes `design/FROM-CODE.md`, which lists where the colours, components, screens and images are and the
 steps to bring them in. Give it to your agent: "Read design/FROM-CODE.md and bring the existing design into design/". Until that is done the
-tokens and example screens are the starter's. The app's own code is not changed.
+other tokens and the example screens are the starter's. The app's own code is not changed.
 
 ### Your own icon
 

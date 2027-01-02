@@ -104,6 +104,9 @@ test('--from-code takes the platforms and versions of the code; --starter and --
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual([read(ws).targets, read(ws).stack], [['nextjs'], { nextjs: { framework: 'next@15.3.2', react: 'react@19.0.0' } }])
   assert.match(r.stdout, /Read design\/FROM-CODE\.md/)
+  // the app's colour is in the tokens and in the CSS that the Foundations pages are drawn with
+  assert.match(r.stdout, /tokens\.json has 1 colour from its CSS/)
+  assert.match(readFileSync(join(ws, 'design', 'generated', 'tokens.css'), 'utf8'), /--shop-color-primary-normal: #123456;[\s\S]*--shop-color-app-primary: #123456;/)
   assert.match(readFileSync(join(ws, 'design', 'FROM-CODE.md'), 'utf8'), /existing design of Shop/)
   const starter = workspace(NEXT)
   assert.equal(init(starter, 'Shop', '--starter').status, 0)
