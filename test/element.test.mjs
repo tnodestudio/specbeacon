@@ -161,3 +161,50 @@ test('a badge or an icon drawn by a pseudo-element, and a text that runs out of 
   assert.equal(await at(220, 220), 'div') // nothing is seen there but the frame
   await p.close()
 })
+
+test('a hairline with a wider, unseen grab area is found at each zoom', opts, async () => {
+  const p = await browser.newPage()
+  await p.setContent(`
+    <style>
+      body { margin: 0 } [data-frame-body] { position: relative; width: 400px; height: 400px; transform-origin: 0 0 }
+      #handle { position: absolute; left: 100px; top: 0; width: 1px; height: 400px; background: red }
+      #handle::after { content: ''; position: absolute; inset: 0 -8px }
+    </style>
+    <div data-frame-body><div id="handle"></div></div>`)
+  await addElement(p)
+  const missed = await p.evaluate(() => {
+    const body = document.querySelector('[data-frame-body]')
+    const missed = []
+    for (const zoom of [1, 0.5, 0.25]) for (let i = 0; i <= 10; i++) {
+      body.style.transform = `translateX(${i / 10}px) scale(${zoom})`
+      const r = document.querySelector('#handle').getBoundingClientRect()
+      // the whole pixel that the line is painted in
+      if (window.element.layerAt(Math.round(r.left), 50)?.id !== 'handle') missed.push([zoom, i])
+    }
+    return missed
+  })
+  assert.deepEqual(missed, [])
+  await p.close()
+})
+
+test('a pseudo-element shows nothing where its shadow or gradient is fully transparent', opts, async () => {
+  const p = await browser.newPage()
+  const layers = {
+    'box-shadow: 0 0 #0000': 'photo',
+    'box-shadow: 0 0 #0000, 0 0 0 0 rgb(0 0 0 / 0)': 'photo',
+    'background: linear-gradient(transparent, transparent)': 'photo',
+    'background: oklch(0.5 0.1 200 / 0)': 'photo',
+    'box-shadow: 0 0 #0000, 0 0 4px black': 'link',
+    'background: linear-gradient(transparent, black)': 'link',
+    'background: linear-gradient(transparent, currentcolor)': 'link',
+    'background: url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)': 'link',
+  }
+  await p.setContent(`
+    <style>body { margin: 0 } .card { position: relative; width: 100px; height: 60px } .photo { height: 30px } .link::before { content: ''; position: absolute; inset: 0 }
+    ${Object.keys(layers).map((css, i) => `#c${i} .link::before { ${css} }`).join('\n')}</style>
+    <div data-frame-body>${Object.keys(layers).map((_, i) => `<div class="card" id="c${i}"><div class="photo"></div><a class="link">Aesop</a></div>`).join('')}</div>`)
+  await addElement(p)
+  const found = await p.evaluate((n) => Array.from({ length: n }, (_, i) => window.element.layerAt(50, i * 60 + 10)?.className), Object.keys(layers).length)
+  assert.deepEqual(Object.fromEntries(Object.keys(layers).map((css, i) => [css, found[i]])), layers)
+  await p.close()
+})
