@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.48.3 (2027-01-02)
+- Find a hairline when zoomed out, and look through fully transparent shadows and gradients
+
 ## 0.48.2 (2027-01-02)
 - Pick the element under the pointer, not a link stretched over its card
 - Skip only an unseen pseudo-element, so badges, icons and overflowing text stay selectable
