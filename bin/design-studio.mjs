@@ -44,7 +44,8 @@ const mcp = (env) => node(script('studio-mcp.mjs'), [], { ...env, STUDIO_SAVE_DI
 const usage = `${cli() === 'sb' ? 'sb <command>, short for specbeacon <command>' : 'specbeacon <command>, or sb <command> for short'}
 
   init [name]      create design/ in this workspace (asks for the name when none is given;
-                   --targets nextjs or react-native,flutter says what it is built with)
+                   --targets nextjs or react-native,flutter says what it is built with). Where there is an app already,
+                   it asks whether to start from its design (--from-code) or from the starter (--starter)
   dev [--port N]   run the studio
   build            build the static site (.design-studio/dist)
   tokens           regenerate design/generated from design/tokens.json

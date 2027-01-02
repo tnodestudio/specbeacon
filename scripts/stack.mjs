@@ -114,13 +114,18 @@ export function readStack(dir) {
   }
 }
 
-/** Pins the current releases for these targets into studio.json (init). Returns the stack and what failed. */
-export async function initStack(dir, targets) {
+/**
+ * Pins the current releases for these targets into studio.json (init). Returns the stack and what failed.
+ * `have` is what existing code is built with ({ target: { job: "name@version" } }): its versions stay, and it gets no library it lacks.
+ */
+export async function initStack(dir, targets, have = {}) {
   const stack = {}
   const missing = []
   for (const t of targets) {
     if (!DEFAULT_STACK[t]) continue
-    stack[t] = await lookUp(t, DEFAULT_STACK[t])
+    const libs = have[t] ?? DEFAULT_STACK[t]
+    const open = Object.fromEntries(Object.entries(libs).filter(([, e]) => !parseEntry(e).version))
+    stack[t] = { ...libs, ...(await lookUp(t, open)) }
     for (const [job, e] of Object.entries(stack[t])) if (!parseEntry(e).version) missing.push(`${t} ${job} (${e})`)
   }
   const d = readStudio(dir)

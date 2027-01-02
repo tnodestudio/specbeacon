@@ -4,6 +4,10 @@
 // for it; without one it stops with an error, so an agent cannot invent a name. What the design is for is asked too;
 // without a terminal it is the web, and the output says how to choose phones.
 //
+// In a folder that already has an app, the design starts from that app unless the user says otherwise (scripts/existing.mjs):
+// its platforms and library versions, and design/FROM-CODE.md, the brief with which an agent brings in its tokens and
+// screens. The user confirms it: in a terminal here, else the command stops and the agent asks (--from-code, --starter).
+//
 // Creates design/ (tokens.json, studio.json, project.ts, master/, screens/, flows.ts, prototypes/, assets/), builds its
 // tokens, writes design/tsconfig.json (for editors and the typecheck), adds the design rules to the workspace's AGENTS.md
 // and registers the studio's MCP server for Claude Code, Kiro and opencode (scripts/setup-mcp.mjs).
@@ -11,7 +15,8 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { ask, inTerminal } from './ask.mjs'
+import { ask, inTerminal, yes } from './ask.mjs'
+import { describe, findExisting, fromCode } from './existing.mjs'
 import { git, offerRepository } from './git.mjs'
 import { ROOT, TARGETS } from './project.mjs'
 import { writeWorkspaceTsconfig } from './typecheck.mjs'
@@ -31,14 +36,16 @@ const USES = { web: ['react'], phones: ['react-native', 'flutter'], both: ['reac
 const positional = args.filter((a, i) => !a.startsWith('--') && !valueOf.has(args[i - 1]))
 
 if (flag('help') || args.includes('-h')) {
-  console.log(`Usage: ${cli()} init [name] [--title "Display Title"] [--prefix <token-prefix>] [--targets nextjs]
+  console.log(`Usage: ${cli()} init [name] [--title "Display Title"] [--prefix <token-prefix>] [--targets nextjs] [--from-code | --starter]
 
   Run it in the workspace (the PRD folder) that should get a design/ folder.
   name      the project's name, e.g. "acme" or "Acme Dashboard"; required (asked for when missing)
   --title   display title (default: the name, title-cased)
   --prefix  prefix of the design-token names: --<prefix>-color-..., Flutter / Swift <Prefix>Colors (default: the slug)
   --targets platforms developers build it in, comma-separated: ${TARGETS.join(', ')} (asked for when missing;
-            without a terminal ${USES.web}, for the web; for phones ${USES.phones})`)
+            without a terminal ${USES.web}, for the web; for phones ${USES.phones})
+  --from-code  start from the design of the app that is already in this folder
+  --starter    start from the starter design, although there is an app (asked for when there is one and neither is given)`)
   process.exit(0)
 }
 
@@ -52,11 +59,18 @@ const dest = join(workspace, 'design')
 if (existsSync(dest)) fail(`design/ already exists in ${workspace}. Start it with:  ${cli()} dev`)
 if (workspace === ROOT || workspace.startsWith(ROOT + '/')) fail('run this in a workspace (your PRD folder), not inside the studio install.')
 
+// ---- an app that is already here ----
+if (flag('from-code') && flag('starter')) fail('use --from-code or --starter, not both.')
+const found = flag('starter') ? null : findExisting(workspace)
+if (flag('from-code') && !found) fail('--from-code: no app found in this folder (a package.json with a web framework or React Native, a Flutter pubspec.yaml, SwiftUI or UIKit code, or stylesheets). Run it in the folder that has the code, or leave the option out.')
+const undecided = found && !flag('from-code')
+const question = undecided ? `This folder already has an app (${describe(found)}). Ask the user whether the design should start from that app's design, which is the default, or from the starter. Then add --from-code or --starter.` : ''
+
 // ---- the name ----
 let name = positional[0]?.trim()
 if (!name) {
   if (!process.stdin.isTTY) {
-    console.error(`\n${cli()} init: the project needs a name, and none was given.\nAsk the user what the project should be called, then run:  specbeacon init <name>\n`)
+    console.error(`\n${cli()} init: the project needs a name, and none was given.\nAsk the user what the project should be called, then run:  specbeacon init <name>\n${question && `\n${question}\n`}`)
     process.exit(2)
   }
   name = await ask('What is the project called? ').catch(() => fail('cancelled. Nothing was created.'))
@@ -69,12 +83,22 @@ if (!/^[a-z][a-z0-9-]{1,29}$/.test(slug)) fail(`"${name}" is not a usable projec
 const title = opt('title') ?? (/[\p{Lu}\s]/u.test(name) ? name.trim().replace(/\s+/g, ' ') : words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' '))
 if (/["'\\`$<>{}]/.test(title)) fail(`the title "${title}" has a character that cannot go into the project files (" ' \\ \` $ < > { }); pass another with --title.`)
 const prefix = opt('prefix') ?? slug
-let use = flag('targets') || inTerminal() ? undefined : 'web'
-while (!flag('targets') && !use) {
+// the user decides where the design starts; an agent cannot do it for them
+let existing = flag('from-code') ? found : null
+if (undecided) {
+  if (!inTerminal()) {
+    console.error(`\n${cli()} init: nothing was created yet. ${question}\n  specbeacon init ${args.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : JSON.stringify(a))).join(' ')} --from-code\n`)
+    process.exit(2)
+  }
+  console.log(`\nThis folder already has an app: ${describe(found)}.`)
+  if (await yes(ask, 'Start from its design?').catch(() => fail('cancelled. Nothing was created.'))) existing = found
+}
+let use = flag('targets') || existing || inTerminal() ? undefined : 'web'
+while (!flag('targets') && !existing && !use) {
   const said = await ask('What is it for: the web, phones or both? [web] ').catch(() => fail('cancelled. Nothing was created.'))
   use = Object.keys(USES).find((k) => k.startsWith(said.toLowerCase())) // Enter is the first, the web
 }
-const targets = (use ? USES[use].join(',') : opt('targets') ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
+const targets = (use ? USES[use].join(',') : flag('targets') ? opt('targets') ?? '' : existing.targets.join(',')).split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
 const unknown = targets.filter((t) => !TARGETS.includes(t))
 if (unknown.length || !targets.length) fail(`unknown target ${unknown.join(', ') || '(none)'}: use ${TARGETS.join(', ')}.`)
 if (!/^[a-z][a-z0-9-]*$/.test(prefix)) fail(`the token prefix "${prefix}" must be lowercase letters, digits and hyphens, starting with a letter.`)
@@ -117,6 +141,7 @@ const copy = (from, to) => {
 try {
   copy(template, dest)
   writeFileSync(join(dest, '.gitignore'), 'tsconfig.json\n')
+  if (existing) writeFileSync(join(dest, 'FROM-CODE.md'), fromCode(existing, title))
   const t = spawnSync(process.execPath, [join(ROOT, 'scripts', 'build-tokens.mjs')], { cwd: workspace, stdio: 'inherit', env: { ...process.env, STUDIO_PROJECT_DIR: dest } })
   if (t.status !== 0) throw new Error('the token build failed')
   writeWorkspaceTsconfig(dest)
@@ -133,7 +158,7 @@ const claude = reachClaude(workspace)
 if (claude) changed.push(`CLAUDE.md (${claude}: @AGENTS.md, so that Claude Code reads the design rules)`)
 // the developer stack: today's releases of each target's libraries, pinned in studio.json
 console.log('Looking up the current releases for the developer stack...')
-const stack = await initStack(dest, targets)
+const stack = await initStack(dest, targets, existing?.stack)
 changed.push(`design/studio.json (stack: ${stackLines(stack.stack, targets).map((l) => l.split(':')[0]).join(', ')})`)
 if (stack.missing.length) console.warn(`  could not look up: ${stack.missing.join(', ')} (offline?). Later: ${cli()} stack --refresh`)
 // the studio's MCP server for agents in this workspace (Claude Code, Kiro, opencode)
@@ -154,15 +179,26 @@ const samples = [
   .map(([t, p]) => `  ${t}:\n    > ${p}`)
   .join('\n')
 
+const steps = existing
+  ? `  2. bring the existing design in      design/FROM-CODE.md has the steps and where the design lives in the code; an agent deletes it when done
+  3. until then the colours, type and example screens are the starter's
+  4. then build new screens in design/screens, frames in screens/frames.tsx, flows in flows.ts, prototypes in prototypes/`
+  : `  2. edit design/tokens.json           the starter values are placeholders: put the brand's colours, type, spacing, radius, shadows (${cli()} tokens)
+  3. build screens in design/screens, frames in screens/frames.tsx, flows in flows.ts, prototypes in prototypes/
+  4. delete the example (screens/Example.*) once the first real screen is in`
+
 console.log(`
 Created ${relative(workspace, dest)}/  (${title}, token prefix "${prefix}", targets ${targets.join(", ")}, Flutter / Swift types ${prefix.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('')}Colors, ...)
 ${changed.map((c) => `  updated ${c}`).join('\n')}
 ${use && !inTerminal() ? `\nMade for the web, because nothing said otherwise. For phones, delete design/ and run this again with  --targets ${USES.phones}\n` : ''}
+${existing ? `
+Starts from the app in this folder. Its platforms and library versions are in design/studio.json; its colours, type and screens are not in yet.
+An agent brings them in. Give it this:
+    > Read design/FROM-CODE.md and bring the existing design into design/.
+` : ''}
 Next:
   1. ${cli()} dev                    the studio opens on the starter (an example Welcome / Home flow)
-  2. edit design/tokens.json           the starter values are placeholders: put the brand's colours, type, spacing, radius, shadows (${cli()} tokens)
-  3. build screens in design/screens, frames in screens/frames.tsx, flows in flows.ts, prototypes in prototypes/
-  4. delete the example (screens/Example.*) once the first real screen is in
+${steps}
   5. ${cli()} typecheck
   6. commit design/, then ${cli()} publish   your team opens it at https://studio.tnodes.com; ${cli()} browse opens it for you
   Agents: restart them to load the studio's MCP tools (Claude Code asks once to approve the project's server).
