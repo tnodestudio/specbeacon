@@ -4,6 +4,10 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.50.0 (2027-01-02)
+- Take colours, radius and fonts from the CSS variables of the app that a design starts from
+- Token names like 2xl give code that compiles, and a second app's values are named
+
 ## 0.49.0 (2027-01-02)
 - Start the design from the app that is already in the folder, when the user confirms
 
