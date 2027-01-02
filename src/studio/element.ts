@@ -1,9 +1,41 @@
-// What the canvas's right-click menu copies of an element in a frame: its text, and a reference that tells an agent
-// which element is meant.
+// Which element of a frame is under the pointer, and what the canvas's right-click menu copies of it: its text, and a
+// reference that tells an agent which element is meant.
 
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
 const short = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)
 const quoted = (s: string) => `"${s.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a ')}"`
+
+const CLEAR = /^rgba\(.*, 0\)$|\/ 0\)$/
+
+/** Whether an element's ::before or ::after is there, and whether it shows anything: a text, a picture, a fill, a border or a shadow. */
+function pseudo(el: Element, which: '::before' | '::after'): 'none' | 'unseen' | 'seen' {
+  const s = getComputedStyle(el, which)
+  if (s.content === 'none' || s.content === 'normal' || s.display === 'none') return 'none'
+  if (s.opacity === '0') return 'unseen'
+  const border = (['Top', 'Right', 'Bottom', 'Left'] as const).some((side) => s[`border${side}Width`] !== '0px' && !CLEAR.test(s[`border${side}Color`]))
+  const seen = !/^"\s*"/.test(s.content) || !CLEAR.test(s.backgroundColor) || s.backgroundImage !== 'none' || border || s.boxShadow !== 'none' || s.outlineStyle !== 'none' || s.backdropFilter !== 'none'
+  return seen ? 'seen' : 'unseen'
+}
+
+/**
+ * The element of a frame that one sees at a point of the window. The browser also gives an element where only an
+ * unseen ::before or ::after of it is (a link stretched over its card): those are skipped, for what is under them.
+ * A badge or an icon drawn by one, and a text that runs out of its box, are seen: their element stays.
+ */
+export function layerAt(x: number, y: number): Element | null {
+  const within = (rects: DOMRectList) => [...rects].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+  const inText = (el: Element) => [...el.childNodes].some((node) => {
+    if (node.nodeType !== Node.TEXT_NODE) return false
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return within(range.getClientRects())
+  })
+  const stretched = (el: Element) => {
+    const both = [pseudo(el, '::before'), pseudo(el, '::after')]
+    return both.includes('unseen') && !both.includes('seen') && !within(el.getClientRects()) && !inText(el)
+  }
+  return document.elementsFromPoint(x, y).find((el) => el.closest('[data-frame-body]') && !stretched(el)) ?? null
+}
 
 /** The text one reads on an element, line by line: what is typed in a field (else its placeholder), or the name of what shows no text (an icon, a picture). */
 export function textOf(el: Element): string {
