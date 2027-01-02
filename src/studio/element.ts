@@ -5,15 +5,16 @@ const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
 const short = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s)
 const quoted = (s: string) => `"${s.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a ')}"`
 
-const CLEAR = /^rgba\(.*, 0\)$|\/ 0\)$/
+/** Whether a computed color, shadow or background picture shows nothing: there is none, or each color in it is fully transparent. */
+const clear = (value: string) => value === 'none' || !!value.match(/\b(?:rgba?|oklab|oklch|lab|lch|color)\([^()]*\)|currentcolor|url\(/gi)?.every((c) => /^rgba\(.*, 0\)$|\/ 0\)$/.test(c))
 
 /** Whether an element's ::before or ::after is there, and whether it shows anything: a text, a picture, a fill, a border or a shadow. */
 function pseudo(el: Element, which: '::before' | '::after'): 'none' | 'unseen' | 'seen' {
   const s = getComputedStyle(el, which)
   if (s.content === 'none' || s.content === 'normal' || s.display === 'none') return 'none'
   if (s.opacity === '0') return 'unseen'
-  const border = (['Top', 'Right', 'Bottom', 'Left'] as const).some((side) => s[`border${side}Width`] !== '0px' && !CLEAR.test(s[`border${side}Color`]))
-  const seen = !/^"\s*"/.test(s.content) || !CLEAR.test(s.backgroundColor) || s.backgroundImage !== 'none' || border || s.boxShadow !== 'none' || s.outlineStyle !== 'none' || s.backdropFilter !== 'none'
+  const border = (['Top', 'Right', 'Bottom', 'Left'] as const).some((side) => s[`border${side}Width`] !== '0px' && !clear(s[`border${side}Color`]))
+  const seen = !/^"\s*"/.test(s.content) || !clear(s.backgroundColor) || !clear(s.backgroundImage) || border || !clear(s.boxShadow) || s.outlineStyle !== 'none' || s.backdropFilter !== 'none'
   return seen ? 'seen' : 'unseen'
 }
 
@@ -23,7 +24,8 @@ function pseudo(el: Element, which: '::before' | '::after'): 'none' | 'unseen' |
  * A badge or an icon drawn by one, and a text that runs out of its box, are seen: their element stays.
  */
 export function layerAt(x: number, y: number): Element | null {
-  const within = (rects: DOMRectList) => [...rects].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+  // 1px of slack: the browser rounds boxes to whole pixels, and a hairline is thinner than one when zoomed out
+  const within = (rects: DOMRectList) => [...rects].some((r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1)
   const inText = (el: Element) => [...el.childNodes].some((node) => {
     if (node.nodeType !== Node.TEXT_NODE) return false
     const range = document.createRange()
