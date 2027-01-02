@@ -132,3 +132,32 @@ test('the element at a point is the one drawn there, not the owner of a pseudo-e
   assert.equal(await at(600, 100), null)
   await p.close()
 })
+
+test('a badge or an icon drawn by a pseudo-element, and a text that runs out of its box, give their element', opts, async () => {
+  const p = await browser.newPage()
+  await p.setContent(`
+    <style>
+      body { margin: 0 } [data-frame-body] { position: relative; width: 400px; height: 400px; font: 16px/20px monospace }
+      [data-frame-body] > * { position: absolute; margin: 0 }
+      #text, #both { left: 0; width: 100px; height: 20px } #text { top: 0 } #both { top: 100px }
+      #both::after { content: ''; position: absolute; left: 0; top: 0; width: 5px; height: 5px }
+      #badge { left: 200px; top: 20px; width: 40px; height: 20px }
+      #badge::after { content: ''; position: absolute; left: 50px; top: -20px; width: 20px; height: 20px; background: rgb(0, 0, 0) }
+      #icon { left: 300px; top: 0 } #icon::before { content: '★'; position: absolute; left: 0; top: 0 }
+      #ring { left: 200px; top: 100px } #ring::before { content: ''; position: absolute; width: 40px; height: 40px; border: 2px solid red }
+      #faded { left: 200px; top: 200px } #faded::before { content: ''; position: absolute; width: 40px; height: 40px; background: red; opacity: 0 }
+    </style>
+    <div data-frame-body>
+      <p id="text">one two three four five six</p><p id="both">one two three four five six</p>
+      <span id="badge">Cart</span><i id="icon"></i><i id="ring"></i><i id="faded"></i>
+    </div>`)
+  await addElement(p)
+  const at = (x, y) => p.evaluate(([x, y]) => { const el = window.element.layerAt(x, y); return el && (el.id || el.localName) }, [x, y])
+  assert.equal(await at(10, 50), 'text') // its third line
+  assert.equal(await at(10, 150), 'both') // and with an unseen pseudo-element
+  assert.equal(await at(260, 10), 'badge')
+  assert.equal(await at(304, 10), 'icon')
+  assert.equal(await at(220, 120), 'ring')
+  assert.equal(await at(220, 220), 'div') // nothing is seen there but the frame
+  await p.close()
+})
