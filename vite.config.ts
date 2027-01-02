@@ -9,7 +9,7 @@ import { createActivity, createActivityLog } from './scripts/activity.mjs'
 import { createSpecs, fileIdFor, injectSpec } from './scripts/frame-spec.mjs'
 import { frameList, frameSpecFor, invalidateFrames, sectionSpecFor, writeSectionPages, writeSpecIndex } from './scripts/spec-index.mjs'
 import { newVersion } from './scripts/new-version.mjs'
-import { activeProject, cacheDir, outDir, projectDir, projectIcon, workspaceRoot } from './scripts/project.mjs'
+import { activeProject, cacheDir, outDir, projectDir, projectIcon, resolveDep, workspaceRoot } from './scripts/project.mjs'
 import type { ActivityEvent, ActivityFrame } from './src/studio/activity'
 
 // The design project the studio loads: the workspace's design/ folder (`specbeacon dev` sets STUDIO_PROJECT_DIR),
@@ -368,6 +368,14 @@ function sayNewVersion(): Plugin {
   }
 }
 
+/**
+ * The folders of the studio's own fonts. npm puts them inside this install when it is global, and beside it in a
+ * project. What else lies beside it is the project's, so only these folders are served.
+ */
+const fonts = Object.keys(JSON.parse(readFileSync(path.join(__dirname, 'package.json'), 'utf8')).dependencies)
+  .filter((name) => name.startsWith('@fontsource'))
+  .map((name) => resolveDep(name, ''))
+
 export default defineConfig({
   plugins: [installDeps(), ownStyles(), react(), whichDesign(), sayNewVersion(), studioIcon(), liveTokens(), liveActivity(), frameLinks()],
   resolve: {
@@ -376,7 +384,7 @@ export default defineConfig({
       '@studio': path.resolve(__dirname, 'src'),
     },
   },
-  server: { port: 5173, fs: { allow: [__dirname, dir] } },
+  server: { port: 5173, fs: { allow: [__dirname, dir, ...fonts] } },
   cacheDir: process.env.STUDIO_PROJECT_DIR ? path.join(cacheDir(), 'vite') : undefined,
   build: { outDir: outDir(), emptyOutDir: true },
 })
