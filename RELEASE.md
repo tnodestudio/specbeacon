@@ -4,6 +4,9 @@ Newest first. Written by CI on every merge to `main` (`scripts/release.mjs`) fro
 release. `design-studio update` prints the entries newer than the version you had. A line starting with
 **Needs action** says what to change in an existing workspace's `design/` folder.
 
+## 0.48.4 (2027-01-02)
+- Load the studio's fonts when it is installed in a project
+
 ## 0.48.3 (2027-01-02)
 - Find a hairline when zoomed out, and look through fully transparent shadows and gradients
 
