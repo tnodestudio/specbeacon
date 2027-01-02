@@ -42,7 +42,7 @@ design rules to the workspace's `AGENTS.md` (and a line to its `CLAUDE.md` where
 `--prefix` (token names), `--targets` (see below).
 
 In a folder that already has an app, `init` asks whether to start from its design. Yes (`--from-code`) takes the platforms and
-library versions from the code and writes `design/FROM-CODE.md`, with which your agent brings in the tokens, components and
+library versions from the code, puts the colours, radius and fonts of its CSS variables into `design/tokens.json`, and writes `design/FROM-CODE.md`, with which your agent brings in the tokens, components and
 screens; no (`--starter`) gives the starter.
 
 | Command | What it does |

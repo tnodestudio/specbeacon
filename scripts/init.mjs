@@ -5,7 +5,7 @@
 // without a terminal it is the web, and the output says how to choose phones.
 //
 // In a folder that already has an app, the design starts from that app unless the user says otherwise (scripts/existing.mjs):
-// its platforms and library versions, and design/FROM-CODE.md, the brief with which an agent brings in its tokens and
+// its platforms and library versions, the tokens it keeps as CSS variables, and design/FROM-CODE.md, the brief with which an agent brings in its tokens and
 // screens. The user confirms it: in a terminal here, else the command stops and the agent asks (--from-code, --starter).
 //
 // Creates design/ (tokens.json, studio.json, project.ts, master/, screens/, flows.ts, prototypes/, assets/), builds its
@@ -16,6 +16,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ask, inTerminal, yes } from './ask.mjs'
+import { importCssTokens, tookLine } from './css-tokens.mjs'
 import { describe, findExisting, fromCode } from './existing.mjs'
 import { git, offerRepository } from './git.mjs'
 import { ROOT, TARGETS } from './project.mjs'
@@ -138,10 +139,20 @@ const copy = (from, to) => {
     else writeFileSync(b, draw(fill(readFileSync(a, 'utf8'))))
   }
 }
+/** The text of every source file the starter has, to see which colours it uses. */
+const sources = (dir) => readdirSync(dir, { withFileTypes: true }).map((e) => (e.isDirectory() ? sources(join(dir, e.name)) : /\.(tsx?|css)$/.test(e.name) ? readFileSync(join(dir, e.name), 'utf8') : '')).join('\n')
+let took = ''
 try {
   copy(template, dest)
   writeFileSync(join(dest, '.gitignore'), 'tsconfig.json\n')
-  if (existing) writeFileSync(join(dest, 'FROM-CODE.md'), fromCode(existing, title))
+  if (existing) {
+    const file = join(dest, 'tokens.json')
+    const tokens = JSON.parse(readFileSync(file, 'utf8'))
+    const code = sources(dest)
+    took = tookLine(importCssTokens(workspace, existing.styles, tokens, (name) => new RegExp(`(\\bc\\('|-color-)${name}(?![\\w-])`).test(code)))
+    if (took) writeFileSync(file, JSON.stringify(tokens, null, 2) + '\n')
+    writeFileSync(join(dest, 'FROM-CODE.md'), fromCode(existing, title, took))
+  }
   const t = spawnSync(process.execPath, [join(ROOT, 'scripts', 'build-tokens.mjs')], { cwd: workspace, stdio: 'inherit', env: { ...process.env, STUDIO_PROJECT_DIR: dest } })
   if (t.status !== 0) throw new Error('the token build failed')
   writeWorkspaceTsconfig(dest)
@@ -181,7 +192,7 @@ const samples = [
 
 const steps = existing
   ? `  2. bring the existing design in      design/FROM-CODE.md has the steps and where the design lives in the code; an agent deletes it when done
-  3. until then the colours, type and example screens are the starter's
+  3. until then ${took ? 'the other tokens' : 'the colours, type'} and example screens are the starter's
   4. then build new screens in design/screens, frames in screens/frames.tsx, flows in flows.ts, prototypes in prototypes/`
   : `  2. edit design/tokens.json           the starter values are placeholders: put the brand's colours, type, spacing, radius, shadows (${cli()} tokens)
   3. build screens in design/screens, frames in screens/frames.tsx, flows in flows.ts, prototypes in prototypes/
@@ -192,8 +203,8 @@ Created ${relative(workspace, dest)}/  (${title}, token prefix "${prefix}", targ
 ${changed.map((c) => `  updated ${c}`).join('\n')}
 ${use && !inTerminal() ? `\nMade for the web, because nothing said otherwise. For phones, delete design/ and run this again with  --targets ${USES.phones}\n` : ''}
 ${existing ? `
-Starts from the app in this folder. Its platforms and library versions are in design/studio.json; its colours, type and screens are not in yet.
-An agent brings them in. Give it this:
+Starts from the app in this folder. Its platforms and library versions are in design/studio.json; ${took ? `design/tokens.json has ${took} from its CSS; the rest of its design is` : 'its colours, type and screens are'} not in yet.
+An agent brings ${took ? 'it' : 'them'} in. Give it this:
     > Read design/FROM-CODE.md and bring the existing design into design/.
 ` : ''}
 Next:

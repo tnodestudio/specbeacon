@@ -1,8 +1,9 @@
 // The app that is already in a workspace: `specbeacon init` offers to start the design from it instead of from the starter.
 //
 // It finds the apps (package.json, pubspec.yaml, Swift with a user interface, or a plain site with stylesheets), what
-// they are built with and at which versions, and the files where their design lives. It does not convert them: reading a
-// theme in any language and redrawing screens is the agent's work, and fromCode() writes the brief for it.
+// they are built with and at which versions, and the files where their design lives. Tokens kept
+// as CSS variables are taken over at once (scripts/css-tokens.mjs); reading a theme in any other language and redrawing
+// screens is the agent's work, and fromCode() writes the brief for it.
 import { readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { DEFAULT_STACK } from './stack.mjs'
@@ -147,10 +148,10 @@ export const describe = (found) => found.apps.map((a) => `${a.target === 'react'
 
 const list = (paths, max = 20) => (paths.length ? [...paths.slice(0, max).map((p) => `- \`${p}\``), ...(paths.length > max ? [`- and ${paths.length - max} more`] : [])].join('\n') : '- none found by name: look for them')
 
-/** The brief for the agent that brings the existing design into design/ (design/FROM-CODE.md). */
-export const fromCode = (found, title) => `# Bring the existing design of ${title} into design/
+/** The brief for the agent that brings the existing design into design/ (design/FROM-CODE.md). `took` names the tokens init took from the app's CSS, if any. */
+export const fromCode = (found, title, took = '') => `# Bring the existing design of ${title} into design/
 
-This project had code when \`specbeacon init\` ran, and the user chose to start from its design. \`tokens.json\` and the example screens are still the starter's. Do the steps below before any new design, then delete this file.
+This project had code when \`specbeacon init\` ran, and the user chose to start from its design. ${took ? `\`init\` put ${took} from the app's CSS variables into \`tokens.json\`; the other tokens and the example screens are still the starter's.` : '\`tokens.json\` and the example screens are still the starter\'s.'} Do the steps below before any new design, then delete this file.
 
 Take what the code has; do not redesign it. Paths are relative to the workspace. Do not change the app's code.
 
@@ -170,7 +171,7 @@ Images and fonts:
 ${list(found.assets)}
 
 ## Steps
-1. **Tokens.** Put the code's values into \`tokens.json\`: colours as hex (convert oklch, hsl and rgb; follow variables to their value), fonts, type sizes, spacing, radius, shadows. Keep the token names that \`master/\` uses and give them the code's values; add a token for each value that has no place there, and remove starter tokens that nothing uses. Write the code's own name for a token in its \`$description\`. Then \`specbeacon tokens\`, and look at the Foundations pages.
+1. **Tokens.** ${took ? `Check what \`init\` took: each has the name of its CSS variable in \`$description\`, \`color.app\` has all of the app's colours by their own names, and the starter token of the same role (\`primary.normal\`, \`text.normal\`, …) repeats the value. Colours marked "Starter value, not from the app" still need one. Dark theme values were not taken. Then do the rest: ` : ''}Put the code's values into \`tokens.json\`: colours as hex (convert oklch, hsl and rgb; follow variables to their value), fonts, type sizes, spacing, radius, shadows. Keep the token names that \`master/\` uses and give them the code's values; add a token for each value that has no place there, and remove starter tokens that nothing uses. Write the code's own name for a token in its \`$description\`. A font shows only when its files are loaded: put them in \`assets/\` with an \`@font-face\` in \`master/base.css\`. Then \`specbeacon tokens\`, and look at the Foundations pages.
 2. **Stack.** \`studio.json\` \`"stack"\` has the framework and the libraries found in the code. Add the others the screens use (components, icons, forms) by job, at the code's versions.
 3. **Components.** Redraw the shared ones (button, field, card, navigation) in \`components/\`, with the tokens and the variants the code has. Copy the images they need to \`assets/\`. Show them in the master file: a frame per component with all its variants and states, on a page "Components", in \`components/frames.tsx\` (\`export const componentFrames: FrameDef[]\`), and add \`...componentFrames\` to \`masterFrames\` in \`master/index.ts\`. Screens use these components, never a copy.
 4. **Screens.** List the app's screens and ask the user which to bring in first. Draw each as the code shows it, with its states, a frame per state, its spec and the flow between them. Compare with the running app when you can.
